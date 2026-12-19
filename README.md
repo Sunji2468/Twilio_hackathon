@@ -1,0 +1,77 @@
+# RescueRelay
+
+One call. Less waste. More meals.
+
+RescueRelay coordinates urgent food donations. A restaurant with unexpected leftovers calls, and the platform finds nearby recipient organizations that can collect the food tonight, contacts them, splits the food between them if needed, and tracks the pickup until the restaurant confirms the handover.
+
+**This is the simulation baseline.** There is no Twilio, no LLM, no external map API and no paid service. Calls are simulated by `MockVoiceService`, all organizations are fictional, and nothing is ever dialed or texted. The licence (MIT) is a proposal and needs the project owners' approval.
+
+## Quick start
+
+Requires Node 20+ (tested on 22).
+
+```bash
+npm install
+npm run dev          # API on :3001, web app on http://localhost:5173
+```
+
+The SQLite database (`data/rescuerelay.db`) is created, migrated and seeded on first start. It persists across restarts. No API keys are needed. Copy `.env.example` to `.env` only if you want to change defaults.
+
+| Command | Purpose |
+|---|---|
+| `npm run dev` | API (tsx watch) and Vite dev server together |
+| `npm test` | Vitest suite (domain, workflow, HTTP) |
+| `npm run typecheck` | Client and server type checks |
+| `npm run build` | Typecheck and production client build into `dist/` |
+| `npm start` | Serve API and built client on `:3001` (after `npm run build`) |
+| `npm run seed -- --reset` | Delete and re-seed the database |
+
+## Try it in two minutes
+
+1. Open http://localhost:5173 and choose a role, or use the **Demo user** switcher in the header (no real login).
+2. Go to **Voice simulator**, click **Load late-night scenario**, then **Run automatic simulation**.
+3. Open the tracking page. See [DEMO_GUIDE.md](DEMO_GUIDE.md) for the full walkthrough.
+
+## Technology
+
+React + TypeScript + Vite, Tailwind CSS, Lucide icons, Recharts, React Router. Node + Express 5, better-sqlite3, zod. Server-Sent Events for live updates. Vitest and supertest.
+
+## Project structure
+
+```
+shared/                 Vocabulary and event catalog used by server and client
+server/
+  config.ts             Matching weights, radii, reservation TTL, timezone
+  db/                   Connection, migrations, seed data, reset
+  domain/               Pure logic: geo, availability, donor rules, matching engine
+  services/             Donations, matching, reservations, pickups, calls, analytics, clock
+  voice/                VoiceService interface, MockVoiceService, SimulationDriver
+  routes/               core (app API), voice (agent operations), simulator (dev tools)
+src/
+  pages/                Landing, dashboards, tracking, directory, analytics, simulator
+  components/tracking/  scene model + swappable visualization (2D today)
+  context/, lib/        Session/live events, API client, formatting
+tests/                  Unit, workflow and HTTP tests
+docs/                   Event contract for visualizations
+```
+
+## Documentation
+
+- [ARCHITECTURE.md](ARCHITECTURE.md): layers, database schema, donation lifecycle, matching algorithm
+- [API_CONTRACT.md](API_CONTRACT.md): endpoints, schemas, errors
+- [VOICE_INTEGRATION.md](VOICE_INTEGRATION.md): the Voice Service interface and how to replace the mock with Twilio
+- [DEMO_GUIDE.md](DEMO_GUIDE.md): demo walkthrough
+- [docs/VISUALIZATION_EVENTS.md](docs/VISUALIZATION_EVENTS.md): events a future 3D digital twin consumes
+
+## Safety stance
+
+- RescueRelay never decides a food is safe. A match is not an approval.
+- Missing information is stored as unknown and shown as unknown. It is never guessed.
+- Donations with unknown storage or unknown servings (for non-portion units) are held for manual review. No organization is called until an administrator approves, and the approval is audited.
+- Organization requirements (categories, storage, hours, allergen information, transport, call consent, verification) are mandatory checks before any scoring.
+- Food counts as rescued only after the restaurant confirms the handover.
+- Distances are straight-line (Haversine) estimates, never driving distances.
+
+## Remaining work before a public deployment
+
+Real authentication and authorization (the demo switcher must go), the Twilio implementation and webhook signature validation, approved local food-safety policies in `server/domain/policy.ts`, HTTPS and secrets management, rate limiting, a production database/backup plan, disabling `/api/simulator` (off automatically when `NODE_ENV=production`), licensed photography (landing photos are hotlinked from Unsplash and fall back to a flat colour offline), accessibility audit, and legal review of call-consent and recording rules.

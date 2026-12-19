@@ -1,0 +1,115 @@
+import { getDb, tx } from '../db/connection';
+import { badRequest, conflict, notFound } from '../domain/errors';
+import { evaluateDonorRules } from '../domain/policy';
+import { formatLocalTime } from '../domain/availability';
+import { config } from '../config';
+import { PORTION_UNITS } from '../../shared/domain';
+import type { DonationInput } from '../schemas';
+import { logActivity, notify } from './activity';
+import { now, nowIso } from './clock';
+import { runMatching } from './matchingService';
+import { quantities } from './quantities';
+import { releaseReservation } from './reservationService';
+import type { Row } from './types';
+
+export interface CreateCtx {
+  source: 'manual' | 'voice' | 'voice_simulated' | 'seed';
+  eventId?: string | null; callId?: number | null; simulated?: boolean; actorLabel: string;
+}
+
+const itemUnits = (i: DonationInput['items'][number]) => Math.round(i.servings ?? i.quantity);
+
+export function createDonation(input: DonationInput, ctx: CreateCtx): number {
+  return tx(() => {
+    const db = getDb();
+    const rest = db.prepare('SELECT * FROM restaurants WHERE id = ?').get(input.restaurantId) as Row | undefined;
+    if (!rest) throw notFound('Restaurant');
+    const deadline = new Date(input.pickupDeadline);
+    if (deadline <= now()) throw badRequest('DEADLINE_PASSED', 'The pickup deadline must be in the future.');
+
+    const findings = evaluateDonorRules({
+      now: now(), pickupDeadline: deadline,
+      items: input.items.map((i) => ({ name: i.name, unit: i.unit, servings: i.servings ?? null, storage_method: i.storageMethod,
+        allergen_status: i.allergenStatus, prepared_at: i.preparedAt ?? null, handling_history: i.handlingHistory ?? null })),
+    });
+    const review = findings.filter((f) => f.severity === 'review').map((f) => f.message);
+    const warnings = findings.filter((f) => f.severity === 'warn').map((f) => f.message);
+    const total = input.items.reduce((s, i) => s + itemUnits(i), 0);
+    const allMeals = input.items.every((i) => i.servings != null || PORTION_UNITS.includes(i.unit));
+    const t = nowIso();
+    const status = review.length ? 'needs_review' : 'awaiting_match';
+    const simulated = ctx.simulated || ctx.source === 'voice_simulated';
+
+    const res = db.prepare(`INSERT INTO donations (restaurant_id, contact_name, contact_phone, pickup_address, lat, lon, source, source_event_id, call_id, status,
+      tracking_unit, total_quantity, pickup_deadline, special_handling, pickup_instructions, notes, review_reasons, warnings, is_simulated, created_at, updated_at)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
+      rest.id, input.contactName, input.contactPhone, input.pickupAddress, rest.lat, rest.lon, ctx.source, ctx.eventId ?? null, ctx.callId ?? null, status,
+      allMeals ? 'meals' : 'units', total, deadline.toISOString(), input.specialHandling ?? null, input.pickupInstructions ?? null, input.notes ?? null,
+      JSON.stringify(review), JSON.stringify(warnings), simulated ? 1 : 0, t, t);
+    const id = Number(res.lastInsertRowid);
+    db.prepare('UPDATE donations SET ref = ? WHERE id = ?').run(`RR-${1000 + id}`, id);
+
+    const insItem = db.prepare(`INSERT INTO donation_items (donation_id, name, description, category, quantity, unit, servings, packaging, prepared_at, storage_method,
+      handling_history, allergen_status, allergens) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`);
+    for (const i of input.items) {
+      insItem.run(id, i.name, i.description ?? null, i.category, i.quantity, i.unit, i.servings ?? null, i.packaging, i.preparedAt ?? null, i.storageMethod,
+        i.handlingHistory ?? null, i.allergenStatus, JSON.stringify(i.allergenStatus === 'listed' ? i.allergens : []));
+    }
+
+    if (ctx.callId) {
+      db.prepare('UPDATE voice_calls SET donation_id = ? WHERE id = ?').run(id, ctx.callId);
+      db.prepare(`UPDATE activity_logs SET donation_id = ? WHERE donation_id IS NULL AND type = 'call.inbound_received' AND json_extract(data, '$.callId') = ?`).run(id, ctx.callId);
+    }
+    logActivity({ donationId: id, type: 'donation.created', actor: ctx.actorLabel, simulated,
+      message: `Donation information collected: ${total} ${allMeals ? 'meals' : 'units'} registered for pickup before ${formatLocalTime(deadline, config.timezone)}.`,
+      data: { source: ctx.source, totalQuantity: total, itemCount: input.items.length, warnings: warnings.length } });
+    notify({ restaurantId: rest.id }, id, 'Donation received', `RR-${1000 + id} registered with ${total} ${allMeals ? 'meals' : 'units'}.`);
+
+    if (review.length) {
+      logActivity({ donationId: id, type: 'donation.needs_review', actor: 'RescueRelay rules', simulated,
+        message: `Manual review required before recipients are contacted: ${review.join(' ')}`, data: { reasons: review } });
+    } else {
+      runMatching(id);
+    }
+    return id;
+  });
+}
+
+/** Operator approves a donation held for review. Recorded in the audit history. */
+export function approveReview(donationId: number, actorLabel: string, note?: string): void {
+  tx(() => {
+    const db = getDb();
+    const d = db.prepare('SELECT * FROM donations WHERE id = ?').get(donationId) as Row | undefined;
+    if (!d) throw notFound('Donation');
+    if (d.status !== 'needs_review') throw conflict('NOT_IN_REVIEW', 'This donation is not awaiting review.');
+    db.prepare(`UPDATE donations SET status='awaiting_match', updated_at=? WHERE id=?`).run(nowIso(), donationId);
+    logActivity({ donationId, type: 'donation.review_approved', actor: actorLabel, simulated: !!d.is_simulated,
+      message: `Operator approved the donation for matching.${note ? ' Note: ' + note : ''} Approval does not certify the food as safe.`, data: { note: note ?? null } });
+    runMatching(donationId);
+  });
+}
+
+export function cancelDonation(donationId: number, reason: string, actorLabel: string): void {
+  tx(() => {
+    const db = getDb();
+    const d = db.prepare('SELECT * FROM donations WHERE id = ?').get(donationId) as Row | undefined;
+    if (!d) throw notFound('Donation');
+    if (['completed', 'partially_completed', 'expired', 'cancelled'].includes(d.status)) throw conflict('ALREADY_CLOSED', `Donation is already ${d.status}.`);
+    const active = db.prepare(`SELECT id FROM reservations WHERE donation_id = ? AND status IN ('reserved','confirmed')`).all(donationId) as Row[];
+    db.prepare(`UPDATE donations SET status='cancelled', cancel_reason=?, updated_at=? WHERE id=?`).run(reason, nowIso(), donationId);
+    for (const r of active) releaseReservation(r.id, { reason: `Donation cancelled: ${reason}`, actorLabel, eventType: 'reservation.released' });
+    logActivity({ donationId, type: 'donation.cancelled', actor: actorLabel, simulated: !!d.is_simulated, message: `Donation cancelled: ${reason}`, data: { reason } });
+  });
+}
+
+/** Operator-triggered re-run, optionally forcing a wider radius. */
+export function rematchDonation(donationId: number, actorLabel: string, expand: boolean) {
+  const d = getDb().prepare('SELECT * FROM donations WHERE id = ?').get(donationId) as Row | undefined;
+  if (!d) throw notFound('Donation');
+  if (!['awaiting_match', 'partially_matched', 'unmatched'].includes(d.status)) throw conflict('NOT_MATCHABLE', `A donation that is ${d.status} cannot be re-matched.`);
+  if (new Date(d.pickup_deadline) <= now()) throw conflict('DONATION_EXPIRED', 'The pickup deadline has passed.');
+  if (d.status === 'unmatched') getDb().prepare(`UPDATE donations SET status='awaiting_match' WHERE id=?`).run(donationId);
+  return runMatching(donationId, { expandFromCurrent: expand, actor: actorLabel });
+}
+
+export { quantities };

@@ -1,0 +1,28 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import express from 'express';
+import { coreRouter } from './routes/core';
+import { simulatorRouter } from './routes/simulator';
+import { voiceRouter } from './routes/voice';
+import { demoUser, errorHandler } from './http';
+
+export function createApp() {
+  const app = express();
+  app.disable('x-powered-by');
+  app.use(express.json({ limit: '256kb' }));
+  app.use('/api', demoUser);
+  app.use('/api/voice', voiceRouter);
+  // Developer tooling. Disabled automatically in production unless ENABLE_SIMULATOR=true.
+  if (process.env.NODE_ENV !== 'production' || process.env.ENABLE_SIMULATOR === 'true') app.use('/api/simulator', simulatorRouter);
+  app.use('/api', coreRouter);
+  app.use('/api', (_req, res) => res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Unknown API route', details: null } }));
+
+  const dist = path.resolve('dist');
+  if (fs.existsSync(path.join(dist, 'index.html'))) {
+    app.use(express.static(dist));
+    // SPA fallback for client-side routes (Express 5 does not accept a bare '*' pattern).
+    app.use((req, res, next) => (req.method === 'GET' && !req.path.startsWith('/api') ? res.sendFile(path.join(dist, 'index.html')) : next()));
+  }
+  app.use(errorHandler);
+  return app;
+}
