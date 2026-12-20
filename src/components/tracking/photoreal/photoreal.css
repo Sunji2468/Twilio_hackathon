@@ -1,0 +1,20 @@
+.photo-stage{background:#1f2a24}
+.photo-host,.photo-host>gmp-map-3d{position:absolute;inset:0;width:100%;height:100%;display:block}
+.photo-badge{top:18px;left:18px}
+/* Top-left of the stage, so Google's own controls and the bottom attribution strip stay uncovered. */
+.photo-tools{top:84px;left:18px;right:auto}
+.photo-loading{position:absolute;inset:0;display:grid;place-items:center;color:#e8efe4;font-size:12px;letter-spacing:.04em;background:radial-gradient(#2c3a32,#1f2a24);z-index:5;pointer-events:none}
+.photo-error{display:grid;place-items:center;background:linear-gradient(160deg,#e9ece3,#dfe5d8);padding:18px}
+.photo-error-card{max-width:520px;border-radius:14px;padding:22px 24px;color:#254535}
+.photo-eyebrow{display:block;font-size:9px;font-weight:700;letter-spacing:.14em;color:#7d8b79;margin-bottom:8px}
+.photo-error-card h4{font-family:Georgia,serif;font-size:21px;margin:0 0 8px}
+.photo-error-card p{font-size:12px;line-height:1.55;margin:0 0 10px;color:#3d5446}
+.photo-detail{font-size:10px!important;color:#7a6247!important}
+.photo-code{font-size:11px;background:#254535;color:#e3f0dc;padding:8px 10px;border-radius:7px;margin:0 0 12px;overflow:auto}
+.photo-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.photo-btn{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:600;padding:8px 12px;border-radius:8px;border:1px solid #cfd8c9;background:#fbfcf7;color:#254535}
+.photo-btn.primary{background:#254535;color:#fff;border-color:#254535}
+.photo-btn:hover{filter:brightness(.97)}
+@media(max-width:600px){.photo-tools{top:96px;left:10px}.photo-badge{top:10px;left:10px}}
+.photo-stalled{position:absolute;z-index:26;left:50%;top:50%;transform:translate(-50%,-50%);width:min(440px,calc(100% - 36px));border-radius:12px;padding:16px 18px;color:#254535;font-size:12px}
+.photo-stalled p{margin:6px 0 4px;color:#3d5446;line-height:1.5}
