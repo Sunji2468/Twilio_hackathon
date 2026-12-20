@@ -8,7 +8,7 @@ export default {
         forest: { 950: '#0c2a1c', 900: '#12382a', 800: '#1a4a37', 700: '#245f47', 600: '#2f7658' },
         sage: { 50: '#f1f5ee', 100: '#e3ebdc', 200: '#c9d8bf', 300: '#aac0a0', 400: '#8aa682', 500: '#6d8c66' },
         cream: { 50: '#fdfbf5', 100: '#f8f4e8', 200: '#efe8d4' },
-        ember: { 400: '#f59a52', 500: '#ee7f2d', 600: '#d96a1a', 700: '#b45414' },
+        ember: { 400: '#f59a52', 500: '#ee7f2d', 600: '#d96a1a', 700: '#b45414', 800: '#96440f' },
       },
       fontFamily: {
         display: ['"Iowan Old Style"', '"Palatino Linotype"', 'Palatino', 'Georgia', 'serif'],

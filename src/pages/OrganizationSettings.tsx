@@ -47,7 +47,7 @@ export default function OrganizationSettings() {
   }, 'Settings saved. Matching uses them immediately.');
 
   const chk = (label: string, k: 'afterHours' | 'autoCallConsent' | 'contactConsent' | 'requiresAllergenInfo' | 'currentlyAvailable', hint?: string) => (
-    <label className="flex items-start gap-3 rounded-xl border border-sage-200 bg-white p-3 text-sm"><input type="checkbox" className="mt-1" checked={f[k]} onChange={(e) => set(k, e.target.checked)} /><span><b>{label}</b>{hint && <span className="block text-xs text-forest-800/70">{hint}</span>}</span></label>
+    <label className="flex items-start gap-3 rounded-xl border border-sage-200 bg-white p-3 text-sm"><input type="checkbox" className="mt-1" checked={f[k]} onChange={(e) => set(k, e.target.checked)} /><span><b>{label}</b>{hint && <span className="block text-xs text-forest-800/75">{hint}</span>}</span></label>
   );
 
   return (
@@ -71,7 +71,7 @@ export default function OrganizationSettings() {
                 <label className="flex items-center gap-1.5 text-xs"><input type="checkbox" checked={d.allDay} onChange={(e) => setDays(days.map((x, j) => (j === i ? { ...x, allDay: e.target.checked } : x)))} />Open 24 hours</label>
                 {!d.allDay && <><input aria-label={`${DAY_NAMES[i]} opens`} className="input w-32" type="time" value={d.open} onChange={(e) => setDays(days.map((x, j) => (j === i ? { ...x, open: e.target.value } : x)))} />
                   <span>to</span><input aria-label={`${DAY_NAMES[i]} closes`} className="input w-32" type="time" value={d.close} onChange={(e) => setDays(days.map((x, j) => (j === i ? { ...x, close: e.target.value } : x)))} /></>}
-              </>) : <span className="text-forest-800/60">Closed</span>}
+              </>) : <span className="text-forest-800/75">Closed</span>}
             </div>))}</div>
         </Card>
         <Card><CardHeader title="Capacity, storage and transportation" />

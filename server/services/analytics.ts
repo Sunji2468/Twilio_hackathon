@@ -39,8 +39,15 @@ export function computeAnalytics(restaurantId?: number): Row {
     failures.set(key, (failures.get(key) ?? 0) + 1);
   }
 
-  const days = db.prepare(`SELECT substr(r.updated_at,1,10) day, SUM(r.collected_quantity) q FROM reservations r JOIN donations d ON d.id = r.donation_id
-    WHERE r.status='collected' AND d.tracking_unit='meals' ${rf} GROUP BY day ORDER BY day DESC LIMIT 14`).all(...args) as Row[];
+  // Meals per calendar day in the app time zone, by when the restaurant confirmed the handover
+  // (not the row's last update time, and not the UTC date).
+  const handovers = db.prepare(`SELECT COALESCE(p.handover_confirmed_at, r.updated_at) at, r.collected_quantity q FROM reservations r
+    JOIN donations d ON d.id = r.donation_id LEFT JOIN pickups p ON p.reservation_id = r.id
+    WHERE r.status='collected' AND d.tracking_unit='meals' ${rf}`).all(...args) as Row[];
+  const dayOf = new Intl.DateTimeFormat('en-CA', { timeZone: config.timezone, year: 'numeric', month: '2-digit', day: '2-digit' });
+  const perDay = new Map<string, number>();
+  for (const h of handovers) { const day = dayOf.format(new Date(h.at)); perDay.set(day, (perDay.get(day) ?? 0) + (h.q ?? 0)); }
+  const days = [...perDay].map(([day, q]) => ({ day, q })).sort((a, b) => (a.day < b.day ? 1 : -1)).slice(0, 14);
 
   const terminal = completed + partial + expired + unmatched;
   return {

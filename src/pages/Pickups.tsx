@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useApi } from '../lib/hooks';
 import type { PickupRow } from '../lib/types';
-import { Card, EmptyState, ErrorNote, PageHeader, Spinner } from '../components/ui';
+import { Card, EmptyState, ErrorNote, LoadFailed, PageHeader, Spinner } from '../components/ui';
 import { PickupFromRow } from './RestaurantDashboard';
 
 const TABS = [['open', 'In progress'], ['done', 'Completed'], ['cancelled', 'Cancelled']] as const;
@@ -10,6 +10,7 @@ export default function Pickups() {
   const { data, error, loading, reload } = useApi<{ pickups: PickupRow[] }>('/pickups');
   const [tab, setTab] = useState<(typeof TABS)[number][0]>('open');
   if (loading && !data) return <Spinner />;
+  if (error && !data) return <LoadFailed message={error} onRetry={reload} />;
   const rows = (data?.pickups ?? []).filter((p) => (tab === 'open' ? !['completed', 'cancelled'].includes(p.status) : tab === 'done' ? p.status === 'completed' : p.status === 'cancelled'));
   return (
     <div>

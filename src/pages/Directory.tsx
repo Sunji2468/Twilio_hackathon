@@ -7,7 +7,7 @@ import type { Org } from '../lib/types';
 import { useSession } from '../context/Session';
 import { CATEGORY_LABELS, ORG_TYPE_LABELS, type FoodCategory, type OrgType } from '../../shared/domain';
 import { DAY_NAMES, fmtMinute } from '../lib/format';
-import { Button, Card, EmptyState, ErrorNote, Modal, Notice, PageHeader, Pill, Spinner, useAction } from '../components/ui';
+import { Button, Card, EmptyState, ErrorNote, LoadFailed, Modal, Notice, PageHeader, Pill, Spinner, useAction } from '../components/ui';
 
 function hoursSummary(o: Org) {
   if (!o.hours.length) return 'No listed hours';
@@ -29,15 +29,15 @@ export default function Directory() {
     <div>
       <PageHeader title="Organization directory" subtitle="Registered recipient organizations. Contact details are visible only to administrators and the organization itself." />
       <Notice tone="blue"><b>All organizations here are fictional demonstration records</b>, inspired by a Charlotte-area network. They are not real food banks or shelters, and none are actual participating partners.</Notice>
-      <div className="relative my-4 max-w-md"><Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-forest-800/50" />
+      <div className="relative my-4 max-w-md"><Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-forest-800/75" />
         <input className="input pl-9" placeholder="Search by name, address or type" aria-label="Search organizations" value={q} onChange={(e) => setQ(e.target.value)} /></div>
-      <ErrorNote message={error} />
-      {loading && !data ? <Spinner /> : !data?.organizations.length ? <Card><EmptyState title="No organizations match your search" /></Card> : (
+      {error && !data ? <LoadFailed message={error} onRetry={reload} /> : <ErrorNote message={error} />}
+      {error && !data ? null : loading && !data ? <Spinner /> : !data?.organizations.length ? <Card><EmptyState title="No organizations match your search" /></Card> : (
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{data.organizations.map((o) => (
           <button key={o.id} onClick={() => setSel(o)} className="card p-4 text-left transition hover:border-forest-600 hover:shadow-md">
             <div className="flex items-start justify-between gap-2"><b className="font-display text-lg leading-tight">{o.name}</b>
               <Pill tone={o.verificationStatus === 'verified' ? 'green' : o.verificationStatus === 'pending' ? 'amber' : 'red'}>{o.verificationStatus === 'verified' && <BadgeCheck className="h-3 w-3" />}{o.verificationStatus}</Pill></div>
-            <div className="mt-1 text-xs text-forest-800/70">{ORG_TYPE_LABELS[o.orgType as OrgType]}</div>
+            <div className="mt-1 text-xs text-forest-800/75">{ORG_TYPE_LABELS[o.orgType as OrgType]}</div>
             <ul className="mt-3 space-y-1 text-xs text-forest-800/85">
               <li className="flex gap-1.5"><MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0" />{o.address}</li>
               <li className="flex gap-1.5"><Clock className="mt-0.5 h-3.5 w-3.5 shrink-0" />{hoursSummary(o)}{o.afterHours ? ' · after-hours pickups' : ''}</li>
@@ -52,8 +52,8 @@ export default function Directory() {
           <div className="space-y-4 text-sm">
             <div className="flex flex-wrap gap-1.5"><Pill>{ORG_TYPE_LABELS[current.orgType as OrgType]}</Pill><Pill tone={current.verificationStatus === 'verified' ? 'green' : 'amber'}>{current.verificationStatus}</Pill><Pill>Fictional record</Pill></div>
             <dl className="grid gap-x-6 gap-y-2 sm:grid-cols-2">
-              <div><dt className="label">Address (simulated)</dt><dd>{current.address}<br /><span className="text-xs text-forest-800/60">{current.lat.toFixed(4)}, {current.lon.toFixed(4)}</span></dd></div>
-              <div><dt className="label">Contact</dt><dd>{current.contactName ?? 'Hidden'}<br />{current.phone}{current.email ? <><br />{current.email}</> : null}{!current.contactName && <span className="block text-xs text-forest-800/60">Full contact details are private.</span>}</dd></div>
+              <div><dt className="label">Address (simulated)</dt><dd>{current.address}<br /><span className="text-xs text-forest-800/75">{current.lat.toFixed(4)}, {current.lon.toFixed(4)}</span></dd></div>
+              <div><dt className="label">Contact</dt><dd>{current.contactName ?? 'Hidden'}<br />{current.phone}{current.email ? <><br />{current.email}</> : null}{!current.contactName && <span className="block text-xs text-forest-800/75">Full contact details are private.</span>}</dd></div>
               <div><dt className="label">Operating hours</dt><dd>{current.hours.length ? current.hours.map((h) => <div key={h.dayOfWeek}>{DAY_NAMES[h.dayOfWeek]} {h.openMinute === 0 && h.closeMinute === 1440 ? '24 hours' : `${fmtMinute(h.openMinute)} – ${fmtMinute(h.closeMinute % 1440)}${h.closeMinute <= h.openMinute ? ' (next day)' : ''}`}</div>) : 'None listed'}</dd></div>
               <div><dt className="label">Capabilities</dt><dd>After-hours: {current.afterHours ? 'yes' : 'no'}<br />Automated calls: {current.autoCallConsent ? 'consented' : 'not consented'}<br />Transport: {current.transport.replace('_', ' ')}<br />Max travel radius: {current.maxRadiusMiles} mi<br />Max donation: {current.maxCapacity} units ({current.availableCapacity} free)<br />
                 Storage: {[current.storage.refrigerated && 'refrigerated', current.storage.freezer && 'freezer', current.storage.hotHolding && 'hot holding', current.storage.dry && 'dry'].filter(Boolean).join(', ') || 'none listed'}<br />Availability: {current.currentlyAvailable ? 'accepting' : 'paused'}</dd></div>

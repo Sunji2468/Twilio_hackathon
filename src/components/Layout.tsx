@@ -62,8 +62,8 @@ function Bell_() {
         {items.length > 0 && <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-ember-500" />}</button>
       {open && (
         <div className="absolute right-0 z-40 mt-2 max-h-96 w-80 overflow-y-auto rounded-xl border border-sage-200 bg-white p-2 shadow-lg">
-          {items.length === 0 ? <p className="p-3 text-sm text-forest-800/70">No notifications yet.</p> : items.slice(0, 12).map((n) => (
-            <div key={n.id} className="rounded-lg p-2 text-sm hover:bg-sage-50"><div className="font-semibold">{n.title}</div><div className="text-forest-800/80">{n.body}</div><div className="text-xs text-forest-800/50">{fmtDateTime(n.created_at)}</div></div>
+          {items.length === 0 ? <p className="p-3 text-sm text-forest-800/75">No notifications yet.</p> : items.slice(0, 12).map((n) => (
+            <div key={n.id} className="rounded-lg p-2 text-sm hover:bg-sage-50"><div className="font-semibold">{n.title}</div><div className="text-forest-800/80">{n.body}</div><div className="text-xs text-forest-800/75">{fmtDateTime(n.created_at)}</div></div>
           ))}
         </div>
       )}
@@ -80,7 +80,7 @@ export function AppShell() {
   if (ready && !user) return <RolePicker />;
   return (
     <div className="min-h-screen lg:grid lg:grid-cols-[15rem_1fr]">
-      <aside className={`fixed inset-y-0 left-0 z-40 w-64 transform bg-forest-900 p-5 text-cream-100 transition-transform lg:static lg:w-auto lg:translate-x-0 ${open ? 'translate-x-0' : '-translate-x-full'}`}>
+      <aside className={`fixed inset-y-0 left-0 z-40 w-64 transform bg-forest-900 p-5 text-cream-100 transition-[transform,visibility] lg:visible lg:static lg:w-auto lg:translate-x-0 ${open ? 'visible translate-x-0' : 'invisible -translate-x-full'}`}>
         <div className="mb-8 flex items-center justify-between"><Logo light /><button className="lg:hidden" onClick={() => setOpen(false)} aria-label="Close menu"><X /></button></div>
         <nav className="space-y-1" aria-label="Main">
           {items.map((i) => (
@@ -126,9 +126,9 @@ function RolePicker() {
       <h1 className="mt-8 text-3xl font-semibold">Choose a demo role</h1>
       <p className="mt-2 text-sm text-forest-800/80">This development build has no real login. Pick a role to explore; you can switch at any time from the header.</p>
       <div className="mt-6 grid gap-3 sm:grid-cols-3">
-        <button className={card} onClick={() => pick('restaurant', 'Maple Street')}><Utensils className="h-5 w-5 text-forest-700" /><b>Restaurant</b><span className="text-sm text-forest-800/70">Maple Street Kitchen</span></button>
-        <button className={card} onClick={() => pick('organization', 'Night Outreach')}><Truck className="h-5 w-5 text-forest-700" /><b>Recipient organization</b><span className="text-sm text-forest-800/70">Night Outreach Collective</span></button>
-        <button className={card} onClick={() => pick('admin')}><ShieldCheck className="h-5 w-5 text-forest-700" /><b>Administrator</b><span className="text-sm text-forest-800/70">Operations view</span></button>
+        <button className={card} onClick={() => pick('restaurant', 'Maple Street')}><Utensils className="h-5 w-5 text-forest-700" /><b>Restaurant</b><span className="text-sm text-forest-800/75">Maple Street Kitchen</span></button>
+        <button className={card} onClick={() => pick('organization', 'Night Outreach')}><Truck className="h-5 w-5 text-forest-700" /><b>Recipient organization</b><span className="text-sm text-forest-800/75">Night Outreach Collective</span></button>
+        <button className={card} onClick={() => pick('admin')}><ShieldCheck className="h-5 w-5 text-forest-700" /><b>Administrator</b><span className="text-sm text-forest-800/75">Operations view</span></button>
       </div>
     </div>
   );

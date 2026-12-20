@@ -12,7 +12,12 @@
     "seed": "tsx server/db/seed-cli.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.server.json --noEmit",
     "test": "vitest run",
-    "build": "npm run typecheck && vite build"
+    "build": "npm run typecheck && vite build",
+    "check:secrets": "node scripts/check-secrets.mjs",
+    "audit:pages": "node scripts/audit-pages.mjs",
+    "audit:interactions": "node scripts/audit-interactions.mjs",
+    "demo:reset": "tsx server/db/reset-demo-cli.ts",
+    "demo:run": "node scripts/demo-run.mjs"
   },
   "dependencies": {
     "@googlemaps/js-api-loader": "^2.1.3",
@@ -40,6 +45,7 @@
     "@types/three": "^0.187.0",
     "@vitejs/plugin-react": "^6.3.1",
     "autoprefixer": "^10.7.1",
+    "axe-core": "^4.14.1",
     "concurrently": "^10.1.0",
     "postcss": "^8.5.35",
     "supertest": "^7.3.2",

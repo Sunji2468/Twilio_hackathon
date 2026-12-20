@@ -30,7 +30,7 @@ export const Card = ({ children, className = '' }: { children: ReactNode; classN
 export function CardHeader({ title, subtitle, action }: { title: ReactNode; subtitle?: ReactNode; action?: ReactNode }) {
   return (
     <div className="flex flex-wrap items-start justify-between gap-2 border-b border-sage-200 px-5 py-4">
-      <div><h2 className="text-lg font-semibold">{title}</h2>{subtitle && <p className="mt-0.5 text-sm text-forest-800/70">{subtitle}</p>}</div>
+      <div><h2 className="text-lg font-semibold">{title}</h2>{subtitle && <p className="mt-0.5 text-sm text-forest-800/75">{subtitle}</p>}</div>
       {action}
     </div>
   );
@@ -39,9 +39,9 @@ export function CardHeader({ title, subtitle, action }: { title: ReactNode; subt
 export function Stat({ label, value, hint, tone }: { label: string; value: ReactNode; hint?: ReactNode; tone?: 'ember' }) {
   return (
     <div className={`card p-4 ${tone === 'ember' ? 'border-ember-400 bg-orange-50' : ''}`}>
-      <div className="text-xs font-semibold uppercase tracking-wide text-forest-800/70">{label}</div>
+      <div className="text-xs font-semibold uppercase tracking-wide text-forest-800/75">{label}</div>
       <div className="mt-1 font-display text-3xl font-semibold">{value}</div>
-      {hint && <div className="mt-1 text-xs text-forest-800/70">{hint}</div>}
+      {hint && <div className="mt-1 text-xs text-forest-800/75">{hint}</div>}
     </div>
   );
 }
@@ -50,7 +50,7 @@ export function PageHeader({ title, subtitle, actions, crumbs }: { title: ReactN
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
       <div>
-        {crumbs && <div className="mb-1 text-xs font-medium text-forest-800/60">{crumbs}</div>}
+        {crumbs && <div className="mb-1 text-xs font-medium text-forest-800/75">{crumbs}</div>}
         <h1 className="text-3xl font-semibold">{title}</h1>
         {subtitle && <p className="mt-1 max-w-2xl text-sm text-forest-800/80">{subtitle}</p>}
       </div>
@@ -63,31 +63,37 @@ export function Field({ label, hint, error, children, className = '' }: { label:
   return (
     <label className={`block ${className}`}>
       <span className="label">{label}</span>{children}
-      {hint && !error && <span className="mt-1 block text-xs text-forest-800/60">{hint}</span>}
+      {hint && !error && <span className="mt-1 block text-xs text-forest-800/75">{hint}</span>}
       {error && <span className="mt-1 block text-xs font-medium text-red-700" role="alert">{error}</span>}
     </label>
   );
 }
 
 export function Spinner({ label = 'Loading' }: { label?: string }) {
-  return <div className="flex items-center gap-2 p-6 text-sm text-forest-800/70" role="status"><Loader2 className="h-4 w-4 animate-spin" />{label}…</div>;
+  return <div className="flex items-center gap-2 p-6 text-sm text-forest-800/75" role="status"><Loader2 className="h-4 w-4 animate-spin" />{label}…</div>;
 }
 export function EmptyState({ title, body, action }: { title: string; body?: string; action?: ReactNode }) {
-  return <div className="p-8 text-center"><div className="font-display text-lg font-semibold">{title}</div>{body && <p className="mx-auto mt-1 max-w-md text-sm text-forest-800/70">{body}</p>}{action && <div className="mt-4">{action}</div>}</div>;
+  return <div className="p-8 text-center"><div className="font-display text-lg font-semibold">{title}</div>{body && <p className="mx-auto mt-1 max-w-md text-sm text-forest-800/75">{body}</p>}{action && <div className="mt-4">{action}</div>}</div>;
 }
 export function ErrorNote({ message }: { message: string | null }) {
   if (!message) return null;
   return <div role="alert" className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />{message}</div>;
+}
+/** Shown instead of a page's content when its main data could not be loaded, so a failure never looks like an empty list. */
+export function LoadFailed({ message, onRetry }: { message: string; onRetry?: () => void }) {
+  return <div className="space-y-3"><ErrorNote message={`${message} The data could not be loaded.`} />{onRetry && <Button variant="secondary" small onClick={onRetry}>Retry</Button>}</div>;
 }
 export function Notice({ tone = 'amber', title, children }: { tone?: 'amber' | 'blue' | 'green' | 'ember'; title?: string; children: ReactNode }) {
   const c = { amber: 'border-amber-300 bg-amber-50 text-amber-950', blue: 'border-sky-300 bg-sky-50 text-sky-950', green: 'border-emerald-300 bg-emerald-50 text-emerald-950', ember: 'border-ember-400 bg-orange-50 text-orange-950' }[tone];
   return <div className={`rounded-xl border p-3 text-sm ${c}`}>{title && <div className="font-semibold">{title}</div>}{children}</div>;
 }
 
-export function ProgressBar({ value, max, segments }: { value?: number; max: number; segments?: { value: number; className: string; label: string }[] }) {
+export function ProgressBar({ value, max, segments, label }: { value?: number; max: number; segments?: { value: number; className: string; label: string }[]; label?: string }) {
   const segs = segments ?? [{ value: value ?? 0, className: 'bg-forest-700', label: 'value' }];
+  const now = segs.reduce((s, x) => s + x.value, 0);
   return (
-    <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-sage-100" role="progressbar" aria-valuemin={0} aria-valuemax={max} aria-valuenow={segs.reduce((s, x) => s + x.value, 0)}>
+    <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-sage-100" role="progressbar" aria-label={label ?? 'Progress'} aria-valuemin={0} aria-valuemax={max} aria-valuenow={now}
+      aria-valuetext={segments ? `${segs.map((s) => `${s.label} ${s.value}`).join(', ')} of ${max}` : undefined}>
       {segs.map((s, i) => <div key={i} title={`${s.label}: ${s.value}`} className={`${s.className} transition-all duration-500`} style={{ width: `${max ? (s.value / max) * 100 : 0}%` }} />)}
     </div>
   );
