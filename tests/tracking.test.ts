@@ -8,7 +8,8 @@ import { recordOrganizationResponse } from '../server/services/voiceOps';
 import { confirmPickup, updatePickupStatus } from '../server/services/pickupService';
 import { sweep } from '../server/services/maintenance';
 import { cancelDonation } from '../server/services/donationService';
-import { trackingClock, hashToken } from '../server/services/trackingService';
+import { trackingClock, hashToken, setRoutingProvider } from '../server/services/trackingService';
+import { MockRoutingProvider } from '../server/services/routing';
 import { resetCollectLimits } from '../server/routes/collect';
 import { advanceClock } from '../server/services/clock';
 import { config } from '../server/config';
@@ -220,10 +221,13 @@ describe('viewing location', () => {
     await request(app).post(`/api/simulator/tracking/${l.sessionId}/position`).send({ lat: 35.22, lon: -80.85 }).expect(403);
   });
   it('provides straight-line distance only and no route ETA without a routing provider', async () => {
-    const p = confirmedPickup('Night Outreach', 25), l = await link(p.pickupId, p.orgId), c = collector(l.token);
-    await c.post('/start', { consent: true }).expect(200); await c.post('/positions', fix()).expect(202);
-    const t = (await request(app).get(`/api/pickups/${p.pickupId}/tracking`).set('x-demo-user', admin())).body.track;
-    expect(t.route).toBeNull(); expect(t.straightLineMeters).toBeGreaterThan(0); expect(t.statedEta).toBeTruthy();
+    setRoutingProvider(null);
+    try {
+      const p = confirmedPickup('Night Outreach', 25), l = await link(p.pickupId, p.orgId), c = collector(l.token);
+      await c.post('/start', { consent: true }).expect(200); await c.post('/positions', fix()).expect(202);
+      const t = (await request(app).get(`/api/pickups/${p.pickupId}/tracking`).set('x-demo-user', admin())).body.track;
+      expect(t.route).toBeNull(); expect(t.routeStatus.state).toBe('disabled'); expect(t.straightLineMeters).toBeGreaterThan(0); expect(t.statedEta).toBeTruthy();
+    } finally { setRoutingProvider(new MockRoutingProvider()); }
   });
 });
 

@@ -17,6 +17,8 @@ export interface SceneNode {
   id: string; kind: 'restaurant' | 'organization'; organizationId?: number; label: string; name: string;
   /** Local planar offset from the restaurant in miles (east, north). Simulated coordinates. */
   eastMiles: number; northMiles: number; distanceMiles: number; state: NodeState; stateLabel: string;
+  /** Geographic position, used by the photorealistic map. Optional so non-geographic layouts and tests can omit it. */
+  lat?: number; lon?: number;
   quantity: number | null; detail: string | null;
   /** True only when an actual status event (simulated or real) reports movement. There is no live GPS in this build. */
   movementReported: boolean;
@@ -40,6 +42,8 @@ export interface RescueScene {
 export interface VisualizationProps {
   /** Reported vehicle positions from live pickup tracking (see src/tracking/vehicleAdapter.ts). Never extrapolated. */
   vehicles?: import('../../tracking/vehicleAdapter').SceneVehicle[];
+  /** Full live tracks (state, route, trail) for map modes that place vehicles geographically. */
+  tracks?: import('../../tracking/liveTrack').LiveTrack[];
   scene: RescueScene;
   /** Most recent events for this donation, newest first. For animation/highlighting only. */
   recentEvents: RescueEvent[];
@@ -72,7 +76,7 @@ export function buildScene(d: DonationDetail): RescueScene {
     const detail = state === 'excluded' ? m.exclusionCodes.join(', ') : m.responseReason;
     return {
       id: `org-${m.organizationId}`, kind: 'organization', organizationId: m.organizationId, label: m.label, name: m.name,
-      eastMiles: (m.lon - lon0) * cos * 69.17, northMiles: (m.lat - lat0) * MILES_PER_DEG_LAT, distanceMiles: m.distanceMiles,
+      eastMiles: (m.lon - lon0) * cos * 69.17, northMiles: (m.lat - lat0) * MILES_PER_DEG_LAT, distanceMiles: m.distanceMiles, lat: m.lat, lon: m.lon,
       state, stateLabel: STATE_LABEL[state], quantity: res && res.status !== 'released' && res.status !== 'expired' ? res.quantity : m.acceptedQuantity, detail,
       movementReported: ['en_route', 'arrived'].includes(state), estimatedPickupAt: res?.estimatedPickupAt ?? null, callStatus: m.callStatus,
     };
@@ -88,7 +92,7 @@ export function buildScene(d: DonationDetail): RescueScene {
     pickupDeadline: d.pickupDeadline, foodSummary: d.items.map(item => item.name).join(' · '),
     urgent: ['needs_review', 'awaiting_match', 'partially_matched', 'matched', 'unmatched'].includes(d.status) && new Date(d.pickupDeadline).getTime() - new Date(d.now).getTime() > 0 && new Date(d.pickupDeadline).getTime() - new Date(d.now).getTime() <= 60 * 60_000,
     donationId: d.id, ref: d.ref, donationStatus: d.status, simulated: d.simulated, radiusMiles: d.searchRadiusMiles,
-    restaurant: { id: 'restaurant', kind: 'restaurant', label: 'R', name: d.restaurant.name, eastMiles: 0, northMiles: 0, distanceMiles: 0, state: 'source', stateLabel: STATE_LABEL.source, quantity: q.offered, detail: null, movementReported: false },
+    restaurant: { id: 'restaurant', kind: 'restaurant', label: 'R', name: d.restaurant.name, eastMiles: 0, northMiles: 0, distanceMiles: 0, lat: lat0, lon: lon0, state: 'source', stateLabel: STATE_LABEL.source, quantity: q.offered, detail: null, movementReported: false },
     organizations: orgs, links,
     totals: { offered: q.offered, matched: q.reserved + q.confirmed + q.collected, collected: q.collected, unit: d.trackingUnit, available: q.available,
       activePickups: d.reservations.filter(r => ['reserved', 'confirmed'].includes(r.status) && !['cancelled', 'completed'].includes(r.pickupStatus)).length },

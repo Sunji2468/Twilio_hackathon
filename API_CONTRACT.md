@@ -116,7 +116,13 @@ See [docs/LIVE_TRACKING.md](docs/LIVE_TRACKING.md) for behavior, privacy and lim
 Errors: 401 unknown or revoked token; 410 session closed or expired; 409 `SHARING_NOT_ACTIVE`, `NO_CONSENT`, `AWAITING_CONFIRMATION`; 400 `CONSENT_REQUIRED`, `INVALID_POSITION`, `INVALID_GPS_STATE`; 429 `RATE_LIMITED`, `TOO_MANY_ATTEMPTS`, or positions sent faster than `TRACKING_MIN_INTERVAL_MS`.
 
 ### `VehicleTrack`
-Defined in `shared/tracking.ts`: `pickupId, sessionId, donationId, organizationId, organizationName, pickupStatus, sessionStatus, gpsState, endedReason, simulated, consentAt, position { lat, lon, accuracyM, heading, speedMps, recordedAt, receivedAt, source }, trail [[lat, lon, receivedAt]], statedEta, route (always null), straightLineMeters, destination { lat, lon }, serverNow`. Clients derive the display state with `computeTrackState`. `position` and `trail` are empty once the session ends.
+Defined in `shared/tracking.ts`: `pickupId, sessionId, donationId, organizationId, organizationName, pickupStatus, sessionStatus, gpsState, endedReason, simulated, consentAt, position { lat, lon, accuracyM, heading, speedMps, recordedAt, receivedAt, source }, trail [[lat, lon, receivedAt]], statedEta, route, routeStatus, straightLineMeters, destination { lat, lon }, serverNow`. Clients derive the display state with `computeTrackState`. `position`, `trail` and `route` are empty once the session ends.
+
+- `route` (`RouteInfo | null`): `provider` (`google` | `mock`), `simulated`, `geometry` (remaining path `[[lat, lon]]` from the vehicle's projected position to the restaurant), `distanceMeters`, `durationSeconds`, `computedAt`, `remainingMeters`, `remainingSeconds`, `etaAt`, `deviationMeters`, `offRoute`, `recalculations`. It is present only while the pickup is confirmed, preparing or en route and has a position. Routes arrive asynchronously and are pushed as a normal `track` stream event.
+- `routeStatus`: `{ state, provider, simulated, message }` with `state` one of `disabled`, `waiting`, `pending`, `ok`, `recalculating`, `error`, `limit_reached`, `not_applicable`.
+- `statedEta` is the collector's own estimate. It is never derived from the route.
+
+`GET /config` includes `tracking.routingProvider` (`google`, `mock` or `none`) and `tracking.routingSimulated`. It never includes a key.
 
 ## Simulator (development only): `/api/simulator`
 

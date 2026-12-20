@@ -1,0 +1,254 @@
+{
+ "base": "http://localhost:3078",
+ "donationId": 18,
+ "ranAt": "2026-12-20T19:54:28.250Z",
+ "results": [
+  {
+   "name": "server uses the labeled mock routing provider (no Routes key)",
+   "ok": true,
+   "detail": "{\"staleAfterMs\":12000,\"sendIntervalMs\":2000,\"routingProvider\":\"mock\",\"routingSimulated\":true}"
+  },
+  {
+   "name": "setup: two confirmed pickups on one donation",
+   "ok": true,
+   "detail": "RR-1018: Night Outreach Collective, Helping Hands Network"
+  },
+  {
+   "name": "photorealistic view loads (Google script replaced by the test stub)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "restaurant marker placed at the restaurant coordinates",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "recipient markers placed for both assigned organizations",
+   "ok": true,
+   "detail": "Night Outreach Collective · recipient | Helping Hands Network · recipient"
+  },
+  {
+   "name": "RescueRelay floating panels are kept on the map",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "Google attribution note is kept",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "no vehicle drawn before anyone shares location",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "two independent vans appear at the reported GPS positions",
+   "ok": true,
+   "detail": "[[\"13\",\"35.226379\",\"-80.883293\",\"live\"],[\"14\",\"35.261239\",\"-80.865612\",\"live\"]]"
+  },
+  {
+   "name": "vans use the custom 3D delivery vehicle model",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "separate routes drawn for simultaneous pickups",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "routes are labeled as simulated mock routes",
+   "ok": true,
+   "detail": "mock/true,mock/true"
+  },
+  {
+   "name": "each route ends at the restaurant",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "route figures are computed server-side and separate from the stated ETA",
+   "ok": true,
+   "detail": "driving 4744 m vs straight-line 3701 m"
+  },
+  {
+   "name": "vehicle panel labels route ETA, driving distance, straight-line distance and stated arrival separately",
+   "ok": true,
+   "detail": "Night Outreach Collective Live GPS En route Follow Receiving GPS updates Confirmed En route Arrived Collected Handed over Last update 0 s ago · 2:53 PM Accuracy ±9 m Route ETA 3:03 PM · 10 min left Simulated route (not real roads) Driving distance 4.7 km left Simulated route Distance 3.7 km straight-line Not a driving distance Arrival 11:20 PM (stated by collector) Not calculated from the route"
+  },
+  {
+   "name": "vehicle panel shows pickup progress",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "vehicle panel shows live state and latest GPS update",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "van glides to the new reported position and stops exactly on it",
+   "ok": true,
+   "detail": "53 samples, 23 intermediate"
+  },
+  {
+   "name": "glide stays between the previous and new reported positions (no overshoot)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "van does not move between reports (no extrapolation)",
+   "ok": true,
+   "detail": "35.225027 → 35.225027 (reported 35.225027)"
+  },
+  {
+   "name": "van heading follows the direction of travel",
+   "ok": true,
+   "detail": "180.0° vs 180.0°"
+  },
+  {
+   "name": "following a vehicle moves the camera to it",
+   "ok": true,
+   "detail": "{\"center\":{\"lat\":35.225027039657505,\"lng\":-80.883293,\"altitude\":0},\"range\":450,\"tilt\":58,\"heading\":20}"
+  },
+  {
+   "name": "panel shows which vehicle is followed",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "camera keeps following as new GPS positions arrive",
+   "ok": true,
+   "detail": "1 follow moves"
+  },
+  {
+   "name": "\"show all pickups\" frames both vehicles and the restaurant",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "\"restaurant view\" returns the camera to the restaurant",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "clicking a vehicle on the map selects and follows it",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "no recalculation while the collector follows the route",
+   "ok": true,
+   "detail": "recalculations 0"
+  },
+  {
+   "name": "server detects the collector leaving the route",
+   "ok": true,
+   "detail": "{\"provider\":\"mock\",\"simulated\":true,\"state\":\"ok\",\"message\":null}"
+  },
+  {
+   "name": "route is recalculated from the new position",
+   "ok": true,
+   "detail": "recalculations 1"
+  },
+  {
+   "name": "recalculated route starts at the off-route position",
+   "ok": true,
+   "detail": "deviation 0 m"
+  },
+  {
+   "name": "map route follows the recalculated geometry",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "no further recalculation while the collector stays on the new route",
+   "ok": true,
+   "detail": "1,1,1"
+  },
+  {
+   "name": "stale tracking is shown on the map label and panel",
+   "ok": true,
+   "detail": "Night Outreach · last known 2:54 PM | Helping Hands · last known 2:53 PM"
+  },
+  {
+   "name": "stale van stays frozen on its last reported position",
+   "ok": true,
+   "detail": "35.219709 vs 35.219709"
+  },
+  {
+   "name": "stale route is greyed out",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "stale ETA is marked as of the last update",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "paused sharing shows GPS unavailable with the last known position",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "vehicle returns to Live GPS after reconnecting",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "coordinate view draws both remaining routes",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "coordinate view follows the selected vehicle",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "coordinate view frames all pickups",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "coordinate view returns to the restaurant",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "route is removed once the collector arrives",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "restaurant confirms the handover",
+   "ok": true,
+   "detail": "HTTP 200"
+  },
+  {
+   "name": "van is removed from the map after handover",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "restaurant page was never reloaded",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "no browser page errors",
+   "ok": true,
+   "detail": ""
+  }
+ ],
+ "method": "Chromium with emulated geolocation; Google Maps JavaScript API replaced by scripts/e2e/google-maps-stub.js (records drawing calls, renders no imagery); mock routing provider.",
+ "notVerified": [
+  "Google Photorealistic 3D rendering (tiles, model placement, scale, orientation, occlusion)",
+  "Google Routes API responses (no key; GoogleRoutingProvider is unit-tested with recorded request/response shapes)",
+  "Physical-device GPS",
+  "Background tracking on a locked phone"
+ ]
+}

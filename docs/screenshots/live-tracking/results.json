@@ -1,7 +1,7 @@
 {
  "base": "http://localhost:3077",
  "donationId": 18,
- "ranAt": "2026-12-20T19:29:29.525Z",
+ "ranAt": "2026-12-20T19:55:39.714Z",
  "results": [
   {
    "name": "setup: two confirmed pickups on one donation",
@@ -36,7 +36,7 @@
   {
    "name": "restaurant shows Live GPS for collector A without reloading",
    "ok": true,
-   "detail": "Night Outreach Collective Live GPS En route Receiving GPS updates Last update 0 s ago · 2:28 PM Accuracy ±9 m Arrival 11:20 PM (stated by collector) No route-based ETA available Distance 3.7 km straight-line Not a driving distance"
+   "detail": "Night Outreach Collective Live GPS En route Follow Receiving GPS updates Confirmed En route Arrived Collected Handed over Last update 0 s ago · 2:54 PM Accuracy ±9 m Route ETA 3:04 PM · 10 min left Simulated route (not real roads) Driving distance 4.7 km left Simulated route Distance 3.7 km straight-line Not a driving distance Arrival 11:20 PM (stated by collector) Not calculated from the route"
   },
   {
    "name": "restaurant distance updates in real time as emulated GPS moves",
@@ -61,12 +61,12 @@
   {
    "name": "restaurant shows GPS unavailable (denied) for collector B",
    "ok": true,
-   "detail": "Helping Hands Network GPS unavailable En route Location permission was denied on the collector’s device Last update — Accuracy — Arrival 11:30 PM (stated by collector) No route-based ETA available Distance — Not a driving distance"
+   "detail": "Helping Hands Network GPS unavailable En route Location permission was denied on the collector’s device Confirmed En route Arrived Collected Handed over Last update — Accuracy — Route ETA — No route-based ETA available Driving distance — Needs a calculated route Distance — Not a driving distance Arrival 11:31 PM (stated by collector) Not calculated from the route"
   },
   {
    "name": "restaurant marks collector A stale while the device is offline",
    "ok": true,
-   "detail": "Night Outreach Collective GPS stale En route No update for 12 s Last update 12 s ago · 2:28 PM Accuracy ±9 m Arrival 11:20 PM (stated by collector) No route-based ETA available Distance 740 m straight-line Not a driving distance"
+   "detail": "Night Outreach Collective GPS stale En route Follow No update for 13 s Confirmed En route Arrived Collected Handed over Last update 13 s ago · 2:55 PM Accuracy ±9 m Route ETA 2:56 PM · 1 min left Simulated route (not real roads) · as of last update Driving distance 700 m left Simulated route · as of last update Distance 740 m straight-line Not a driving distance Arrival 11:20 PM (stated by collector) Not calculated from the route The collector is off the route. A new route will be requested shortly."
   },
   {
    "name": "collector page shows it is offline",
@@ -76,7 +76,7 @@
   {
    "name": "collector A recovers to Live GPS after reconnecting",
    "ok": true,
-   "detail": "Night Outreach Collective Live GPS En route Receiving GPS updates Last update 0 s ago · 2:29 PM Accuracy ±9 m Arrival 11:20 PM (stated by collector) No route-based ETA available Distance 370 m straight-line Not a driving distance"
+   "detail": "Night Outreach Collective Live GPS En route Follow Receiving GPS updates Confirmed En route Arrived Collected Handed over Last update 0 s ago · 2:55 PM Accuracy ±9 m Route ETA 2:55 PM · 1 min left Simulated route (not real roads) Driving distance 350 m left Simulated route Distance 370 m straight-line Not a driving distance Arrival 11:20 PM (stated by collector) Not calculated from the route The collector is off the route. A new route will be requested shortly."
   },
   {
    "name": "restaurant dashboard reports reconnecting while the server is down",
@@ -116,7 +116,7 @@
   {
    "name": "collector shows the handover code",
    "ok": true,
-   "detail": "DVBETW"
+   "detail": "MAQEU7"
   },
   {
    "name": "collector page ends location sharing after handover",
@@ -153,6 +153,6 @@
   "Physical-device GPS",
   "Background tracking on a locked phone",
   "Google Maps photorealistic rendering",
-  "Route-based ETA"
+  "Google Routes API responses (mock routing in use)"
  ]
 }

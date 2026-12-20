@@ -82,7 +82,7 @@ export default function Tracking() {
         </Notice></div>
       )}
 
-      <div className="mb-5"><Card><div className="p-4"><TrackingVisualization scene={scene} recentEvents={recent} selectedOrganizationId={sel} onSelectOrganization={setSel} vehicles={vehicles} /></div></Card></div>
+      <div className="mb-5"><Card><div className="p-4"><TrackingVisualization scene={scene} recentEvents={recent} selectedOrganizationId={sel} onSelectOrganization={setSel} vehicles={vehicles} tracks={live.tracks} /></div></Card></div>
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
         <div className="space-y-4">
