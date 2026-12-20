@@ -21,6 +21,11 @@ await ensureSandboxAccounts(ANCHOR);
 await loadClock();
 setInterval(() => { sweep().catch((e) => console.error('sweep failed', e)); }, 15_000);
 setInterval(() => { cleanupSandbox(config.voiceAgent.sandboxRetentionHours).catch((e) => console.error('sandbox cleanup failed', e)); }, 60 * 60_000);
+if (process.env.NODE_ENV === 'production') {
+  if (process.env.DEMO_MODE === 'true') console.warn('SECURITY WARNING: DEMO_MODE=true in production. Anyone can act as any user, including the administrator. Use only for a closed, temporary demo.');
+  if (!process.env.VOICE_API_TOKEN) console.warn('Voice API disabled: VOICE_API_TOKEN is not set (all /api/voice routes return 503).');
+  if (process.env.ENABLE_SIMULATOR === 'true') console.warn('SECURITY WARNING: ENABLE_SIMULATOR=true in production. /api/simulator can reset data and is unauthenticated.');
+}
 const server = createApp().listen(config.port, () => {
   const missing = missingVoiceSettings();
   console.log(`RescueRelay API on http://localhost:${config.port}`);

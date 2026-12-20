@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import { Router } from 'express';
 import { config } from '../config';
 import { AppError } from '../domain/errors';
@@ -13,10 +14,22 @@ import { z } from 'zod';
  */
 export const voiceRouter = Router();
 
-voiceRouter.use((req, _res, next) => {
-  if (config.voiceApiToken && req.header('authorization') !== `Bearer ${config.voiceApiToken}`) return next(new AppError(401, 'UNAUTHORIZED', 'Invalid or missing voice API token'));
+/**
+ * Service authentication for the voice agent: `Authorization: Bearer <VOICE_API_TOKEN>`.
+ * Without a token the routes are open, which is allowed only outside production. In production a missing token
+ * disables the voice API (503) instead of leaving it open. Compared in constant time.
+ */
+export function voiceAuth(req: import('express').Request, _res: import('express').Response, next: import('express').NextFunction) {
+  const token = process.env.VOICE_API_TOKEN || config.voiceApiToken; // an empty VOICE_API_TOKEN= line counts as unset
+  if (!token) {
+    if (process.env.NODE_ENV === 'production') return next(new AppError(503, 'VOICE_API_DISABLED', 'The voice API is disabled until VOICE_API_TOKEN is configured.'));
+    return next();
+  }
+  const given = Buffer.from(req.header('authorization') ?? '', 'utf8'), expected = Buffer.from(`Bearer ${token}`, 'utf8');
+  if (given.length !== expected.length || !crypto.timingSafeEqual(given, expected)) return next(new AppError(401, 'UNAUTHORIZED', 'Invalid or missing voice API token'));
   next();
-});
+}
+voiceRouter.use(voiceAuth);
 
 const out = (res: import('express').Response, r: { duplicate: boolean; result: unknown }, created = false) =>
   res.status(r.duplicate ? 200 : created ? 201 : 200).json({ duplicate: r.duplicate, ...(r.result as object) });

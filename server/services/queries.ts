@@ -95,14 +95,37 @@ export async function listCalls(viewer: Viewer, filter: { donationId?: number; l
     ORDER BY c.id DESC LIMIT ?`).all(...args, filter.limit ?? 200) as Row[]).map((c) => ({ ...callToDto(c, viewer.role === 'admin'), donationRef: c.donation_ref }));
 }
 
+/** Activity without a donation that every signed-in viewer receives (the UI uses these to refresh the demo clock). */
+export const SYSTEM_EVENT_TYPES = ['clock.changed', 'system.reset'] as const;
 export async function listActivity(viewer: Viewer, filter: { donationId?: number; limit?: number; sinceId?: number } = {}): Promise<Row[]> {
   const where: string[] = ['1=1']; const args: unknown[] = [];
   if (filter.donationId) { where.push('a.donation_id = ?'); args.push(filter.donationId); }
   if (filter.sinceId) { where.push('a.id > ?'); args.push(filter.sinceId); }
-  if (viewer.role === 'restaurant') { where.push('(a.donation_id IS NULL OR d.restaurant_id = ?)'); args.push(viewer.restaurantId); }
-  if (viewer.role === 'organization') { where.push('(a.donation_id IS NOT NULL AND EXISTS (SELECT 1 FROM rescuerelay_donation_matches m WHERE m.donation_id = a.donation_id AND m.organization_id = ?))'); args.push(viewer.organizationId); }
+  // Entries without a donation: system events for everyone; otherwise only the party they name (for example an inbound call).
+  const sys = `a.type IN (${SYSTEM_EVENT_TYPES.map((t) => `'${t}'`).join(',')})`;
+  if (viewer.role === 'restaurant') { where.push(`(d.restaurant_id = ? OR (a.donation_id IS NULL AND (${sys} OR (a.data::jsonb ->> 'restaurantId') = CAST(? AS text))))`); args.push(viewer.restaurantId, viewer.restaurantId); }
+  if (viewer.role === 'organization') { where.push(`((a.donation_id IS NULL AND (${sys} OR (a.data::jsonb ->> 'organizationId') = CAST(? AS text))) OR (a.donation_id IS NOT NULL AND EXISTS (SELECT 1 FROM rescuerelay_donation_matches m WHERE m.donation_id = a.donation_id AND m.organization_id = ?)))`); args.push(viewer.organizationId, viewer.organizationId); }
   return (await getDb().prepare(`SELECT a.*, d.ref donation_ref FROM rescuerelay_activity_logs a LEFT JOIN rescuerelay_donations d ON d.id = a.donation_id WHERE ${where.join(' AND ')} ORDER BY a.id DESC LIMIT ?`)
     .all(...args, filter.limit ?? 50) as Row[]).map((r) => ({ ...rowToEvent(r), donationRef: r.donation_ref }));
+}
+
+/**
+ * What one viewer may receive from the live event stream (same rules as listActivity).
+ * Anonymous viewers get only the event id, type and time, so public pages can refresh aggregate numbers
+ * without seeing any donation, organization or message details.
+ */
+export async function eventForViewer<E extends { id: number; type: string; at: string; donationId: number | null; data?: unknown }>(viewer: Viewer, ev: E): Promise<E | Pick<E, 'id' | 'type' | 'at'> | null> {
+  if (viewer.role === 'admin') return ev;
+  if (viewer.role === 'public') return { id: ev.id, type: ev.type, at: ev.at };
+  if (ev.donationId == null) {
+    const d = (ev.data ?? {}) as { restaurantId?: number | null; organizationId?: number | null };
+    if ((SYSTEM_EVENT_TYPES as readonly string[]).includes(ev.type)) return ev;
+    if (viewer.role === 'restaurant') return d.restaurantId != null && d.restaurantId === viewer.restaurantId ? ev : null;
+    return d.organizationId != null && d.organizationId === viewer.organizationId ? ev : null;
+  }
+  const db = getDb();
+  if (viewer.role === 'restaurant') return (await db.prepare('SELECT 1 FROM rescuerelay_donations WHERE id = ? AND restaurant_id = ?').get(ev.donationId, viewer.restaurantId)) ? ev : null;
+  return (await db.prepare('SELECT 1 FROM rescuerelay_donation_matches WHERE donation_id = ? AND organization_id = ?').get(ev.donationId, viewer.organizationId)) ? ev : null;
 }
 
 export async function listNotifications(viewer: Viewer): Promise<Row[]> {

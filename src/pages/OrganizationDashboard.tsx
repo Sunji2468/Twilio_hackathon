@@ -46,7 +46,7 @@ export default function OrganizationDashboard() {
           <div>
             <div className="flex items-center justify-between text-sm"><b>Capacity in use</b><span>{o.committed} of {o.maxCapacity} units reserved</span></div>
             <div className="mt-2"><ProgressBar max={Math.max(1, o.maxCapacity)} value={o.committed} /></div>
-            <p className="mt-2 text-xs text-forest-800/70">{o.availableCapacity} units available · Transport: {o.transport.replace('_', ' ')} · After-hours pickups: {o.afterHours ? 'yes' : 'no'} · Automated calls: {o.autoCallConsent ? 'consented' : 'not consented'}</p>
+            <p className="mt-2 text-xs text-forest-800/75">{o.availableCapacity} units available · Transport: {o.transport.replace('_', ' ')} · After-hours pickups: {o.afterHours ? 'yes' : 'no'} · Automated calls: {o.autoCallConsent ? 'consented' : 'not consented'}</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Pill tone={o.currentlyAvailable ? 'green' : 'red'}>{o.currentlyAvailable ? 'Accepting offers' : 'Paused'}</Pill>
@@ -65,7 +65,7 @@ export default function OrganizationDashboard() {
 
       <Card className="mt-8">
         <CardHeader title="Donation history" />
-        <div className="overflow-x-auto"><table className="w-full min-w-[560px]"><thead className="border-b border-sage-200"><tr><th className="th">Reference</th><th className="th">Restaurant</th><th className="th">Quantity</th><th className="th">Status</th><th className="th">Updated</th></tr></thead>
+        <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Scrollable table"><table className="w-full min-w-[560px]"><thead className="border-b border-sage-200"><tr><th className="th">Reference</th><th className="th">Restaurant</th><th className="th">Quantity</th><th className="th">Status</th><th className="th">Updated</th></tr></thead>
           <tbody className="divide-y divide-sage-100">{data.history.length === 0 && <tr><td className="td" colSpan={5}>No history yet.</td></tr>}
             {data.history.map((h) => <tr key={h.pickupId}><td className="td"><Link className="font-semibold underline" to={`/app/donations/${h.donationId}`}>{h.donationRef}</Link></td><td className="td">{h.restaurantName}</td>
               <td className="td">{h.collectedQuantity ?? h.quantity}</td><td className="td"><Pill tone={h.status === 'completed' ? 'green' : h.status === 'cancelled' ? 'red' : 'blue'}>{pickupLabel(h.status)}</Pill></td><td className="td">{fmtDateTime((h as unknown as { updatedAt: string }).updatedAt ?? h.estimatedPickupAt)}</td></tr>)}</tbody></table></div>
@@ -86,19 +86,19 @@ function OfferList({ title, subtitle, offers, onAccept, onDecline, emptyText }: 
   const now = useNow(5000);
   return (
     <section>
-      <h2 className="text-xl font-semibold">{title}</h2><p className="mb-3 text-sm text-forest-800/70">{subtitle}</p>
-      {offers.length === 0 ? <Card><p className="p-5 text-sm text-forest-800/70">{emptyText}</p></Card> : (
+      <h2 className="text-xl font-semibold">{title}</h2><p className="mb-3 text-sm text-forest-800/75">{subtitle}</p>
+      {offers.length === 0 ? <Card><p className="p-5 text-sm text-forest-800/75">{emptyText}</p></Card> : (
         <div className="grid gap-3 lg:grid-cols-2">{offers.map((d) => {
           const rem = fmtRemaining(d.pickupDeadline, now);
           return (
             <Card key={d.id} className={`p-4 ${rem.urgent ? 'border-ember-400' : ''}`}>
               <div className="flex flex-wrap items-start justify-between gap-2">
-                <div><b className="font-display text-lg">{d.restaurantName}</b> <span className="text-sm text-forest-800/60">{d.ref}</span>
+                <div><b className="font-display text-lg">{d.restaurantName}</b> <span className="text-sm text-forest-800/75">{d.ref}</span>
                   <div className="text-sm">{d.quantities.available} {d.trackingUnit === 'meals' ? 'meals' : 'units'} available · {d.items.map((i) => i.name).join(', ')}</div></div>
                 <div className="flex gap-1.5">{d.simulated && <SimBadge />}<Pill tone={callTone(d.callStatus)}>{callLabel(d.callStatus)}</Pill></div>
               </div>
               <p className="mt-2 text-xs text-forest-800/75">{d.distanceMiles} mi straight-line (simulated) · est. arrival {fmtTime(d.estimatedArrival)} · <span className={rem.urgent ? 'font-semibold text-orange-800' : ''}>{rem.text} left</span></p>
-              <p className="mt-1 text-xs text-forest-800/70">{d.explanation}</p>
+              <p className="mt-1 text-xs text-forest-800/75">{d.explanation}</p>
               {d.warnings.length > 0 && <p className="mt-1 text-xs text-amber-900">Unknown info: {d.warnings.length} item(s). Open the donation for details.</p>}
               <div className="mt-3 flex flex-wrap gap-2"><Button small icon={<Check className="h-4 w-4" />} onClick={() => onAccept(d)}>Accept</Button><Button small variant="danger" icon={<X className="h-4 w-4" />} onClick={() => onDecline(d)}>Decline</Button>
                 <Link className="btn-ghost btn-sm" to={`/app/donations/${d.id}`}>View details</Link></div>

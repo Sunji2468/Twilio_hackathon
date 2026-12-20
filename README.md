@@ -4,7 +4,7 @@ One call. Less waste. More meals.
 
 RescueRelay coordinates urgent food donations. A restaurant with unexpected leftovers calls, and the platform finds nearby recipient organizations that can collect the food tonight, contacts them, splits the food between them if needed, and tracks the pickup until the restaurant confirms the handover.
 
-**This is the simulation baseline.** There is no Twilio, no LLM, no external map API and no paid service. Calls are simulated by `MockVoiceService`, all organizations are fictional, and nothing is ever dialed or texted. The licence (MIT) is a proposal and needs the project owners' approval.
+**This is the simulation build.** There is no Twilio, no LLM and no paid service. Google Maps (photorealistic 3D) and the Google Routes API are optional and only used when you add keys ([GOOGLE_MAPS_SETUP.md](GOOGLE_MAPS_SETUP.md)). Calls are simulated by `MockVoiceService`, all organizations are fictional, and nothing is ever dialed or texted. The licence (MIT) is a proposal and needs the project owners' approval.
 
 ## Quick start
 
@@ -34,6 +34,10 @@ RescueRelay uses PostgreSQL through Prisma. All tables live in the `rescuerelay`
 | `npm run build` | Typecheck and production client build into `dist/` |
 | `npm start` | Serve API and built client on `:3001` (after `npm run build`) |
 | `npm run seed -- --reset` | Delete and re-seed the database |
+| `npm run demo:run` | Scripted end-to-end demonstration through the voice operations (see [DEMO_GUIDE.md](DEMO_GUIDE.md)) |
+| `npm run demo:reset -- --dry-run` / `--yes` | Remove only demo-created records; keeps seeded and real data |
+| `npm run check:secrets` | Fail if a tracked file looks like it contains a credential |
+| `npm run audit:pages`, `npm run audit:interactions` | Browser audits (accessibility, overflow, errors, main buttons) against an isolated server |
 
 ## Try it in two minutes
 
@@ -66,6 +70,10 @@ docs/                   Event contract for visualizations
 
 ## Documentation
 
+- [TEAMMATE_HANDOFF.md](TEAMMATE_HANDOFF.md): Twilio, LLM voice agent, SMS and deployment handoff, with exact operations and payloads
+- [SECURITY.md](SECURITY.md): security review, demo versus production
+- [GOOGLE_MAPS_SETUP.md](GOOGLE_MAPS_SETUP.md): Google services, key restrictions, fallbacks, verification
+- [docs/AUDIT_REPORT.md](docs/AUDIT_REPORT.md): final audit findings and fixes
 - [ARCHITECTURE.md](ARCHITECTURE.md): layers, database schema, donation lifecycle, matching algorithm
 - [API_CONTRACT.md](API_CONTRACT.md): endpoints, schemas, errors
 - [VOICE_INTEGRATION.md](VOICE_INTEGRATION.md): the Voice Service interface and how to replace the mock with Twilio

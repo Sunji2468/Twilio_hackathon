@@ -71,6 +71,6 @@ export default function CoordinateTrackView({ destination, tracks, height = 280,
       <text x={W - 8} y="16" textAnchor="end" fontSize="10" fill="#4a5f43">N ↑</text>
       <text x="10" y="16" fontSize="10" fontWeight="700" fill="#4a5f43">{label}</text>
     </svg>
-    <figcaption className="mt-1 text-[11px] text-forest-800/70">Coordinate view: positions as reported by the device, with accuracy circles. No basemap. Blue lines are the remaining driving route{tracks.some((t) => t.route?.simulated) ? ' (dashed: simulated route, not real roads)' : ''}; other distances are straight-line.</figcaption>
+    <figcaption className="mt-1 text-[11px] text-forest-800/75">Coordinate view: positions as reported by the device, with accuracy circles. No basemap. Blue lines are the remaining driving route{tracks.some((t) => t.route?.simulated) ? ' (dashed: simulated route, not real roads)' : ''}; other distances are straight-line.</figcaption>
   </figure>;
 }

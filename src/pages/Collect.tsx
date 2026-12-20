@@ -18,7 +18,7 @@ type Session = {
   items: { name: string; quantity: number; unit: string; storage: string; allergenStatus: string; allergens: string[] }[];
   settings: { sendIntervalMs: number; staleAfterMs: number };
 };
-type Ended = { title: string; body: string };
+type Ended = { title: string; body: string; problem?: boolean };
 
 function readToken(): string | null {
   const fromHash = window.location.hash.slice(1);
@@ -29,7 +29,7 @@ function readToken(): string | null {
 export default function Collect() {
   const token = useMemo(readToken, []);
   const [s, setS] = useState<Session | null>(null);
-  const [ended, setEnded] = useState<Ended | null>(token ? null : { title: 'Pickup link missing', body: 'Open the pickup link you were sent. It looks like …/collect#rrp_…' });
+  const [ended, setEnded] = useState<Ended | null>(token ? null : { title: 'Pickup link missing', body: 'Open the pickup link you were sent. It looks like …/collect#rrp_…', problem: true });
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ tone: 'ok' | 'err'; text: string } | null>(null);
   const [consent, setConsent] = useState(false);
@@ -43,7 +43,7 @@ export default function Collect() {
     if (res.status === 401 || res.status === 410) {
       const expired = json?.error?.code === 'TOKEN_EXPIRED';
       setEnded(res.status === 410 ? { title: 'This pickup has ended', body: `${json?.error?.message ?? 'The pickup is complete or was cancelled.'} Location sharing is off.` }
-        : { title: expired ? 'This pickup link has expired' : 'This pickup link is not valid', body: expired ? 'Ask the coordinator for a new link.' : 'Check that you opened the full link you were sent.' });
+        : { title: expired ? 'This pickup link has expired' : 'This pickup link is not valid', body: expired ? 'Ask the coordinator for a new link.' : 'Check that you opened the full link you were sent.', problem: true });
       tracker.current?.end(json?.error?.message ?? 'Pickup ended');
     }
     return { status: res.status, json };
@@ -102,15 +102,15 @@ export default function Collect() {
   const stop = async () => { tracker.current?.stop(); await act('stop', '/stop', {}, 'Location sharing stopped.'); };
   const resume = async () => { const r = await act('resume', '/resume', {}); if (r && r.status === 200) tracker.current?.resume(); };
 
-  if (ended) return <Shell><div className="mt-16 rounded-3xl bg-white p-6 text-center shadow-sm"><CheckCircle2 className="mx-auto h-10 w-10 text-forest-700" /><h1 className="mt-3 text-2xl font-semibold">{ended.title}</h1><p className="mt-2 text-forest-800/80">{ended.body}</p></div></Shell>;
-  if (!s) return <Shell><p className="mt-16 text-center text-forest-800/70" role="status">Loading your pickup…</p></Shell>;
+  if (ended) return <Shell><div className="mt-16 rounded-3xl bg-white p-6 text-center shadow-sm" role={ended.problem ? 'alert' : 'status'}>{ended.problem ? <AlertTriangle className="mx-auto h-10 w-10 text-amber-700" aria-hidden /> : <CheckCircle2 className="mx-auto h-10 w-10 text-forest-700" aria-hidden />}<h1 className="mt-3 text-2xl font-semibold">{ended.title}</h1><p className="mt-2 text-forest-800/80">{ended.body}</p></div></Shell>;
+  if (!s) return <Shell><p className="mt-16 text-center text-forest-800/75" role="status">Loading your pickup…</p></Shell>;
 
   const st = s.pickup.status, started = s.sessionStatus !== 'created', remaining = fmtRemaining(s.donation.pickupDeadline, new Date());
   const directions = `https://www.google.com/maps/dir/?api=1&destination=${s.restaurant.lat},${s.restaurant.lon}`;
   return <Shell>
     <SharingBar track={track} serverStatus={s.sessionStatus} onStop={stop} />
     <header className="mt-4 flex items-start justify-between gap-3">
-      <div><p className="text-xs font-semibold uppercase tracking-widest text-forest-800/60">Pickup {s.donation.ref} · {s.organization.name}</p><h1 className="mt-1 text-3xl font-semibold leading-tight">{s.restaurant.name}</h1></div>
+      <div><p className="text-xs font-semibold uppercase tracking-widest text-forest-800/75">Pickup {s.donation.ref} · {s.organization.name}</p><h1 className="mt-1 text-3xl font-semibold leading-tight">{s.restaurant.name}</h1></div>
       {(s.simulated || s.donation.simulated) && <span className="rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-bold uppercase text-amber-900 ring-1 ring-amber-300">Demo pickup</span>}
     </header>
 
@@ -164,14 +164,14 @@ export default function Collect() {
       <p className="mt-2 text-sm">Contact: {s.restaurant.contactName} · <a className="underline" href={`tel:${s.restaurant.phone.replace(/[^\d+]/g, '')}`}>{s.restaurant.phone}</a></p>
       {s.donation.pickupInstructions && <p className="mt-3 rounded-2xl bg-sage-50 p-3 text-sm"><b>Instructions:</b> {s.donation.pickupInstructions}</p>}
       {s.donation.specialHandling && <p className="mt-2 text-sm"><b>Handling:</b> {s.donation.specialHandling}</p>}
-      <ul className="mt-3 divide-y divide-sage-100 text-sm">{s.items.map((i, k) => <li key={k} className="py-2"><b>{i.name}</b> · {i.quantity} {i.unit}<span className="block text-xs text-forest-800/70">{i.storage.replace('_', ' ')} · {i.allergenStatus === 'listed' ? `allergens: ${i.allergens.join(', ')}` : i.allergenStatus === 'none' ? 'no allergens reported' : 'allergens unknown'}</span></li>)}</ul>
-      {s.pickup.estimatedPickupAt && <p className="mt-2 text-xs text-forest-800/70">Your stated arrival: {fmtTime(s.pickup.estimatedPickupAt)}</p>}
+      <ul className="mt-3 divide-y divide-sage-100 text-sm">{s.items.map((i, k) => <li key={k} className="py-2"><b>{i.name}</b> · {i.quantity} {i.unit}<span className="block text-xs text-forest-800/75">{i.storage.replace('_', ' ')} · {i.allergenStatus === 'listed' ? `allergens: ${i.allergens.join(', ')}` : i.allergenStatus === 'none' ? 'no allergens reported' : 'allergens unknown'}</span></li>)}</ul>
+      {s.pickup.estimatedPickupAt && <p className="mt-2 text-xs text-forest-800/75">Your stated arrival: {fmtTime(s.pickup.estimatedPickupAt)}</p>}
     </section>
 
     {['confirmed', 'preparing', 'en_route', 'arrived'].includes(st) && <Problems busy={busy} onDelay={(m) => act(`delay${m}`, '/delay', { minutes: m }, `Delay of ${m} min sent. Your new stated arrival time has been shared.`)}
       onCancel={(reason) => act('cancel', '/cancel', { reason })} />}
 
-    <footer className="mt-6 space-y-2 pb-10 text-xs text-forest-800/70">
+    <footer className="mt-6 space-y-2 pb-10 text-xs text-forest-800/75">
       <p className="flex gap-2"><ShieldCheck className="h-4 w-4 shrink-0" />Your location is visible only to the restaurant, your organization and RescueRelay coordinators, only for this pickup. Sharing ends at handover, cancellation or link expiry ({fmtDateTime(s.expiresAt)}), and stored points are deleted shortly after.</p>
       <p className="flex gap-2"><AlertTriangle className="h-4 w-4 shrink-0" />Keep this page open with the screen on while you drive. Browsers may pause location when this tab is in the background or the phone is locked, so the restaurant may see your location as stale.</p>
     </footer>
@@ -184,7 +184,7 @@ function Shell({ children }: { children: ReactNode }) {
     {children}</div></div>;
 }
 function Tile({ icon, label, value, hint, urgent }: { icon: ReactNode; label: string; value: string; hint?: string; urgent?: boolean }) {
-  return <div className={`rounded-3xl p-4 shadow-sm ${urgent ? 'bg-orange-50 ring-1 ring-ember-400' : 'bg-white'}`}><p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-forest-800/70">{icon}{label}</p><p className="mt-1 font-display text-2xl font-semibold">{value}</p>{hint && <p className={`text-xs ${urgent ? 'font-semibold text-orange-800' : 'text-forest-800/70'}`}>{hint}</p>}</div>;
+  return <div className={`rounded-3xl p-4 shadow-sm ${urgent ? 'bg-orange-50 ring-1 ring-ember-400' : 'bg-white'}`}><p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-forest-800/75">{icon}{label}</p><p className="mt-1 font-display text-2xl font-semibold">{value}</p>{hint && <p className={`text-xs ${urgent ? 'font-semibold text-orange-800' : 'text-forest-800/75'}`}>{hint}</p>}</div>;
 }
 function Panel({ tone, title, children }: { tone: 'amber'; title: string; children: ReactNode }) {
   return <div className={`mt-5 rounded-3xl p-5 ${tone === 'amber' ? 'bg-amber-50 text-amber-950 ring-1 ring-amber-300' : ''}`}><p className="font-semibold">{title}</p><p className="mt-1 text-sm">{children}</p></div>;

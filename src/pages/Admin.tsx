@@ -6,7 +6,7 @@ import { useApi } from '../lib/hooks';
 import type { ActivityRow, CallDto, DonationSummary, Org } from '../lib/types';
 import { useSession } from '../context/Session';
 import { callLabel, callTone, donationLabel, donationTone, fmtDateTime, fmtTime } from '../lib/format';
-import { Button, Card, CardHeader, EmptyState, ErrorNote, PageHeader, Pill, SimBadge, Spinner, Stat, useAction } from '../components/ui';
+import { Button, Card, CardHeader, EmptyState, ErrorNote, LoadFailed, PageHeader, Pill, SimBadge, Spinner, Stat, useAction } from '../components/ui';
 import ActivityFeed from '../components/ActivityFeed';
 import AccountApprovals from '../components/AccountApprovals';
 import type { AnalyticsData } from './Analytics';
@@ -25,6 +25,7 @@ export default function Admin() {
   const [callQ, setCallQ] = useState('');
   if (user && user.role !== 'admin') return <Card><EmptyState title="Administrator view" body="Switch to the Administrator demo user to see operations." /></Card>;
   if (don.loading && !don.data) return <Spinner />;
+  if (don.error && !don.data) return <LoadFailed message={don.error} onRetry={don.reload} />;
   const all = don.data?.donations ?? [];
   const active = all.filter((d) => ['awaiting_match', 'partially_matched', 'matched', 'unmatched'].includes(d.status));
   const review = all.filter((d) => d.status === 'needs_review');
@@ -50,11 +51,11 @@ export default function Admin() {
 
       {tab === 'active' && (
         <div className="grid gap-6 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
-          <Card><CardHeader title="Active donations" /><div className="overflow-x-auto"><table className="w-full min-w-[640px]"><thead className="border-b border-sage-200"><tr><th className="th">Ref</th><th className="th">Restaurant</th><th className="th">Matched</th><th className="th">Deadline</th><th className="th">Status</th></tr></thead>
+          <Card><CardHeader title="Active donations" /><div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Scrollable table"><table className="w-full min-w-[640px]"><thead className="border-b border-sage-200"><tr><th className="th">Ref</th><th className="th">Restaurant</th><th className="th">Matched</th><th className="th">Deadline</th><th className="th">Status</th></tr></thead>
             <tbody className="divide-y divide-sage-100">{active.length === 0 && <tr><td className="td" colSpan={5}>No active donations.</td></tr>}
               {active.map((d) => <tr key={d.id} className="hover:bg-sage-50"><td className="td"><Link className="font-semibold underline" to={`/app/donations/${d.id}`}>{d.ref}</Link> {d.simulated && <SimBadge />}</td><td className="td">{d.restaurantName}</td>
                 <td className="td tabular-nums">{d.quantities.reserved + d.quantities.confirmed + d.quantities.collected}/{d.quantities.offered}</td><td className="td">{fmtTime(d.pickupDeadline)}</td><td className="td"><Pill tone={donationTone(d.status)}>{donationLabel(d.status)}</Pill></td></tr>)}</tbody></table></div></Card>
-          <Card><CardHeader title="Live activity" /><div className="max-h-[32rem] overflow-y-auto"><ActivityFeed items={act.data?.activity ?? []} showRef /></div></Card>
+          <Card><CardHeader title="Live activity" /><div className="max-h-[32rem] overflow-y-auto" tabIndex={0} role="region" aria-label="Live activity"><ActivityFeed items={act.data?.activity ?? []} showRef /></div></Card>
         </div>
       )}
 
@@ -72,7 +73,7 @@ export default function Admin() {
             {success.slice(0, 12).map((d) => <li key={d.id} className="flex items-center justify-between gap-2 px-5 py-3 text-sm"><Link className="font-semibold underline" to={`/app/donations/${d.id}`}>{d.ref} · {d.restaurantName}</Link><span>{d.quantities.collected}/{d.quantities.offered} collected</span></li>)}</ul></Card>
           <Card><CardHeader title="Unsuccessful and expired" subtitle="Reasons are recorded, never hidden." /><ul className="divide-y divide-sage-100">{failed.length === 0 && <li className="p-5 text-sm">None.</li>}
             {failed.map((d) => <li key={d.id} className="px-5 py-3 text-sm"><div className="flex items-center justify-between gap-2"><Link className="font-semibold underline" to={`/app/donations/${d.id}`}>{d.ref} · {d.restaurantName}</Link><Pill tone={donationTone(d.status)}>{donationLabel(d.status)}</Pill></div>
-              <p className="mt-0.5 text-xs text-forest-800/70">{d.status === 'cancelled' ? d.cancelReason : d.unmatchedReason ?? 'Deadline passed'}</p></li>)}</ul></Card>
+              <p className="mt-0.5 text-xs text-forest-800/75">{d.status === 'cancelled' ? d.cancelReason : d.unmatchedReason ?? 'Deadline passed'}</p></li>)}</ul></Card>
           {an.data && <Card className="lg:col-span-2"><div className="grid grid-cols-2 gap-3 p-5 sm:grid-cols-4"><Stat label="Success rate" value={an.data.successRate == null ? '—' : `${an.data.successRate}%`} /><Stat label="Avg matching" value={an.data.avgMatchingMinutes == null ? '—' : `${an.data.avgMatchingMinutes}m`} />
             <Stat label="Avg pickup" value={an.data.avgPickupMinutes == null ? '—' : `${an.data.avgPickupMinutes}m`} /><Stat label="Meals rescued (recorded)" value={an.data.recorded.mealsCollected} /></div>
             <div className="border-t border-sage-200 p-4 text-sm"><Link className="font-semibold underline" to="/app/analytics">Open full analytics</Link></div></Card>}
@@ -80,10 +81,10 @@ export default function Admin() {
       )}
 
       {tab === 'calls' && (
-        <Card><CardHeader title="Agent call log" subtitle="All calls shown are simulated in this build." action={<div className="relative"><Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-forest-800/50" /><input className="input w-64 pl-9" placeholder="Search calls" aria-label="Search calls" value={callQ} onChange={(e) => setCallQ(e.target.value)} /></div>} />
-          <div className="overflow-x-auto"><table className="w-full min-w-[820px]"><thead className="border-b border-sage-200"><tr><th className="th">Started</th><th className="th">Dir.</th><th className="th">Party</th><th className="th">Donation</th><th className="th">Status</th><th className="th">Result</th><th className="th">Summary</th></tr></thead>
+        <Card><CardHeader title="Agent call log" subtitle="All calls shown are simulated in this build." action={<div className="relative"><Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-forest-800/75" /><input className="input w-64 pl-9" placeholder="Search calls" aria-label="Search calls" value={callQ} onChange={(e) => setCallQ(e.target.value)} /></div>} />
+          <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Scrollable table"><table className="w-full min-w-[820px]"><thead className="border-b border-sage-200"><tr><th className="th">Started</th><th className="th">Dir.</th><th className="th">Party</th><th className="th">Donation</th><th className="th">Status</th><th className="th">Result</th><th className="th">Summary</th></tr></thead>
             <tbody className="divide-y divide-sage-100">{callRows.length === 0 && <tr><td className="td" colSpan={7}>No calls.</td></tr>}
-              {callRows.map((c) => <tr key={c.id}><td className="td whitespace-nowrap">{fmtDateTime(c.startedAt)}<div className="text-xs text-forest-800/60">#{c.id}{c.endedAt ? ` · ended ${fmtTime(c.endedAt)}` : ''}</div></td>
+              {callRows.map((c) => <tr key={c.id}><td className="td whitespace-nowrap">{fmtDateTime(c.startedAt)}<div className="text-xs text-forest-800/75">#{c.id}{c.endedAt ? ` · ended ${fmtTime(c.endedAt)}` : ''}</div></td>
                 <td className="td">{c.direction === 'inbound' ? <PhoneIncoming className="h-4 w-4 text-sky-700" aria-label="Inbound" /> : <PhoneOutgoing className="h-4 w-4 text-forest-700" aria-label="Outbound" />}</td>
                 <td className="td">{c.partyName}<div>{c.simulated && <SimBadge label="Simulated call" />}</div></td>
                 <td className="td">{c.donationId ? <Link className="underline" to={`/app/donations/${c.donationId}`}>{c.donationRef}</Link> : '—'}</td><td className="td"><Pill tone={callTone(c.status)}>{callLabel(c.status)}</Pill></td>
@@ -94,7 +95,7 @@ export default function Admin() {
       {tab === 'orgs' && (
         <Card><CardHeader title="Organization verification" subtitle="Only verified organizations are matched." />
           <ul className="divide-y divide-sage-100">{(orgs.data?.organizations ?? []).map((o) => (
-            <li key={o.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3"><div><b>{o.name}</b><div className="text-xs text-forest-800/70">{o.address}</div></div>
+            <li key={o.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3"><div><b>{o.name}</b><div className="text-xs text-forest-800/75">{o.address}</div></div>
               <div className="flex items-center gap-2"><Pill tone={o.verificationStatus === 'verified' ? 'green' : o.verificationStatus === 'pending' ? 'amber' : 'red'}>{o.verificationStatus}</Pill>
                 {o.verificationStatus !== 'verified' && <Button small loading={busy === `v${o.id}`} onClick={() => verify(o.id, 'verified')}>Verify</Button>}
                 {o.verificationStatus !== 'rejected' && <Button small variant="danger" onClick={() => verify(o.id, 'rejected')}>Reject</Button>}</div></li>))}</ul></Card>

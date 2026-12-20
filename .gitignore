@@ -8,3 +8,5 @@ data/*.db-*
 hackathon-rules
 certs
 server/generated
+.env.*
+!.env.example

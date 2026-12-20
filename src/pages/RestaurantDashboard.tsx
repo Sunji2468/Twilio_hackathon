@@ -3,7 +3,7 @@ import { Plus } from 'lucide-react';
 import { useApi } from '../lib/hooks';
 import type { ActivityRow, DonationSummary, PickupRow } from '../lib/types';
 import { useSession } from '../context/Session';
-import { Button, Card, CardHeader, EmptyState, ErrorNote, PageHeader, Spinner, Stat } from '../components/ui';
+import { Button, Card, CardHeader, EmptyState, ErrorNote, LoadFailed, PageHeader, Spinner, Stat } from '../components/ui';
 import ActivityFeed from '../components/ActivityFeed';
 import DonationCard from '../components/DonationCard';
 import PickupCard from '../components/PickupCard';
@@ -19,6 +19,7 @@ export default function RestaurantDashboard() {
   const an = useApi<Analytics>('/analytics?range=30d');
   if (user && user.role !== 'restaurant') return <Notice />;
   if (don.loading && !don.data) return <Spinner />;
+  if (don.error && !don.data) return <LoadFailed message={don.error} onRetry={don.reload} />;
   const all = don.data?.donations ?? [];
   const active = all.filter((d) => ['needs_review', 'awaiting_match', 'partially_matched', 'matched', 'unmatched'].includes(d.status));
   const waiting = all.filter((d) => ['awaiting_match', 'unmatched', 'needs_review'].includes(d.status));
@@ -44,7 +45,7 @@ export default function RestaurantDashboard() {
       {confirmed.length > 0 && (
         <Card className="mt-6"><CardHeader title="Pickups on the way" subtitle="Live location appears only when the collector shares it from their pickup link." />
           <div className="space-y-4 p-4">{[...new Map(confirmed.map((p) => [p.donationId, p])).values()].map((p) => <DonationLiveSummary key={p.donationId} donationId={p.donationId} label={p.donationRef} />)}
-            <p className="text-xs text-forest-800/65">Open a donation for the coordinate view and full pickup details.</p></div></Card>
+            <p className="text-xs text-forest-800/75">Open a donation for the coordinate view and full pickup details.</p></div></Card>
       )}
 
       <div className="mt-6 grid gap-6 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
@@ -57,7 +58,7 @@ export default function RestaurantDashboard() {
             {past.length > 5 && <Link to="/app/donations" className="mt-3 inline-block text-sm font-semibold text-forest-700 underline">View all donations</Link>}</section>
         </div>
         <Card className="h-fit"><CardHeader title="Live rescue activity" subtitle="Calls, matches and pickups for your restaurant." />
-          <div className="max-h-[40rem] overflow-y-auto"><ActivityFeed items={act.data?.activity ?? []} showRef empty="No activity yet. Submit a donation or use the voice simulator." /></div></Card>
+          <div className="max-h-[40rem] overflow-y-auto" tabIndex={0} role="region" aria-label="Live rescue activity"><ActivityFeed items={act.data?.activity ?? []} showRef empty="No activity yet. Submit a donation or use the voice simulator." /></div></Card>
       </div>
     </div>
   );

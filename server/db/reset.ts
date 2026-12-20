@@ -12,7 +12,10 @@ export async function clearDatabase(): Promise<void> {
   resetClockMemory();
 }
 
-/** Wipes all application data and re-seeds. Used by the demo "Reset demo data" action and tests. */
+/**
+ * Wipes ALL application data (including any real, non-simulated records) and re-seeds. Used by the simulator's
+ * "Reset demo data" action and tests. To remove only demo-created records, use resetDemoRecords (resetDemo.ts).
+ */
 export async function resetDatabase(): Promise<void> {
   await tx(async () => { await clearDatabase(); });
   await seedDatabase();

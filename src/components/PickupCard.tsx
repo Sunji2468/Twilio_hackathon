@@ -37,7 +37,7 @@ function CopyPickupLink({ pickupId }: { pickupId: number }) {
         <p>{copied ? 'Copied to your clipboard.' : 'Copy this link:'} Send it only to the person collecting this pickup. It opens their mobile pickup page, where they can choose to share their location.</p>
         <div className="flex gap-2"><input readOnly className="input font-mono text-xs" value={link.url} onFocus={(e) => e.target.select()} aria-label="Pickup link" />
           <Button small variant="secondary" icon={<Copy className="h-4 w-4" />} onClick={async () => { try { await navigator.clipboard.writeText(link.url); setCopied(true); } catch { /* select and copy manually */ } }}>Copy</Button></div>
-        <p className="text-xs text-forest-800/70">Expires {new Date(link.expiresAt).toLocaleString()}. This link is shown once; issuing a new link turns this one off. SMS delivery is not set up yet.</p>
+        <p className="text-xs text-forest-800/75">Expires {new Date(link.expiresAt).toLocaleString()}. This link is shown once; issuing a new link turns this one off. SMS delivery is not set up yet.</p>
       </div>}
     </Modal>
   </>;
@@ -64,7 +64,7 @@ export default function PickupCard({ p, onChanged, compact }: { p: PickupView; o
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <div className="font-semibold">{p.organizationName}{p.restaurantName ? ` · from ${p.restaurantName}` : ''}</div>
-          <div className="text-xs text-forest-800/70">{p.donationRef && `${p.donationRef} · `}{p.quantity} units reserved · ETA {fmtTime(p.estimatedPickupAt)}{p.pickupContact ? ` · contact: ${p.pickupContact}` : ''}</div>
+          <div className="text-xs text-forest-800/75">{p.donationRef && `${p.donationRef} · `}{p.quantity} units reserved · ETA {fmtTime(p.estimatedPickupAt)}{p.pickupContact ? ` · contact: ${p.pickupContact}` : ''}</div>
         </div>
         <div className="flex items-center gap-2">{p.simulated && <SimBadge />}<Pill tone={pickupTone(p.status)}>{pickupLabel(p.status)}</Pill></div>
       </div>
@@ -79,7 +79,7 @@ export default function PickupCard({ p, onChanged, compact }: { p: PickupView; o
         <div className="mt-3 flex flex-wrap items-center gap-3 rounded-lg bg-sage-50 p-3 text-sm">
           <KeyRound className="h-4 w-4 text-forest-700" /><span>Pickup confirmation code</span>
           <code className="rounded bg-white px-2 py-0.5 text-base font-bold tracking-[0.2em]">{p.confirmationCode}</code>
-          <span className="text-xs text-forest-800/60">Shown to the recipient at handover</span>
+          <span className="text-xs text-forest-800/75">Shown to the recipient at handover</span>
         </div>
       )}
       {p.status === 'awaiting_confirmation' && p.expiresAt && (
