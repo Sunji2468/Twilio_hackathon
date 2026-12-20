@@ -8,7 +8,8 @@ import { cancelPickup, updatePickupStatus } from './pickupService';
 import { nowIso } from './clock';
 import type { Actor, Row } from './types';
 import type { Viewer } from './queries';
-import { computeTrackState, straightLineMeters, type GpsDeviceState, type RouteInfo, type SessionStatus, type TrackPosition, type VehicleTrack } from '../../shared/tracking';
+import { computeTrackState, straightLineMeters, type GpsDeviceState, type SessionStatus, type TrackPosition, type VehicleTrack } from '../../shared/tracking';
+import { chooseRoutingProvider, RoutingService, type RoutingProvider } from './routing';
 import type { RescueEvent } from '../../shared/events';
 
 /**
@@ -29,11 +30,16 @@ export interface TrackingUpdate { track: VehicleTrack; restaurantId: number; org
 export const trackingBus = new EventEmitter();
 trackingBus.setMaxListeners(500);
 
-/** Routing seam. No external routing API is called; the default provider returns null (no route-based ETA). */
-export interface RoutingProvider { readonly id: string; route(from: { lat: number; lon: number }, to: { lat: number; lon: number }): RouteInfo | null }
-export const noRouting: RoutingProvider = { id: 'none', route: () => null };
-let routing: RoutingProvider = noRouting;
-export const setRoutingProvider = (p: RoutingProvider) => { routing = p; };
+/**
+ * Driving routes (Google Routes API or the labeled mock, see server/services/routing). Results arrive asynchronously
+ * and are published as ordinary track updates. Routes are requested only while the pickup is heading to the restaurant.
+ */
+const routingChoice = chooseRoutingProvider(config.routing);
+if (routingChoice.warning) console.warn(`routing: ${routingChoice.warning}`);
+export const routingService = new RoutingService(routingChoice.provider, config.routing, () => trackingClock.now(), (id) => publish(id));
+/** Replaces the routing provider (tests, or switching configuration at runtime). Clears cached routes. */
+export const setRoutingProvider = (p: RoutingProvider | null) => routingService.setProvider(p);
+const ROUTABLE_PICKUP = ['confirmed', 'preparing', 'en_route'];
 
 const ACTIVE_PICKUP = ['confirmed', 'preparing', 'en_route', 'arrived', 'food_collected'];
 const OPEN: SessionStatus[] = ['created', 'active', 'paused', 'stopped'];
@@ -187,6 +193,8 @@ export function submitPosition(ctx: CollectorContext, input: PositionInput, sour
     db.prepare(`DELETE FROM tracking_positions WHERE session_id = ? AND id NOT IN (SELECT id FROM tracking_positions WHERE session_id = ? ORDER BY id DESC LIMIT ?)`).run(s.id, s.id, c.maxTrailPoints);
     setSession(s.id, { last_position_at: receivedAt, gps_state: input.accuracy > 100 ? 'low_accuracy' : 'ok' });
   });
+  if (ROUTABLE_PICKUP.includes(ctx.pickup.status))
+    routingService.observe(s.id, { lat: input.lat, lon: input.lon, accuracyM: input.accuracy, heading: input.heading ?? null, receivedAt }, { lat: ctx.pickup.rlat, lon: ctx.pickup.rlon });
   publish(s.id);
   return { acceptedAt: receivedAt, nextInMs: c.sendIntervalMs };
 }
@@ -222,6 +230,7 @@ export function closeSession(sessionId: number, reason: string, status: 'closed'
   const s = sessionRow(sessionId);
   if (!s || !OPEN.includes(s.status)) return;
   setSession(sessionId, { status, close_reason: reason, closed_at: iso() });
+  routingService.forget(sessionId);
   const donation = getDb().prepare('SELECT is_simulated FROM donations WHERE id = ?').get(s.donation_id) as Row | undefined;
   logActivity({ donationId: s.donation_id, type: 'tracking.ended', actor: 'RescueRelay system', simulated: !!donation?.is_simulated,
     message: `Location sharing ended: ${reason}.`, data: { pickupId: s.pickup_id, sessionId } });
@@ -278,11 +287,13 @@ export function trackView(sessionId: number): TrackingUpdate | null {
   const position: TrackPosition | null = last ? { lat: last.lat, lon: last.lon, accuracyM: last.accuracy_m, heading: last.heading, speedMps: last.speed_mps, recordedAt: last.recorded_at, receivedAt: last.received_at, source: last.source } : null;
   const ended = ['closed', 'expired'].includes(s.status);
   const destination = { lat: p.rlat, lon: p.rlon };
+  const routed = routingService.view(sessionId, !ended && position ? { lat: position.lat, lon: position.lon, accuracyM: position.accuracyM, heading: position.heading, receivedAt: position.receivedAt } : null,
+    !ended && ['active', 'paused', 'stopped'].includes(s.status) && ROUTABLE_PICKUP.includes(p.status));
   const track: VehicleTrack = {
     pickupId: p.id, sessionId, donationId: p.donation_id, organizationId: p.organization_id, organizationName: p.org_name,
     pickupStatus: p.status, sessionStatus: s.status, gpsState: s.gps_state, simulated: !!s.simulated, consentAt: s.consent_at, endedReason: ended ? s.close_reason : null,
     position: ended ? null : position, trail: ended ? [] : rows.map((r) => [r.lat, r.lon, r.received_at]),
-    statedEta: p.estimated_pickup_at, route: !ended && position ? routing.route(position, destination) : null,
+    statedEta: p.estimated_pickup_at, route: routed.route, routeStatus: routed.status,
     straightLineMeters: !ended && position ? Math.round(straightLineMeters(position.lat, position.lon, destination.lat, destination.lon)) : null,
     destination, serverNow: iso(),
   };

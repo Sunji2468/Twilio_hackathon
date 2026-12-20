@@ -39,6 +39,22 @@ export const config = {
     requestsPerMinute: 120,
     streamTicketTtlMs: 60_000,
   },
+  /**
+   * Driving routes and route-based ETA for live pickups.
+   * ROUTING_PROVIDER: `google` (Routes API, needs GOOGLE_ROUTES_API_KEY), `mock` (offline, labeled simulated) or `none`.
+   * Default: `google` when a key is set, otherwise `mock`. The key is server-side only and never sent to browsers.
+   */
+  routing: {
+    provider: (process.env.ROUTING_PROVIDER ?? '').trim().toLowerCase(),
+    googleApiKey: (process.env.GOOGLE_ROUTES_API_KEY ?? '').trim(),
+    timeoutMs: Number(process.env.ROUTING_TIMEOUT_MS ?? 8000),
+    deviationMeters: Number(process.env.ROUTING_DEVIATION_METERS ?? 75),
+    offRouteReadings: Number(process.env.ROUTING_OFF_ROUTE_READINGS ?? 2),
+    minRecalcIntervalMs: Number(process.env.ROUTING_MIN_RECALC_INTERVAL_MS ?? 30_000),
+    maxRecalcsPerSession: Number(process.env.ROUTING_MAX_RECALCS_PER_PICKUP ?? 10),
+    maxRequestsPerMinute: Number(process.env.ROUTING_MAX_REQUESTS_PER_MINUTE ?? 60),
+    maxAccuracyForDeviationM: 100,
+  },
   /** Fictional placeholder; shown on the public landing page only. */
   placeholderPhoneNumber: '(704) 555-0142',
 };

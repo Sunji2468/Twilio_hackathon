@@ -150,7 +150,7 @@ check('public activity log contains no coordinates', !activity.includes(String(a
 check('no browser page errors', consoleErrors.length === 0, consoleErrors.join(' | '));
 
 await browser.close();
-fs.writeFileSync(`${OUT}/results.json`, JSON.stringify({ base: BASE, donationId, ranAt: new Date().toISOString(), results, notVerified: ['Physical-device GPS', 'Background tracking on a locked phone', 'Google Maps photorealistic rendering', 'Route-based ETA'] }, null, 1));
+fs.writeFileSync(`${OUT}/results.json`, JSON.stringify({ base: BASE, donationId, ranAt: new Date().toISOString(), results, notVerified: ['Physical-device GPS', 'Background tracking on a locked phone', 'Google Maps photorealistic rendering', 'Google Routes API responses (mock routing in use)'] }, null, 1));
 const failed = results.filter((x) => !x.ok).length;
 console.log(`\n${results.length - failed}/${results.length} checks passed`);
 process.exit(failed ? 1 : 0);

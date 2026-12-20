@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../lib/api';
 import { useSession } from '../context/Session';
-import { computeTrackState, type TrackState, type VehicleTrack } from '../../shared/tracking';
+import { computeTrackState, type VehicleTrack } from '../../shared/tracking';
 
-export type LiveTrack = VehicleTrack & { state: TrackState; reason: string; ageMs: number | null };
-let staleAfterMs = 45_000;
+import type { LiveTrack } from './liveTrack';
+export type { LiveTrack } from './liveTrack';
+let staleAfterMs = 45_000, sendIntervalMs = 5000;
 let configLoaded: Promise<void> | null = null;
-const loadConfig = () => configLoaded ??= api<{ tracking?: { staleAfterMs: number } }>('/config').then((c) => { if (c.tracking) staleAfterMs = c.tracking.staleAfterMs; }).catch(() => undefined);
+const loadConfig = () => configLoaded ??= api<{ tracking?: { staleAfterMs: number; sendIntervalMs: number } }>('/config').then((c) => { if (c.tracking) { staleAfterMs = c.tracking.staleAfterMs; sendIntervalMs = c.tracking.sendIntervalMs ?? sendIntervalMs; } }).catch(() => undefined);
+/** Expected time between a collector's position reports (from /api/config), for visual smoothing. */
+export const trackingIntervalMs = () => sendIntervalMs;
 
 /**
  * Authorised live tracks for one donation. Opens an SSE stream with a single-use ticket and re-tickets on every reconnect

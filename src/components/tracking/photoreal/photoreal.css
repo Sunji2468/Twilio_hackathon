@@ -18,3 +18,16 @@
 @media(max-width:600px){.photo-tools{top:96px;left:10px}.photo-badge{top:10px;left:10px}}
 .photo-stalled{position:absolute;z-index:26;left:50%;top:50%;transform:translate(-50%,-50%);width:min(440px,calc(100% - 36px));border-radius:12px;padding:16px 18px;color:#254535;font-size:12px}
 .photo-stalled p{margin:6px 0 4px;color:#3d5446;line-height:1.5}
+/* Live tracking overlays. Panels keep clear of the bottom strip, where Google draws its logo and attribution. */
+.photo-stage .twin-responses .twin-response-list{max-height:132px}
+.photo-vehicles{position:absolute;z-index:26;right:17px;bottom:44px;width:340px;max-height:calc(100% - 330px);min-height:140px;display:flex;flex-direction:column;padding:12px;pointer-events:auto}
+.photo-vehicle-list{overflow:auto;display:flex;flex-direction:column;gap:8px;scrollbar-width:thin;scrollbar-color:#a3b19a transparent;min-height:0}
+.photo-vehicle-list>div{font-size:12px;padding:9px}
+.photo-following{font-size:10px;margin:0 0 8px;color:#254535}
+.photo-following button{text-decoration:underline;font-weight:600}
+.photo-legend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:9px;color:#5f6d58;margin:8px 0 0}
+.photo-legend span{display:flex;align-items:center;gap:5px}
+.photo-legend i{display:inline-block;width:14px;height:3px;border-radius:2px}
+.photo-tools button:disabled{opacity:.4;cursor:not-allowed}
+@media(max-width:900px){.photo-vehicles{width:290px}}
+@media(max-width:600px){.photo-stage .twin-viewport{height:480px}.photo-vehicles{position:relative;inset:auto;width:auto;max-height:none;min-height:0;margin:0 9px 9px;border-radius:10px}}

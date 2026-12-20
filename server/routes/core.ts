@@ -1,3 +1,4 @@
+import { routingService } from '../services/trackingService';
 import crypto from 'node:crypto';
 import { Router } from 'express';
 import { z } from 'zod';
@@ -31,7 +32,7 @@ coreRouter.get('/clock', wrap((_req, res) => res.json(getClock())));
 coreRouter.get('/config', wrap((_req, res) => res.json({
   timezone: config.timezone, radiiMiles: config.matching.radiiMiles, weights: config.matching.weights, reservationTtlMinutes: config.reservationTtlMinutes,
   assumedAverageSpeedMph: config.matching.assumedAverageSpeedMph, placeholderPhoneNumber: config.placeholderPhoneNumber, simulation: true,
-  tracking: { staleAfterMs: config.tracking.staleAfterMs, sendIntervalMs: config.tracking.sendIntervalMs, routingProvider: 'none' },
+  tracking: { staleAfterMs: config.tracking.staleAfterMs, sendIntervalMs: config.tracking.sendIntervalMs, routingProvider: routingService.providerId, routingSimulated: routingService.simulated },
 })));
 
 // ---- Public landing data (aggregate, no private data) ----

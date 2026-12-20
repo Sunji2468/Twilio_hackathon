@@ -26,14 +26,40 @@ export interface TrackPosition {
   source: 'gps' | 'simulated';
 }
 
-/** Supplied by a future routing provider. Null today: no route-based ETA is computed. */
+export type RoutingProviderId = 'google' | 'mock';
+/**
+ * A driving route from the collector's latest reported position to the restaurant, from a routing provider.
+ * - `google`: Google Routes API (computeRoutes, DRIVE). Road-following geometry, traffic-aware duration.
+ * - `mock`: generated locally when no Routes credentials are configured. `simulated` is true and every value is
+ *   illustrative: the geometry follows an invented street grid, not real roads.
+ */
 export interface RouteInfo {
-  provider: string;
-  /** [lat, lon] pairs following roads. */
+  provider: RoutingProviderId;
+  simulated: boolean;
+  /** Remaining path, [lat, lon], from the vehicle's position projected onto the route to the restaurant. */
   geometry: [number, number][];
-  durationSeconds: number;
+  /** The whole route as computed. */
   distanceMeters: number;
+  durationSeconds: number;
   computedAt: string;
+  /** Driving distance and time left along the route from the latest reported position. */
+  remainingMeters: number;
+  remainingSeconds: number;
+  /** Latest position's receipt time plus `remainingSeconds`. Wall-clock time, like all tracking times. */
+  etaAt: string;
+  /** Distance from the latest reported position to the route line. */
+  deviationMeters: number;
+  /** True after consecutive readings away from the route. The route is recalculated within the limits. */
+  offRoute: boolean;
+  /** Number of recalculations after the first route for this session. */
+  recalculations: number;
+}
+/** Why there is or is not a route right now. */
+export interface RouteStatus {
+  state: 'disabled' | 'waiting' | 'pending' | 'ok' | 'recalculating' | 'error' | 'limit_reached' | 'not_applicable';
+  provider: RoutingProviderId | 'none';
+  simulated: boolean;
+  message: string | null;
 }
 
 export interface VehicleTrack {
@@ -46,9 +72,11 @@ export interface VehicleTrack {
   position: TrackPosition | null;
   /** Recent positions, oldest first: [lat, lon, receivedAt]. */
   trail: [number, number, string][];
-  /** ETA the collector stated (at acceptance or via a delay report). Not route-based. */
+  /** ETA the collector stated (at acceptance or via a delay report). Not route-based, and on the demo clock. */
   statedEta: string | null;
+  /** Driving route and route-based ETA, when a routing provider produced one. */
   route: RouteInfo | null;
+  routeStatus: RouteStatus;
   /** Straight-line distance from the latest position to the restaurant. Never a driving distance. */
   straightLineMeters: number | null;
   destination: { lat: number; lon: number };
