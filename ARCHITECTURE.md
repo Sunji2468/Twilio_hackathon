@@ -44,6 +44,8 @@ SQLite, foreign keys on, WAL mode, migrations in `server/db/migrations.ts` (trac
 | `activity_logs` | Audit history and live feed (also streamed over SSE) |
 | `notifications` | In-app notifications |
 | `settings` | Demo clock |
+| `tracking_sessions` | One per pickup link: SHA-256 token hash, status, consent time, last GPS state, simulated flag, expiry, close reason |
+| `tracking_positions` | Short trail of recent positions per session (max `TRACKING_MAX_TRAIL_POINTS`), deleted after the retention window |
 
 ## Donation lifecycle
 
@@ -104,4 +106,4 @@ A 3D digital twin implements `VisualizationProps`, is exported from `index.ts`, 
 
 ## Privacy
 
-Phone numbers are masked for everyone except administrators, the owning party, and (for restaurant contact) an organization with a confirmed pickup. Voice-agent contact lookup is server-side, consent-gated, and verified-only. Pickup addresses are hidden from an organization until the restaurant confirms. Public landing data is aggregate only.
+Phone numbers are masked for everyone except administrators, the owning party, and (for restaurant contact) an organization with a confirmed pickup. Voice-agent contact lookup is server-side, consent-gated, and verified-only. Pickup addresses are hidden from an organization until the restaurant confirms. Public landing data is aggregate only. Live pickup locations are opt-in per pickup, visible only to the restaurant, the assigned organization and administrators, streamed on a separate authorized channel (never `/api/events` or `activity_logs`), and deleted shortly after the pickup ends. See [docs/LIVE_TRACKING.md](docs/LIVE_TRACKING.md).

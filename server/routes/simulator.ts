@@ -14,6 +14,7 @@ import { SYSTEM, type Row } from '../services/types';
 import { donationDetail, listDonations } from '../services/queries';
 import { confirmHandover, updatePickupStatus } from '../services/pickupService';
 import { sweep } from '../services/maintenance';
+import { issuePickupLink, simulatorContext, startTracking, submitPosition, trackingClock } from '../services/trackingService';
 
 /** Developer-only helpers. Everything here is labeled simulated and uses the same operations the voice agent uses. */
 export const simulatorRouter = Router();
@@ -98,4 +99,18 @@ simulatorRouter.post('/pickups/:id/advance', wrap((req, res) => {
   const id = idParam(req);
   const p = to === 'handover' ? confirmHandover(id, {}, SYSTEM) : updatePickupStatus(id, to, SYSTEM);
   res.json({ pickupId: p.id, status: p.status });
+}));
+
+/**
+ * GPS simulator (development only). Creates a session flagged `simulated`, starts it on the collector's behalf,
+ * and accepts positions that are stored and displayed as "Simulated GPS", never as real GPS.
+ */
+simulatorRouter.post('/pickups/:id/gps/start', wrap((req, res) => {
+  const link = issuePickupLink(idParam(req), 'GPS simulator', { simulated: true });
+  startTracking(simulatorContext(link.sessionId), true);
+  res.status(201).json({ sessionId: link.sessionId, simulated: true });
+}));
+simulatorRouter.post('/tracking/:id/position', wrap((req, res) => {
+  const b = parse(z.object({ lat: z.number(), lon: z.number(), accuracy: z.number().default(8), heading: z.number().nullable().optional(), speed: z.number().nullable().optional() }), req.body);
+  res.status(202).json(submitPosition(simulatorContext(idParam(req)), { ...b, timestamp: trackingClock.now() }, 'simulated'));
 }));

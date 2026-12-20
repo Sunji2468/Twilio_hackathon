@@ -30,6 +30,7 @@ Local application endpoints only. Base path `/api`. JSON in and out.
 | POST `/responses` | Organization response, reserves quantity on accept | see below | `{ duplicate, outcome, reservationId?, pickupId?, confirmationCode?, acceptedQuantity?, availableAfter }` |
 | POST `/pickups/confirm` | Restaurant confirmation received | `eventId, pickupId` | `{ duplicate, pickupId, status, confirmationCode }` |
 | POST `/pickups/cancel` | Cancel a pickup, reopen quantity | `eventId, pickupId, reason` | `{ duplicate, pickupId, status }` |
+| POST `/pickups/link` | Issue the collector's pickup link (to be sent by SMS later; no SMS is sent now) | `eventId, pickupId` | 201 `{ duplicate, sessionId, expiresAt, token, path }`. `token` and `path` are returned only on the first call, `null` on a repeat |
 
 ### Donation payload
 
@@ -88,8 +89,37 @@ Local application endpoints only. Base path `/api`. JSON in and out.
 | GET `/restaurants`, `/calls`, `/activity`, `/notifications` | scoped | Lists |
 | GET `/analytics` | restaurant (own), admin | Metrics and chart data |
 
+## Live pickup tracking
+See [docs/LIVE_TRACKING.md](docs/LIVE_TRACKING.md) for behavior, privacy and limits. All responses send `Cache-Control: no-store`.
+
+### Viewer and coordinator endpoints (demo-user authenticated)
+| Method and path | Role | Response |
+|---|---|---|
+| POST `/pickups/:id/tracking-link` | assigned organization, admin | 201 `{ sessionId, token, path, expiresAt }`. The token is shown once and revokes any earlier link |
+| GET `/pickups/:id/tracking` | restaurant (own), assigned organization, admin | `{ track: VehicleTrack \| null }` |
+| GET `/donations/:id/tracking` | restaurant (own), assigned organizations (own pickups only), admin | `{ tracks: VehicleTrack[] }` |
+| POST `/tracking/stream-ticket` `{ donationId }` | same as above | 201 `{ ticket, expiresInMs }`. Single use, valid 60 s |
+| GET `/tracking/stream?ticket=` | ticket holder | SSE: `snapshot` `{ tracks }`, then `track` (one `VehicleTrack`) per change, `heartbeat` `{ serverNow }` every 15 s |
+
+### Collector endpoints: `/api/collect` (`Authorization: Bearer rrp_…`)
+| Method and path | Body | Response |
+|---|---|---|
+| GET `/session` | | Collector view: pickup, restaurant address and instructions, quantities, session status, intervals, expiry |
+| POST `/start` | `{ consent: boolean }` (required) | Collector view. Moves a confirmed pickup to `en_route`. `false` starts without sharing |
+| POST `/positions` | `{ lat, lon, accuracy, heading?, speed?, timestamp }` (ms epoch, device time) | 202 `{ acceptedAt, nextInMs }` |
+| POST `/gps-state` | `{ state: ok, denied, unavailable, timeout, low_accuracy, hidden, offline }` | `{ ok }` |
+| POST `/pause`, `/resume`, `/stop` | | `{ ok, status }`. Requires earlier consent |
+| POST `/arrived`, `/collected` | | `{ status }`. Neither records food as rescued |
+| POST `/delay` | `{ minutes, note? }` | `{ statedEta }` |
+| POST `/cancel` | `{ reason }` | `{ ok }`. Cancels the pickup and reopens its quantity |
+
+Errors: 401 unknown or revoked token; 410 session closed or expired; 409 `SHARING_NOT_ACTIVE`, `NO_CONSENT`, `AWAITING_CONFIRMATION`; 400 `CONSENT_REQUIRED`, `INVALID_POSITION`, `INVALID_GPS_STATE`; 429 `RATE_LIMITED`, `TOO_MANY_ATTEMPTS`, or positions sent faster than `TRACKING_MIN_INTERVAL_MS`.
+
+### `VehicleTrack`
+Defined in `shared/tracking.ts`: `pickupId, sessionId, donationId, organizationId, organizationName, pickupStatus, sessionStatus, gpsState, endedReason, simulated, consentAt, position { lat, lon, accuracyM, heading, speedMps, recordedAt, receivedAt, source }, trail [[lat, lon, receivedAt]], statedEta, route (always null), straightLineMeters, destination { lat, lon }, serverNow`. Clients derive the display state with `computeTrackState`. `position` and `trail` are empty once the session ends.
+
 ## Simulator (development only): `/api/simulator`
 
 Disabled automatically when `NODE_ENV=production` unless `ENABLE_SIMULATOR=true`.
 
-`POST /late-night-scenario`, `POST /donations/:id/auto-run`, `POST /donations/:id/complete-pickups`, `POST /pickups/:id/advance`, `GET /donations`, `GET /donations/:id`, `GET|POST /clock`, `POST /clock/advance`, `POST /reset`.
+`POST /late-night-scenario`, `POST /donations/:id/auto-run`, `POST /donations/:id/complete-pickups`, `POST /pickups/:id/advance`, `GET /donations`, `GET /donations/:id`, `GET|POST /clock`, `POST /clock/advance`, `POST /reset`, `POST /pickups/:id/gps/start` (labeled simulated tracking session), `POST /tracking/:sessionId/position` `{ lat, lon, accuracy, heading?, speed? }` (simulated sessions only).

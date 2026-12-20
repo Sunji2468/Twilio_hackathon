@@ -4,13 +4,18 @@ import express from 'express';
 import { coreRouter } from './routes/core';
 import { simulatorRouter } from './routes/simulator';
 import { voiceRouter } from './routes/voice';
+import { collectRouter } from './routes/collect';
+import { trackingRouter } from './routes/tracking';
 import { demoUser, errorHandler } from './http';
 
 export function createApp() {
   const app = express();
   app.disable('x-powered-by');
   app.use(express.json({ limit: '256kb' }));
+  app.set('trust proxy', 'loopback');
   app.use('/api', demoUser);
+  app.use('/api/collect', collectRouter);
+  app.use('/api', trackingRouter);
   app.use('/api/voice', voiceRouter);
   // Developer tooling. Disabled automatically in production unless ENABLE_SIMULATOR=true.
   if (process.env.NODE_ENV !== 'production' || process.env.ENABLE_SIMULATOR === 'true') app.use('/api/simulator', simulatorRouter);

@@ -7,6 +7,7 @@ import { Button, Card, CardHeader, EmptyState, ErrorNote, PageHeader, Spinner, S
 import ActivityFeed from '../components/ActivityFeed';
 import DonationCard from '../components/DonationCard';
 import PickupCard from '../components/PickupCard';
+import { DonationLiveSummary } from '../components/LiveTrackingPanel';
 
 interface Analytics { totalDonations: number; completedRescues: number; recorded: { mealsCollected: number }; estimated: { meals: number } }
 
@@ -41,6 +42,12 @@ export default function RestaurantDashboard() {
       {awaitingConfirm.length > 0 && (
         <Card><CardHeader title="Waiting for your confirmation" subtitle="Organizations accepted these donations. Confirm to lock in the pickup." />
           <div className="space-y-3 p-4">{awaitingConfirm.map((p) => <PickupFromRow key={p.id} p={p} onChanged={pk.reload} />)}</div></Card>
+      )}
+
+      {confirmed.length > 0 && (
+        <Card className="mt-6"><CardHeader title="Pickups on the way" subtitle="Live location appears only when the collector shares it from their pickup link." />
+          <div className="space-y-4 p-4">{[...new Map(confirmed.map((p) => [p.donationId, p])).values()].map((p) => <DonationLiveSummary key={p.donationId} donationId={p.donationId} label={p.donationRef} />)}
+            <p className="text-xs text-forest-800/65">Open a donation for the coordinate view and full pickup details.</p></div></Card>
       )}
 
       <div className="mt-6 grid gap-6 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">

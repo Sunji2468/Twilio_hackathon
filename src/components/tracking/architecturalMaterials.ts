@@ -49,6 +49,8 @@ export const surfaceMaterials = {
   grass: new MeshStandardMaterial({ color: 'white', roughness: 1, map: aggregate }),
   foliage: new MeshStandardMaterial({ color: 'white', roughness: .82, flatShading: true }),
   paint: new MeshStandardMaterial({ color: 'white', roughness: .38, metalness: .25 }),
+  /** Awning fabric and painted sign boards (added for the geographic city; unused by the neighborhood). */
+  canvas: new MeshStandardMaterial({ color: 'white', roughness: .92, map: surfaceGrain }),
   ao: new MeshBasicMaterial({ color: '#1f2a22', alphaMap: occlusion, transparent: true, opacity: .42, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }),
 };
 const polished = new WeakMap<MeshStandardMaterial, MeshStandardMaterial>();

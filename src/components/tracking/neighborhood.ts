@@ -26,6 +26,7 @@ export function buildingAsset(node: SceneNode) {
   if (/shelter|haven|housing|outreach/i.test(node.name)) return 'shelter';
   return 'foodbank';
 }
-export function canAnimatePickup(scene: RescueScene, node: SceneNode) {
-  return scene.simulated && node.movementReported && node.state === 'en_route';
+/** Illustrative van motion only for simulated pickups, and never when real GPS exists for that organization. */
+export function canAnimatePickup(scene: RescueScene, node: SceneNode, realGps?: Set<number>) {
+  return scene.simulated && node.movementReported && node.state === 'en_route' && !(node.organizationId != null && realGps?.has(node.organizationId));
 }

@@ -60,3 +60,5 @@
 .twin-eta-anchored:after{bottom:-13px;height:12px;background:#ffffffb3}
 @media(max-width:600px){.twin-timeline li{align-items:center}}
 @media(min-width:601px){.twin-donation,.twin-panels>.twin-info{bottom:124px}}
+
+.twin-beta{font-size:8px;font-weight:600;letter-spacing:.04em;opacity:.7;text-transform:uppercase}

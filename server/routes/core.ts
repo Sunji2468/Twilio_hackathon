@@ -31,6 +31,7 @@ coreRouter.get('/clock', wrap((_req, res) => res.json(getClock())));
 coreRouter.get('/config', wrap((_req, res) => res.json({
   timezone: config.timezone, radiiMiles: config.matching.radiiMiles, weights: config.matching.weights, reservationTtlMinutes: config.reservationTtlMinutes,
   assumedAverageSpeedMph: config.matching.assumedAverageSpeedMph, placeholderPhoneNumber: config.placeholderPhoneNumber, simulation: true,
+  tracking: { staleAfterMs: config.tracking.staleAfterMs, sendIntervalMs: config.tracking.sendIntervalMs, routingProvider: 'none' },
 })));
 
 // ---- Public landing data (aggregate, no private data) ----

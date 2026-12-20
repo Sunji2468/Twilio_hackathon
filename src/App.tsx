@@ -14,6 +14,7 @@ import Pickups from './pages/Pickups';
 const Analytics = lazy(() => import('./pages/Analytics'));
 import Admin from './pages/Admin';
 import Simulator from './pages/Simulator';
+const Collect = lazy(() => import('./pages/Collect'));
 
 function AppIndex() {
   const { user } = useSession();
@@ -24,6 +25,8 @@ export default function App() {
   return (
     <Routes>
       <Route path="/" element={<Landing />} />
+      {/* Collector pickup page: authorised only by the pickup link token, no demo user. */}
+      <Route path="/collect" element={<Suspense fallback={<p className="p-6 text-sm">Loading pickup…</p>}><Collect /></Suspense>} />
       <Route path="/app" element={<AppShell />}>
         <Route index element={<AppIndex />} />
         <Route path="restaurant" element={<RestaurantDashboard />} />

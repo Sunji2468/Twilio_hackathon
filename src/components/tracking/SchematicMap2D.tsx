@@ -25,8 +25,8 @@ const COLORS: Record<NodeState, { fill: string; stroke: string; text: string }> 
   cancelled: { fill: '#fecaca', stroke: '#b91c1c', text: '#7f1d1d' },
 };
 
-export default function SchematicMap2D({ scene, recentEvents, selectedOrganizationId, onSelectOrganization }: VisualizationProps) {
-  const maxDist = Math.max(...scene.organizations.map((o) => o.distanceMiles), 1) * 1.1;
+export default function SchematicMap2D({ scene, recentEvents, selectedOrganizationId, onSelectOrganization, vehicles }: VisualizationProps) {
+  const maxDist = Math.max(...scene.organizations.map((o) => o.distanceMiles), ...(vehicles ?? []).map((v) => Math.hypot(v.eastMiles, v.northMiles)), 1) * 1.1;
   const scale = R / maxDist;
   const pos = (n: SceneNode) => ({ x: CX + n.eastMiles * scale, y: CY - n.northMiles * scale });
   const rings = useMemo(() => {
@@ -77,6 +77,15 @@ export default function SchematicMap2D({ scene, recentEvents, selectedOrganizati
               </g>
             );
           })}
+          {(vehicles ?? []).map((v) => {
+            const x = CX + v.eastMiles * scale, y = CY - v.northMiles * scale, c = v.simulated ? '#2563eb' : v.state === 'stale' ? '#d97706' : '#059669';
+            return <g key={`veh-${v.pickupId}`} transform={`translate(${x} ${y})`} aria-label={`${v.label}: ${v.simulated ? 'simulated' : v.state === 'stale' ? 'stale' : 'live'} GPS position`}>
+              <circle r={Math.max(5, (v.accuracyM / 1609.34) * scale)} fill={c} opacity=".12" />
+              <rect x="-11" y="-8" width="22" height="16" rx="4" fill={c} stroke="#fff" strokeWidth="2" opacity={v.state === 'stale' ? .6 : 1} />
+              <path d="M-6 -2h7l3 3v3h-10z" fill="#fff" />
+              <text y="-13" textAnchor="middle" fontSize="9.5" fontWeight="700" fill="#12382a" stroke="#eef1e6" strokeWidth="3" paintOrder="stroke">{v.simulated ? 'SIMULATED GPS' : v.state === 'stale' ? 'GPS (stale)' : 'GPS'}</text>
+            </g>;
+          })}
           <g transform={`translate(${CX} ${CY})`}>
             <circle r="22" fill="#ee7f2d" stroke="#b45414" strokeWidth="3" />
             <path d="M-9 4h18M-7 4V-6l7-5 7 5V4M-3 4V-1h6V4" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
@@ -86,7 +95,7 @@ export default function SchematicMap2D({ scene, recentEvents, selectedOrganizati
         <div className="absolute left-3 top-3 rounded-full bg-forest-900/90 px-3 py-1 text-[11px] font-semibold uppercase tracking-wide text-cream-50">Illustrative map · Simulation mode</div>
       </div>
       <figcaption className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-forest-800/75">
-        <span>{scene.disclaimer}</span>
+        <span>{scene.disclaimer}{vehicles?.length ? ' Vehicle markers are reported GPS positions (straight-line scale).' : ''}</span>
         <span className="flex flex-wrap gap-x-3">{([['eligible', 'Eligible'], ['contacting', 'Calling'], ['accepted', 'Accepted'], ['confirmed', 'Confirmed'], ['declined', 'Declined'], ['excluded', 'Ineligible']] as [NodeState, string][]).map(([s, l]) => (
           <span key={s} className="inline-flex items-center gap-1"><i className="inline-block h-2.5 w-2.5 rounded-full border" style={{ background: COLORS[s].fill, borderColor: COLORS[s].stroke }} />{l}</span>))}</span>
       </figcaption>

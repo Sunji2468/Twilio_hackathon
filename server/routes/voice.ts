@@ -4,6 +4,8 @@ import { AppError } from '../domain/errors';
 import { idParam, parse, wrap } from '../http';
 import * as schemas from '../schemas';
 import * as ops from '../services/voiceOps';
+import { issuePickupLink } from '../services/trackingService';
+import { z } from 'zod';
 
 /**
  * Internal operations for the voice agent. A future Twilio integration calls ONLY these routes.
@@ -31,3 +33,21 @@ voiceRouter.post('/calls/:id/summary', wrap((req, res) => out(res, ops.addCallSu
 voiceRouter.post('/responses', wrap((req, res) => out(res, ops.recordOrganizationResponse(parse(schemas.OrgResponseSchema, req.body)))));
 voiceRouter.post('/pickups/confirm', wrap((req, res) => out(res, ops.confirmPickupOp(parse(schemas.PickupActionSchema, req.body)))));
 voiceRouter.post('/pickups/cancel', wrap((req, res) => out(res, ops.cancelPickupOp(parse(schemas.CancelPickupSchema, req.body)))));
+
+/**
+ * After an organization accepts, the voice agent requests the collector's pickup link (later sent by SMS with consent).
+ * Idempotent on eventId. The token is returned only on the first call and is never stored; a repeated
+ * callback returns the session id with `token: null`. Request a new eventId to issue a fresh link.
+ */
+voiceRouter.post('/pickups/link', wrap((req, res) => {
+  const b = parse(z.object({ eventId: schemas.eventId, pickupId: z.number().int().positive() }), req.body);
+  let issued: { token: string; path: string } | null = null;
+  const r = ops.idempotent(b.eventId, 'pickup_link', () => {
+    const link = issuePickupLink(b.pickupId, 'Voice agent');
+    issued = { token: link.token, path: link.path };
+    return { sessionId: link.sessionId, expiresAt: link.expiresAt };
+  });
+  const first = issued as { token: string; path: string } | null;
+  res.status(r.duplicate ? 200 : 201).json({ duplicate: r.duplicate, ...r.result, token: first?.token ?? null, path: first?.path ?? null,
+    delivery: 'not_sent', note: 'SMS delivery is not implemented. Share the link only with the assigned collector.' });
+}));
