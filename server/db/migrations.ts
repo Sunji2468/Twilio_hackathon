@@ -241,4 +241,48 @@ CREATE TABLE notifications (
 );
 `,
   },
+  {
+    id: 2,
+    name: 'pickup_tracking',
+    sql: `
+-- One row per issued pickup link. Only a SHA-256 hash of the access token is stored.
+CREATE TABLE tracking_sessions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  pickup_id INTEGER NOT NULL REFERENCES pickups(id) ON DELETE CASCADE,
+  donation_id INTEGER NOT NULL REFERENCES donations(id) ON DELETE CASCADE,
+  organization_id INTEGER NOT NULL REFERENCES organizations(id),
+  token_hash TEXT NOT NULL UNIQUE,
+  status TEXT NOT NULL CHECK (status IN ('created','active','paused','stopped','closed','expired')),
+  simulated INTEGER NOT NULL DEFAULT 0,
+  issued_by TEXT NOT NULL,
+  consent_at TEXT,
+  gps_state TEXT,
+  started_at TEXT,
+  last_position_at TEXT,
+  closed_at TEXT,
+  close_reason TEXT,
+  expires_at TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX idx_tracking_pickup ON tracking_sessions(pickup_id, status);
+CREATE INDEX idx_tracking_donation ON tracking_sessions(donation_id);
+
+-- Short rolling trail only (see config.tracking.maxTrailPoints); purged after the session ends.
+CREATE TABLE tracking_positions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  session_id INTEGER NOT NULL REFERENCES tracking_sessions(id) ON DELETE CASCADE,
+  lat REAL NOT NULL,
+  lon REAL NOT NULL,
+  accuracy_m REAL NOT NULL,
+  heading REAL,
+  speed_mps REAL,
+  recorded_at TEXT NOT NULL,
+  received_at TEXT NOT NULL,
+  source TEXT NOT NULL CHECK (source IN ('gps','simulated'))
+);
+CREATE INDEX idx_positions_session ON tracking_positions(session_id, id);
+`,
+  },
 ];
+

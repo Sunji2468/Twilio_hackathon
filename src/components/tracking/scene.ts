@@ -30,12 +30,16 @@ export interface RescueScene {
   restaurant: SceneNode; organizations: SceneNode[]; links: SceneLink[];
   totals: { offered: number; matched: number; collected: number; unit: string; available?: number; activePickups?: number };
   disclaimer: string;
+  /** Restaurant coordinates, used to place reported vehicle positions. */
+  origin?: { lat: number; lon: number };
   /** Snapshot application clock only; never the browser clock. */
   urgent?: boolean;
   pickupDeadline?: string;
   foodSummary?: string;
 }
 export interface VisualizationProps {
+  /** Reported vehicle positions from live pickup tracking (see src/tracking/vehicleAdapter.ts). Never extrapolated. */
+  vehicles?: import('../../tracking/vehicleAdapter').SceneVehicle[];
   scene: RescueScene;
   /** Most recent events for this donation, newest first. For animation/highlighting only. */
   recentEvents: RescueEvent[];
@@ -80,6 +84,7 @@ export function buildScene(d: DonationDetail): RescueScene {
   });
   const q = d.quantities;
   return {
+    origin: { lat: d.restaurant.lat, lon: d.restaurant.lon },
     pickupDeadline: d.pickupDeadline, foodSummary: d.items.map(item => item.name).join(' · '),
     urgent: ['needs_review', 'awaiting_match', 'partially_matched', 'matched', 'unmatched'].includes(d.status) && new Date(d.pickupDeadline).getTime() - new Date(d.now).getTime() > 0 && new Date(d.pickupDeadline).getTime() - new Date(d.now).getTime() <= 60 * 60_000,
     donationId: d.id, ref: d.ref, donationStatus: d.status, simulated: d.simulated, radiusMiles: d.searchRadiusMiles,

@@ -3,6 +3,7 @@ import { logActivity } from './activity';
 import { now, nowIso } from './clock';
 import { quantities } from './quantities';
 import { releaseReservation } from './reservationService';
+import { sweepTracking } from './trackingService';
 import type { Row } from './types';
 
 /** Expires stale reservations and donations past their deadline. Safe to call repeatedly. */
@@ -40,6 +41,7 @@ export function sweep(): { expiredReservations: number; expiredDonations: number
         message: partial ? `Deadline passed. ${q.collected} of ${q.offered} units were collected.` : `Donation expired. ${reason}.`, data: { collected: q.collected, reason } });
       expiredDonations++;
     }
+    sweepTracking();
     return { expiredReservations, expiredDonations };
   });
 }

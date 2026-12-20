@@ -25,6 +25,10 @@ const ERRORS: Record<MapLoadErrorKind, { title: string; body: string }> = {
     body: 'The photorealistic map failed to initialise. This can happen without WebGL support or when 3D maps are unavailable for this key.' },
 };
 
+/**
+ * `vehicles` carries reported GPS positions (same model as the other modes). Stage 2 will place them as markers;
+ * until a key is configured and tested, the 2D views show them and nothing here claims photorealistic tracking.
+ */
 export default function Photoreal3D({ onSwitchMode }: VisualizationProps & { onSwitchMode?: (mode: FallbackMode) => void }) {
   const host = useRef<HTMLDivElement>(null);
   const rearm = useRef<() => void>(() => undefined);

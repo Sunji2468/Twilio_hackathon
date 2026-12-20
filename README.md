@@ -62,6 +62,7 @@ docs/                   Event contract for visualizations
 - [VOICE_INTEGRATION.md](VOICE_INTEGRATION.md): the Voice Service interface and how to replace the mock with Twilio
 - [DEMO_GUIDE.md](DEMO_GUIDE.md): demo walkthrough
 - [docs/3D_TRACKING.md](docs/3D_TRACKING.md): 3D assets, controls, simulation rules and verification
+- [docs/LIVE_TRACKING.md](docs/LIVE_TRACKING.md): opt-in collector GPS sharing, privacy, browser limits and verification
 - [docs/VISUALIZATION_EVENTS.md](docs/VISUALIZATION_EVENTS.md): events a future 3D digital twin consumes
 
 ## Safety stance

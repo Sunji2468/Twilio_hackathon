@@ -11,6 +11,9 @@ import { Button, Card, CardHeader, ErrorNote, Field, Modal, Notice, PageHeader, 
 import ActivityFeed from '../components/ActivityFeed';
 import PickupCard from '../components/PickupCard';
 import { buildScene, TrackingVisualization } from '../components/tracking';
+import { LiveTrackingView } from '../components/LiveTrackingPanel';
+import { useLiveTracks } from '../tracking/useLiveTracks';
+import { toSceneVehicles } from '../tracking/vehicleAdapter';
 
 export default function Tracking() {
   const id = Number(useParams().id);
@@ -25,6 +28,8 @@ export default function Tracking() {
   const [tab, setTab] = useState<'activity' | 'calls'>('activity');
   const scene = useMemo(() => (d ? buildScene(d) : null), [d]);
   const recent = useMemo(() => lastEvents.filter((e) => e.donationId === id), [lastEvents, id]);
+  const live = useLiveTracks(Number.isFinite(id) ? id : null);
+  const vehicles = useMemo(() => d ? toSceneVehicles(live.tracks, d.restaurant) : [], [live.tracks, d]);
 
   if (loading && !d) return <Spinner />;
   if (error || !d || !scene) return <div className="space-y-3"><ErrorNote message={error ?? 'Donation not found'} /><Link className="btn-secondary" to="/app/donations">Back to donations</Link></div>;
@@ -77,7 +82,7 @@ export default function Tracking() {
         </Notice></div>
       )}
 
-      <div className="mb-5"><Card><div className="p-4"><TrackingVisualization scene={scene} recentEvents={recent} selectedOrganizationId={sel} onSelectOrganization={setSel} /></div></Card></div>
+      <div className="mb-5"><Card><div className="p-4"><TrackingVisualization scene={scene} recentEvents={recent} selectedOrganizationId={sel} onSelectOrganization={setSel} vehicles={vehicles} /></div></Card></div>
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
         <div className="space-y-4">
@@ -119,6 +124,8 @@ export default function Tracking() {
               </table>
             </div>
           </Card>
+
+          {live.connection !== 'unavailable' && d.reservations.length > 0 && <LiveTrackingView tracks={live.tracks} connection={live.connection} destination={d.restaurant} />}
 
           <Card>
             <CardHeader title="Pickup coordination" subtitle="Assigned organizations, confirmation codes and pickup status." />

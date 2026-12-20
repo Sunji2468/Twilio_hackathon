@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowRight, CheckCircle2, KeyRound, PhoneCall, XCircle } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Copy, KeyRound, Link2, PhoneCall, XCircle } from 'lucide-react';
 import { api } from '../lib/api';
 import { fmtRemaining, fmtTime, pickupLabel, pickupTone } from '../lib/format';
 import { useNow, useSession } from '../context/Session';
@@ -19,6 +19,29 @@ const ORG_NEXT: Partial<Record<PickupStatus, { to: 'preparing' | 'en_route' | 'a
   arrived: [{ to: 'food_collected', label: 'Food collected' }],
 };
 const ORDER: PickupStatus[] = ['awaiting_confirmation', 'confirmed', 'preparing', 'en_route', 'arrived', 'food_collected', 'completed'];
+
+/** Assigned organization or admin: issue the collector's pickup link and copy it (shown once; not stored). */
+function CopyPickupLink({ pickupId }: { pickupId: number }) {
+  const { busy, run } = useAction();
+  const [link, setLink] = useState<{ url: string; expiresAt: string } | null>(null);
+  const [copied, setCopied] = useState(false);
+  const issue = () => run('link', async () => {
+    const r = await api<{ path: string; expiresAt: string }>(`/pickups/${pickupId}/tracking-link`, { method: 'POST', body: {} });
+    const url = `${window.location.origin}${r.path}`; setLink({ url, expiresAt: r.expiresAt });
+    try { await navigator.clipboard.writeText(url); setCopied(true); } catch { setCopied(false); }
+  });
+  return <>
+    <Button small variant="secondary" icon={<Link2 className="h-4 w-4" />} loading={busy === 'link'} onClick={issue}>Copy pickup link</Button>
+    <Modal open={!!link} onClose={() => setLink(null)} title="Pickup link for the collector">
+      {link && <div className="space-y-3 text-sm">
+        <p>{copied ? 'Copied to your clipboard.' : 'Copy this link:'} Send it only to the person collecting this pickup. It opens their mobile pickup page, where they can choose to share their location.</p>
+        <div className="flex gap-2"><input readOnly className="input font-mono text-xs" value={link.url} onFocus={(e) => e.target.select()} aria-label="Pickup link" />
+          <Button small variant="secondary" icon={<Copy className="h-4 w-4" />} onClick={async () => { try { await navigator.clipboard.writeText(link.url); setCopied(true); } catch { /* select and copy manually */ } }}>Copy</Button></div>
+        <p className="text-xs text-forest-800/70">Expires {new Date(link.expiresAt).toLocaleString()}. This link is shown once; issuing a new link turns this one off. SMS delivery is not set up yet.</p>
+      </div>}
+    </Modal>
+  </>;
+}
 
 export default function PickupCard({ p, onChanged, compact }: { p: PickupView; onChanged: () => void; compact?: boolean }) {
   const { user } = useSession();
@@ -70,6 +93,7 @@ export default function PickupCard({ p, onChanged, compact }: { p: PickupView; o
       {!closed && (
         <div className="mt-3 flex flex-wrap gap-2">
           {asRestaurant && p.status === 'awaiting_confirmation' && <Button small icon={<CheckCircle2 className="h-4 w-4" />} loading={busy === 'confirm'} onClick={() => done(() => api(`/pickups/${p.pickupId}/confirm`, { method: 'POST', body: {} }), 'confirm', 'Pickup confirmed')}>Confirm pickup</Button>}
+          {asOrg && ['awaiting_confirmation', 'confirmed', 'preparing', 'en_route', 'arrived', 'food_collected'].includes(p.status) && <CopyPickupLink pickupId={p.pickupId} />}
           {asOrg && (ORG_NEXT[p.status] ?? []).map((n) => (
             <Button key={n.to} small variant="secondary" icon={<ArrowRight className="h-4 w-4" />} loading={busy === n.to} onClick={() => done(() => api(`/pickups/${p.pickupId}/status`, { body: { status: n.to } }), n.to, `Status: ${n.label}`)}>{n.label}</Button>
           ))}

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Clock, FastForward, FlaskConical, Phone, PhoneIncoming, RotateCcw, Zap } from 'lucide-react';
 import { api, uuid } from '../lib/api';
@@ -115,6 +115,7 @@ export default function Simulator() {
             {d.status === 'needs_review' && <Notice tone="amber">This donation is in manual review. Approve it from the Administrator view (Operations, Review queue).</Notice>}
             <div className="space-y-2">{d.matches.filter((m) => m.eligible).map((m) => <OrgControl key={m.organizationId} m={m} d={d} post={post} busy={busy} onChange={afterChange} clockNow={clock?.now} />)}
               {d.matches.every((m) => !m.eligible) && <p className="text-sm text-forest-800/70">No eligible organizations. {d.unmatchedReason}</p>}</div>
+            <GpsSimulator d={d} />
             {d.reservations.filter((r) => ['reserved', 'confirmed'].includes(r.status)).length > 0 && (
               <div><h3 className="mb-2 font-display text-lg font-semibold">Pickups</h3><div className="space-y-2">{d.reservations.filter((r) => ['reserved', 'confirmed'].includes(r.status)).map((r) => (
                 <div key={r.reservationId} className="flex flex-wrap items-center gap-2 rounded-xl border border-sage-200 bg-white p-3 text-sm"><b>{r.organizationName}</b><span>{r.quantity} units</span><Pill tone="blue">{r.pickupStatus.replace(/_/g, ' ')}</Pill>
@@ -160,4 +161,50 @@ function OrgControl({ m, d, post, busy, onChange, clockNow }: { m: Match; d: Don
       </div>
     </div>
   );
+}
+
+/**
+ * GPS simulator (developer tool). Drives simulated sessions along a straight line from the organization to the
+ * restaurant. Positions are stored and shown as "Simulated GPS": they are not a real device and not a road route.
+ * "Copy pickup link" issues a real collector link, to test browser GPS (or browser location emulation) on /collect.
+ */
+function GpsSimulator({ d }: { d: DonationDetail }) {
+  const { busy, run } = useAction();
+  const [driving, setDriving] = useState<Record<number, { step: number }>>({});
+  const loops = useRef(new Map<number, ReturnType<typeof setInterval>>());
+  useEffect(() => () => { for (const t of loops.current.values()) clearInterval(t); }, []);
+  const pickups = d.reservations.filter((r) => r.status === 'confirmed' && ['confirmed', 'preparing', 'en_route', 'arrived'].includes(r.pickupStatus));
+  if (!pickups.length) return null;
+  const STEPS = 24;
+  const drive = (r: DonationDetail['reservations'][number]) => run(`drive${r.pickupId}`, async () => {
+    const from = d.matches.find((m) => m.organizationId === r.organizationId)!, to = d.restaurant;
+    const { sessionId } = await api<{ sessionId: number }>(`/simulator/pickups/${r.pickupId}/gps/start`, { body: {} });
+    let step = 0;
+    const tick = async () => {
+      const t = Math.min(1, step / STEPS);
+      const lat = from.lat + (to.lat - from.lat) * t, lon = from.lon + (to.lon - from.lon) * t;
+      const heading = (Math.atan2((to.lon - from.lon) * Math.cos((lat * Math.PI) / 180), to.lat - from.lat) * 180 / Math.PI + 360) % 360;
+      try { await api(`/simulator/tracking/${sessionId}/position`, { body: { lat, lon, accuracy: 8, heading, speed: t < 1 ? 9 : 0 } }); } catch { stop(r.pickupId); return; }
+      setDriving((x) => ({ ...x, [r.pickupId]: { step } }));
+      if (step++ >= STEPS) stop(r.pickupId);
+    };
+    await tick();
+    loops.current.set(r.pickupId, setInterval(tick, 3000));
+  }, 'Simulated GPS started');
+  const stop = (pickupId: number) => { clearInterval(loops.current.get(pickupId)); loops.current.delete(pickupId); setDriving((x) => { const n = { ...x }; delete n[pickupId]; return n; }); };
+  const copy = (pickupId: number) => run(`link${pickupId}`, async () => {
+    const l = await api<{ path: string }>(`/pickups/${pickupId}/tracking-link`, { method: 'POST', body: {} });
+    const url = `${window.location.origin}${l.path}`;
+    await navigator.clipboard.writeText(url).catch(() => window.prompt('Copy the pickup link (shown once):', url));
+  }, 'Pickup link copied. Open it in a mobile browser or another tab to test real browser GPS.');
+  return <div className="rounded-xl border border-blue-200 bg-blue-50/50 p-3">
+    <h3 className="font-display text-lg font-semibold">Live tracking</h3>
+    <p className="mb-2 text-xs text-blue-950/80"><b>SIMULATED GPS</b> moves in a straight line from the organization to the restaurant. It is labeled “Simulated GPS” everywhere and is not a road route. Use “Copy pickup link” to test real browser GPS instead.</p>
+    <div className="space-y-2">{pickups.map((r) => <div key={r.pickupId} className="flex flex-wrap items-center gap-2 rounded-lg bg-white p-2 text-sm">
+      <b>{r.organizationName}</b><Pill tone="blue">{r.pickupStatus.replace(/_/g, ' ')}</Pill>
+      <Button small variant="secondary" loading={busy === `link${r.pickupId}`} onClick={() => copy(r.pickupId)}>Copy pickup link</Button>
+      {driving[r.pickupId] ? <><Button small variant="danger" onClick={() => stop(r.pickupId)}>Stop simulated GPS</Button><span className="text-xs text-blue-900">step {driving[r.pickupId].step}/{STEPS}</span></>
+        : <Button small loading={busy === `drive${r.pickupId}`} onClick={() => drive(r)}>Drive with simulated GPS</Button>}
+    </div>)}</div>
+  </div>;
 }

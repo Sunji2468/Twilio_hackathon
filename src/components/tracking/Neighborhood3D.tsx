@@ -11,6 +11,7 @@ import { fmtTime } from '../../lib/format';
 import { architecturalAsset, glowTexture } from './architecturalMaterials';
 import { TrackingMetrics, TrackingPanels, RescueTimeline } from './TrackingOverlays';
 import NeighborhoodEnvironment from './NeighborhoodEnvironment';
+import { realGpsOrganizations } from '../../tracking/vehicleAdapter';
 import SceneLighting from './SceneLighting';
 
 type LabelPortal = RefObject<HTMLDivElement>;
@@ -199,7 +200,8 @@ function CameraRig({ focus, reset, zoomStep, positions }: { focus: Position | nu
   }, [camera, zoomStep]);
   return <OrbitControls ref={controls} makeDefault minZoom={5} maxZoom={100} maxPolarAngle={Math.PI*.45} minPolarAngle={.25} enableDamping />;
 }
-export default function Neighborhood3D({ scene, recentEvents, selectedOrganizationId, onSelectOrganization }: VisualizationProps) {
+export default function Neighborhood3D({ scene, recentEvents, selectedOrganizationId, onSelectOrganization, vehicles }: VisualizationProps) {
+  const realGps = useMemo(() => realGpsOrganizations(vehicles), [vehicles]);
   const labelPortal = useRef<HTMLDivElement>(null!);
   const nodeIds = scene.organizations.map(n=>n.id).join('|');
   const layout = useMemo(() => neighborhoodLayout(scene), [nodeIds]);
@@ -215,7 +217,7 @@ export default function Neighborhood3D({ scene, recentEvents, selectedOrganizati
   const select = (node: SceneNode) => { setLocalSelection(node.id); onSelectOrganization?.(node.organizationId ?? null); };
   const recentOrganization = recentEvents.find(e=>e.donationId===scene.donationId && e.data.organizationId)?.data.organizationId;
   if (failed) throw new Error('WebGL context lost');
-  const animate = !paused && (!!scene.urgent || scene.links.some(link=>link.kind==='call') || scene.organizations.some(node=>canAnimatePickup(scene,node)));
+  const animate = !paused && (!!scene.urgent || scene.links.some(link=>link.kind==='call') || scene.organizations.some(node=>canAnimatePickup(scene,node,realGps)));
   return <figure className="m-0">
     <TrackingMetrics scene={scene}/>
     <div className="twin-stage">
@@ -229,7 +231,7 @@ export default function Neighborhood3D({ scene, recentEvents, selectedOrganizati
           <group position={landmarks[0]}><Asset name="restaurant-green" /></group>
           {nodes.map(node=><Building key={node.id} node={node} portal={labelPortal} unit={scene.totals.unit} position={layout.get(node.id)!} selected={selected?.id===node.id} onSelect={()=>select(node)} remaining={scene.totals.offered-scene.totals.collected} urgent={!!scene.urgent} completed={complete} paused={paused}
             showLabel={node.kind==='restaurant' || selected?.id===node.id || (node.quantity ?? 0)>0 || node.state==='contacting' || recentOrganization===node.organizationId} />)}
-          {scene.links.map(link=>{const node=nodes.find(n=>n.id===link.toId);return node && <Connection key={`${scene.donationId}-${link.id}-${node.state}`} from={layout.get(link.fromId)!} to={layout.get(link.toId)!} call={link.kind==='call'} moving={canAnimatePickup(scene,node)} parked={scene.simulated && node.movementReported && node.state==='arrived'} name={node.name} paused={paused} completed={!link.active} eta={node.estimatedPickupAt} portal={labelPortal} quantity={node.quantity} unit={scene.totals.unit} />;})}
+          {scene.links.map(link=>{const node=nodes.find(n=>n.id===link.toId);return node && <Connection key={`${scene.donationId}-${link.id}-${node.state}`} from={layout.get(link.fromId)!} to={layout.get(link.toId)!} call={link.kind==='call'} moving={canAnimatePickup(scene,node,realGps)} parked={scene.simulated && node.movementReported && node.state==='arrived'} name={node.name} paused={paused} completed={!link.active} eta={node.estimatedPickupAt} portal={labelPortal} quantity={node.quantity} unit={scene.totals.unit} />;})}
           <ContactShadows position={[0,.183,0]} opacity={.6} scale={80} blur={2.2} far={6} resolution={1024} frames={1} color="#1f2b24" />
         </Suspense>
         <CameraRig focus={focus} reset={reset} zoomStep={zoomStep} positions={positions} />
