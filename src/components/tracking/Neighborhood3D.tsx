@@ -1,6 +1,6 @@
 import { Suspense, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { Clone, ContactShadows, Environment, Html, Lightformer, Line, OrbitControls, useGLTF } from '@react-three/drei';
+import { Clone, ContactShadows, Html, Line, OrbitControls, useGLTF } from '@react-three/drei';
 import { Crosshair, Home, Pause, Play, Plus, Minus, Check, Truck, PhoneCall } from 'lucide-react';
 import { Color, DoubleSide, Group, Mesh, MeshBasicMaterial, NeutralToneMapping, Shape, ShapeGeometry, Vector3, type OrthographicCamera } from 'three';
 import type { Line2 } from 'three-stdlib';
@@ -11,6 +11,7 @@ import { fmtTime } from '../../lib/format';
 import { architecturalAsset, glowTexture } from './architecturalMaterials';
 import { TrackingMetrics, TrackingPanels, RescueTimeline } from './TrackingOverlays';
 import NeighborhoodEnvironment from './NeighborhoodEnvironment';
+import SceneLighting from './SceneLighting';
 
 type LabelPortal = RefObject<HTMLDivElement>;
 function Asset({ name }: { name: string }) {
@@ -222,16 +223,7 @@ export default function Neighborhood3D({ scene, recentEvents, selectedOrganizati
       <div className="twin-mode"><i />{scene.simulated ? 'SIMULATION MODE' : 'STATUS VIEW'}<span>Illustrative neighborhood · no live GPS</span></div>
       <Canvas frameloop={animate ? 'always' : 'demand'} shadows="soft" orthographic camera={{ position:[24,28,34],zoom:24,near:.1,far:220 }} dpr={[1,1.5]} gl={{antialias:true,toneMapping:NeutralToneMapping,toneMappingExposure:1.02}} onCreated={({gl})=>{gl.domElement.addEventListener('webglcontextlost',()=>setFailed(true),{once:true});}} fallback={<div className="twin-loading" role="status">WebGL unavailable. Choose the 2D map above.</div>}>
         <color attach="background" args={['#e6e6df']} /><fog attach="fog" args={['#e6e6df',70,125]} />
-        {/* Warm low sun as the key, cool sky as the fill: shadows read blue-grey, lit faces read warm. */}
-        <hemisphereLight args={['#bcd4f2','#7c7658',.55]} />
-        <directionalLight position={[-20,25,11]} color="#ffd29a" intensity={3.7} castShadow shadow-mapSize={[2048,2048]} shadow-camera-left={-36} shadow-camera-right={36} shadow-camera-top={36} shadow-camera-bottom={-36} shadow-normalBias={.035} shadow-bias={-.0001} />
-        <directionalLight position={[16,11,-20]} color="#9fc0ec" intensity={.9} />
-        {/* Rendered once into a 64px cube map: gives glass and roofs real reflections at negligible cost. */}
-        <Environment resolution={64} frames={1} environmentIntensity={.5}>
-          <Lightformer form="rect" color="#cfe1f7" intensity={1.4} position={[0,18,0]} rotation-x={Math.PI/2} scale={[50,50,1]} />
-          <Lightformer form="rect" color="#ffe2b8" intensity={3} position={[-16,10,8]} scale={[16,6,1]} onUpdate={self=>self.lookAt(0,0,0)} />
-          <Lightformer form="rect" color="#8b8a6c" intensity={.5} position={[0,-4,0]} rotation-x={-Math.PI/2} scale={[50,50,1]} />
-        </Environment>
+        <SceneLighting />
         <Suspense fallback={null}>
           <NeighborhoodEnvironment positions={positions} landmarks={landmarks} />
           <group position={landmarks[0]}><Asset name="restaurant-green" /></group>
