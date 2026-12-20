@@ -1,0 +1,43 @@
+{
+  "donationId": 18,
+  "initial": "awaiting_match",
+  "steps": [
+    "Westside Community Kitchen: declined (no_transportation)",
+    "Night Outreach Collective: accepted 25",
+    "Helping Hands Network: accepted 20"
+  ],
+  "allocations": [
+    {
+      "organization": "Night Outreach Collective",
+      "quantity": 25,
+      "status": "confirmed"
+    },
+    {
+      "organization": "Helping Hands Network",
+      "quantity": 20,
+      "status": "confirmed"
+    }
+  ],
+  "movement": [
+    "en_route",
+    "confirmed"
+  ],
+  "final": "completed",
+  "collected": 45,
+  "eventTypes": [
+    "call.inbound_received",
+    "donation.created",
+    "matching.completed",
+    "call.outbound_initiated",
+    "call.ringing",
+    "call.answered",
+    "call.declined",
+    "reservation.created",
+    "call.partial_accepted",
+    "reservation.confirmed",
+    "call.accepted",
+    "pickup.status_changed",
+    "pickup.handover_completed",
+    "donation.completed"
+  ]
+}

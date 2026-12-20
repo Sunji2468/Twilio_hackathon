@@ -1,6 +1,6 @@
 import type { DonationDetail } from '../../lib/types';
 import type { RescueEvent } from '../../../shared/events';
-import type { DonationStatus } from '../../../shared/domain';
+import type { DonationStatus, MatchCallStatus } from '../../../shared/domain';
 
 /**
  * Renderer-agnostic scene model.
@@ -20,13 +20,20 @@ export interface SceneNode {
   quantity: number | null; detail: string | null;
   /** True only when an actual status event (simulated or real) reports movement. There is no live GPS in this build. */
   movementReported: boolean;
+  /** Existing reservation estimate; no location-derived ETA is invented. */
+  estimatedPickupAt?: string | null;
+  callStatus?: MatchCallStatus;
 }
 export interface SceneLink { id: string; fromId: string; toId: string; kind: 'call' | 'assignment'; quantity: number | null; active: boolean }
 export interface RescueScene {
   donationId: number; ref: string; donationStatus: DonationStatus; simulated: boolean; radiusMiles: number;
   restaurant: SceneNode; organizations: SceneNode[]; links: SceneLink[];
-  totals: { offered: number; matched: number; collected: number; unit: string };
+  totals: { offered: number; matched: number; collected: number; unit: string; available?: number; activePickups?: number };
   disclaimer: string;
+  /** Snapshot application clock only; never the browser clock. */
+  urgent?: boolean;
+  pickupDeadline?: string;
+  foodSummary?: string;
 }
 export interface VisualizationProps {
   scene: RescueScene;
@@ -63,7 +70,7 @@ export function buildScene(d: DonationDetail): RescueScene {
       id: `org-${m.organizationId}`, kind: 'organization', organizationId: m.organizationId, label: m.label, name: m.name,
       eastMiles: (m.lon - lon0) * cos * 69.17, northMiles: (m.lat - lat0) * MILES_PER_DEG_LAT, distanceMiles: m.distanceMiles,
       state, stateLabel: STATE_LABEL[state], quantity: res && res.status !== 'released' && res.status !== 'expired' ? res.quantity : m.acceptedQuantity, detail,
-      movementReported: ['en_route', 'arrived'].includes(state),
+      movementReported: ['en_route', 'arrived'].includes(state), estimatedPickupAt: res?.estimatedPickupAt ?? null, callStatus: m.callStatus,
     };
   });
   const links: SceneLink[] = orgs.flatMap((o): SceneLink[] => {
@@ -73,10 +80,13 @@ export function buildScene(d: DonationDetail): RescueScene {
   });
   const q = d.quantities;
   return {
-    donationId: d.id, ref: d.ref, donationStatus: d.status, simulated: true, radiusMiles: d.searchRadiusMiles,
+    pickupDeadline: d.pickupDeadline, foodSummary: d.items.map(item => item.name).join(' · '),
+    urgent: ['needs_review', 'awaiting_match', 'partially_matched', 'matched', 'unmatched'].includes(d.status) && new Date(d.pickupDeadline).getTime() - new Date(d.now).getTime() > 0 && new Date(d.pickupDeadline).getTime() - new Date(d.now).getTime() <= 60 * 60_000,
+    donationId: d.id, ref: d.ref, donationStatus: d.status, simulated: d.simulated, radiusMiles: d.searchRadiusMiles,
     restaurant: { id: 'restaurant', kind: 'restaurant', label: 'R', name: d.restaurant.name, eastMiles: 0, northMiles: 0, distanceMiles: 0, state: 'source', stateLabel: STATE_LABEL.source, quantity: q.offered, detail: null, movementReported: false },
     organizations: orgs, links,
-    totals: { offered: q.offered, matched: q.reserved + q.confirmed + q.collected, collected: q.collected, unit: d.trackingUnit },
+    totals: { offered: q.offered, matched: q.reserved + q.confirmed + q.collected, collected: q.collected, unit: d.trackingUnit, available: q.available,
+      activePickups: d.reservations.filter(r => ['reserved', 'confirmed'].includes(r.status) && !['cancelled', 'completed'].includes(r.pickupStatus)).length },
     disclaimer: 'Illustrative map · Simulation mode. Locations and straight-line distances are simulated. No live vehicle tracking.',
   };
 }

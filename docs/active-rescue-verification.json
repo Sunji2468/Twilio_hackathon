@@ -1,0 +1,13 @@
+{
+  "trackingUrl": "/app/donations/18",
+  "state": "en_route",
+  "checks": [
+    "45 allocated",
+    "2 active pickups",
+    "0 rescued before handover",
+    "recipient responses and stored ETA",
+    "pickup timeline current",
+    "simulated vehicle progress"
+  ],
+  "errors": []
+}

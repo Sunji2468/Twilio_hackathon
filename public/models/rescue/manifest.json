@@ -1,0 +1,38 @@
+[
+  {
+    "file": "restaurant.glb",
+    "bytes": 889940,
+    "sha256": "7cb14138537696ed012a9a89a88790a68406cbbcc4a456924e7b8426b8d632b5",
+    "reimport": "passed"
+  },
+  {
+    "file": "restaurant-green.glb",
+    "bytes": 921304,
+    "sha256": "f10923d198f6fd71b8a12fb3d9f54b571248eca71e7458a98f3a1c01b7291c81",
+    "reimport": "passed"
+  },
+  {
+    "file": "foodbank.glb",
+    "bytes": 437716,
+    "sha256": "3d2699d40f0b58e2837485e64fb59cfcd40fb247f8d8b1922a3b44be0d2fa188",
+    "reimport": "passed"
+  },
+  {
+    "file": "shelter.glb",
+    "bytes": 844564,
+    "sha256": "a4ab11b852aa8d4a9b8bc48a1a6ed6d57b9654da5b7904f970f6d3d35b0074cb",
+    "reimport": "passed"
+  },
+  {
+    "file": "kitchen.glb",
+    "bytes": 518916,
+    "sha256": "a31a619b27d28785c8723035f2f3acf069c090ba3264b0b9b7a4ca255fdcbf01",
+    "reimport": "passed"
+  },
+  {
+    "file": "van.glb",
+    "bytes": 113752,
+    "sha256": "49d4248ec44e9692e816cda6a3d6e3c2b27ad2c4bc22f9c93909d8c63f5716f3",
+    "reimport": "passed"
+  }
+]

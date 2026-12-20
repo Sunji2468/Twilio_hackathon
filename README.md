@@ -49,7 +49,7 @@ server/
   routes/               core (app API), voice (agent operations), simulator (dev tools)
 src/
   pages/                Landing, dashboards, tracking, directory, analytics, simulator
-  components/tracking/  scene model + swappable visualization (2D today)
+  components/tracking/  scene model + 2D / 3D neighborhood visualization
   context/, lib/        Session/live events, API client, formatting
 tests/                  Unit, workflow and HTTP tests
 docs/                   Event contract for visualizations
@@ -61,6 +61,7 @@ docs/                   Event contract for visualizations
 - [API_CONTRACT.md](API_CONTRACT.md): endpoints, schemas, errors
 - [VOICE_INTEGRATION.md](VOICE_INTEGRATION.md): the Voice Service interface and how to replace the mock with Twilio
 - [DEMO_GUIDE.md](DEMO_GUIDE.md): demo walkthrough
+- [docs/3D_TRACKING.md](docs/3D_TRACKING.md): 3D assets, controls, simulation rules and verification
 - [docs/VISUALIZATION_EVENTS.md](docs/VISUALIZATION_EVENTS.md): events a future 3D digital twin consumes
 
 ## Safety stance

@@ -77,9 +77,10 @@ export default function Tracking() {
         </Notice></div>
       )}
 
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+      <div className="mb-5"><Card><div className="p-4"><TrackingVisualization scene={scene} recentEvents={recent} selectedOrganizationId={sel} onSelectOrganization={setSel} /></div></Card></div>
+
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
         <div className="space-y-4">
-          <Card><div className="p-4"><TrackingVisualization scene={scene} recentEvents={recent} selectedOrganizationId={sel} onSelectOrganization={setSel} /></div></Card>
 
           <Card>
             <CardHeader title="Organization responses" subtitle={`Search radius ${d.searchRadiusMiles} mi (straight-line, simulated). Select a row for the match explanation.`} />

@@ -1,0 +1,27 @@
+{
+  "trackingUrl": "/app/donations/18",
+  "errors": [],
+  "mobileOverflow": false,
+  "checks": [
+    "initial render",
+    "outbound call via SSE",
+    "decline via SSE",
+    "25 + 20 allocation",
+    "restaurant donation details",
+    "recipient response panel with call status and ETA",
+    "authoritative dashboard metrics",
+    "active rescue milestone timeline",
+    "selection and focus",
+    "en-route animation",
+    "orbit, pan and zoom",
+    "reset",
+    "2D fallback toggle",
+    "45 completed via SSE",
+    "390px mobile with unclipped important labels",
+    "existing pickup ETA anchored to simulated van",
+    "icon camera zoom controls",
+    "asset failure automatically falls back to 2D",
+    "source marker survives 2D/3D toggle",
+    "arrived van parked with handover label"
+  ]
+}

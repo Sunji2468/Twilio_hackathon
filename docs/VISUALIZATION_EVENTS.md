@@ -1,6 +1,6 @@
 # Visualization event contract
 
-For the current 2D schematic and for a future interactive 3D digital twin (Three.js / React Three Fiber). No 3D code exists in this phase.
+For the existing 2D schematic and the interactive Three.js / React Three Fiber neighborhood. See [3D_TRACKING.md](3D_TRACKING.md) for assets, interactions and verification.
 
 ## Rule
 
@@ -32,9 +32,12 @@ interface VisualizationProps {
 Built by `buildScene` in `src/components/tracking/scene.ts`.
 
 - `restaurant` and `organizations[]`: `eastMiles`, `northMiles` offsets from the restaurant (simulated coordinates, planar approximation), `distanceMiles` (straight-line), `state`, `quantity`, `detail`.
+- `estimatedPickupAt` (optional, on nodes): copied from the existing reservation estimate for the vehicle label; no route-derived ETA is calculated.
 - `state` values: `source, excluded, eligible, contacting, declined, no_answer, callback, accepted, confirmed, en_route, arrived, collected, completed, cancelled`.
 - `links[]`: `call` (outbound call in progress) and `assignment` (reserved or confirmed quantity).
 - `totals`: offered, matched, collected, unit.
+- `urgent` (optional): active donation within one hour of its deadline, derived using snapshot `now`.
+- `simulated`: copied from the donation snapshot; the 3D renderer gates vehicle motion on it.
 
 ## Movement rule
 
