@@ -17,7 +17,7 @@ export function PickupProgress({ status }: { status: string }) {
   return <ol className="flex items-center gap-1" aria-label={`Pickup progress: ${pickupLabel(status as PickupStatus)}`}>
     {PROGRESS_STEPS.map((s, i) => <li key={s.key} className="flex min-w-0 flex-1 flex-col gap-0.5" aria-current={i === at ? 'step' : undefined}>
       <span className={`h-1.5 rounded-full ${i <= at ? 'bg-emerald-600' : 'bg-sage-200'}`} />
-      <span className={`truncate text-[10px] ${i === at ? 'font-semibold text-forest-900' : 'text-forest-800/55'}`}>{s.label}</span>
+      <span className={`truncate text-[10px] ${i === at ? 'font-semibold text-forest-900' : 'text-forest-800/75'}`}>{s.label}</span>
     </li>)}
   </ol>;
 }
@@ -27,16 +27,16 @@ export function TrackFigures({ t, compact }: { t: LiveTrack; compact?: boolean }
   const fresh = routeFreshness(t.state), r = fresh === 'hidden' ? null : t.route;
   const asOf = fresh === 'as_of_last_update' ? ' · as of last update' : '';
   return <dl className={`mt-2 grid gap-x-4 gap-y-1.5 text-xs ${compact ? 'grid-cols-2' : 'grid-cols-2 sm:grid-cols-3'}`}>
-    <div><dt className="text-forest-800/60">Last update</dt><dd className="font-semibold">{t.position ? `${ago(t.ageMs)} · ${fmtTime(t.position.receivedAt)}` : '—'}</dd></div>
-    <div><dt className="text-forest-800/60">Accuracy</dt><dd className="font-semibold">{t.position ? `±${Math.round(t.position.accuracyM)} m` : '—'}</dd></div>
-    <div><dt className="text-forest-800/60">Route ETA</dt>
+    <div><dt className="text-forest-800/75">Last update</dt><dd className="font-semibold">{t.position ? `${ago(t.ageMs)} · ${fmtTime(t.position.receivedAt)}` : '—'}</dd></div>
+    <div><dt className="text-forest-800/75">Accuracy</dt><dd className="font-semibold">{t.position ? `±${Math.round(t.position.accuracyM)} m` : '—'}</dd></div>
+    <div><dt className="text-forest-800/75">Route ETA</dt>
       <dd className="font-semibold" data-testid="route-eta">{r ? `${fmtTime(r.etaAt)} · ${durationText(r.remainingSeconds)} left` : '—'}</dd>
-      <dd className="text-[10px] text-forest-800/55">{r ? `${routeSource(r)}${r.simulated ? ' (not real roads)' : ', traffic-aware'}${asOf}` : 'No route-based ETA available'}</dd></div>
-    <div><dt className="text-forest-800/60">Driving distance</dt>
+      <dd className="text-[10px] text-forest-800/75">{r ? `${routeSource(r)}${r.simulated ? ' (not real roads)' : ', traffic-aware'}${asOf}` : 'No route-based ETA available'}</dd></div>
+    <div><dt className="text-forest-800/75">Driving distance</dt>
       <dd className="font-semibold" data-testid="route-distance">{r ? `${distanceText(r.remainingMeters)} left` : '—'}</dd>
-      <dd className="text-[10px] text-forest-800/55">{r ? `${routeSource(r)}${asOf}` : 'Needs a calculated route'}</dd></div>
-    <div><dt className="text-forest-800/60">Distance</dt><dd className="font-semibold">{distanceText(t.straightLineMeters) ? `${distanceText(t.straightLineMeters)} straight-line` : '—'}</dd><dd className="text-[10px] text-forest-800/55">Not a driving distance</dd></div>
-    <div><dt className="text-forest-800/60">Arrival</dt><dd className="font-semibold">{t.statedEta ? `${fmtTime(t.statedEta)} (stated by collector)` : '—'}</dd><dd className="text-[10px] text-forest-800/55">Not calculated from the route</dd></div>
+      <dd className="text-[10px] text-forest-800/75">{r ? `${routeSource(r)}${asOf}` : 'Needs a calculated route'}</dd></div>
+    <div><dt className="text-forest-800/75">Distance</dt><dd className="font-semibold">{distanceText(t.straightLineMeters) ? `${distanceText(t.straightLineMeters)} straight-line` : '—'}</dd><dd className="text-[10px] text-forest-800/75">Not a driving distance</dd></div>
+    <div><dt className="text-forest-800/75">Arrival</dt><dd className="font-semibold">{t.statedEta ? `${fmtTime(t.statedEta)} (stated by collector)` : '—'}</dd><dd className="text-[10px] text-forest-800/75">Not calculated from the route</dd></div>
   </dl>;
 }
 /** Route problems worth flagging (off route, recalculating, provider errors). */
@@ -44,7 +44,7 @@ export function RouteNote({ t }: { t: LiveTrack }) {
   const s = t.routeStatus;
   if (!s?.message || ['disabled', 'not_applicable', 'waiting'].includes(s.state) || t.state === 'ended') return null;
   const warn = ['error', 'limit_reached', 'recalculating'].includes(s.state) || t.route?.offRoute;
-  return <p className={`mt-1.5 flex items-start gap-1 text-[11px] ${warn ? 'text-amber-800' : 'text-forest-800/70'}`} role="status"><AlertTriangle className="mt-px h-3 w-3 shrink-0" />{s.message}</p>;
+  return <p className={`mt-1.5 flex items-start gap-1 text-[11px] ${warn ? 'text-amber-800' : 'text-forest-800/75'}`} role="status"><AlertTriangle className="mt-px h-3 w-3 shrink-0" />{s.message}</p>;
 }
 export function TrackRow({ t, compact, selected, onFollow }: { t: LiveTrack; compact?: boolean; selected?: boolean; onFollow?: () => void }) {
   return <div className={`rounded-xl border bg-white p-3 text-sm ${selected ? 'border-forest-600 ring-2 ring-forest-600/20' : 'border-sage-200'}`} data-pickup-id={t.pickupId}>
@@ -78,20 +78,20 @@ export function LiveTrackingView({ tracks, connection, destination }: { tracks: 
   return <Card>
     <CardHeader title={<span className="flex items-center gap-2"><Navigation className="h-4 w-4 text-forest-700" />Live pickup tracking</span>}
       subtitle="Location appears only if the collector opens their pickup link and chooses to share it."
-      action={<span className="flex items-center gap-1 text-xs text-forest-800/70">{connection === 'live' ? <><Wifi className="h-3.5 w-3.5 text-emerald-600" />Connected</> : <><WifiOff className="h-3.5 w-3.5 text-amber-600" />{connection === 'connecting' ? 'Connecting…' : 'Reconnecting…'}</>}</span>} />
+      action={<span className="flex items-center gap-1 text-xs text-forest-800/75">{connection === 'live' ? <><Wifi className="h-3.5 w-3.5 text-emerald-600" />Connected</> : <><WifiOff className="h-3.5 w-3.5 text-amber-600" />{connection === 'connecting' ? 'Connecting…' : 'Reconnecting…'}</>}</span>} />
     <div className="space-y-3 p-4">
-      {tracks.length === 0 && <p className="text-sm text-forest-800/70"><Radio className="mr-1 inline h-4 w-4" />No pickup link has been issued yet. The assigned organization can copy one from its pickup card.</p>}
+      {tracks.length === 0 && <p className="text-sm text-forest-800/75"><Radio className="mr-1 inline h-4 w-4" />No pickup link has been issued yet. The assigned organization can copy one from its pickup card.</p>}
       {located.length > 0 && <>
         <div className="flex flex-wrap items-center gap-2" role="toolbar" aria-label="Map view">
           <button type="button" className={btn(effective.kind === 'restaurant')} aria-pressed={effective.kind === 'restaurant'} onClick={() => setFocus({ kind: 'restaurant' })}><Home className="h-3.5 w-3.5" />Restaurant view</button>
           <button type="button" className={btn(effective.kind === 'all')} aria-pressed={effective.kind === 'all'} onClick={() => setFocus({ kind: 'all' })}><LayoutGrid className="h-3.5 w-3.5" />All pickups ({located.length})</button>
-          {effective.kind === 'vehicle' && <span className="text-xs text-forest-800/70">Following {located.find((t) => t.pickupId === effective.pickupId)?.organizationName}</span>}
+          {effective.kind === 'vehicle' && <span className="text-xs text-forest-800/75">Following {located.find((t) => t.pickupId === effective.pickupId)?.organizationName}</span>}
         </div>
         <CoordinateTrackView destination={destination} tracks={located} focus={effective} onSelect={(pickupId) => setFocus({ kind: 'vehicle', pickupId })} />
       </>}
       {active.map((t) => <TrackRow key={t.pickupId} t={t} selected={effective.kind === 'vehicle' && effective.pickupId === t.pickupId}
         onFollow={() => setFocus(effective.kind === 'vehicle' && effective.pickupId === t.pickupId ? { kind: 'restaurant' } : { kind: 'vehicle', pickupId: t.pickupId })} />)}
-      {ended.length > 0 && <p className="text-xs text-forest-800/65">{ended.map((t) => `${t.organizationName}: ${t.reason}`).join(' · ')}</p>}
+      {ended.length > 0 && <p className="text-xs text-forest-800/75">{ended.map((t) => `${t.organizationName}: ${t.reason}`).join(' · ')}</p>}
       {tracks.some((t) => t.state === 'simulated') && <p className="text-xs text-blue-900">Simulated GPS comes from the developer GPS simulator, not a real device.</p>}
       {active.some((t) => t.route?.simulated) && <p className="text-xs text-blue-900">Simulated routes come from the offline mock routing provider (no Google Routes API key configured). They do not follow real roads.</p>}
     </div>
@@ -102,5 +102,5 @@ export function DonationLiveSummary({ donationId, label }: { donationId: number;
   const { tracks } = useLiveTracks(donationId);
   const active = tracks.filter((t) => t.state !== 'ended');
   if (!active.length) return null;
-  return <div className="space-y-2"><p className="text-xs font-semibold uppercase tracking-wide text-forest-800/70">{label}</p>{active.map((t) => <TrackRow key={t.pickupId} t={t} compact />)}</div>;
+  return <div className="space-y-2"><p className="text-xs font-semibold uppercase tracking-wide text-forest-800/75">{label}</p>{active.map((t) => <TrackRow key={t.pickupId} t={t} compact />)}</div>;
 }

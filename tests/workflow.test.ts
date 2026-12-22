@@ -307,7 +307,12 @@ describe('complete simulated rescue workflow and analytics', () => {
     expect(computeAnalytics().recorded.mealsCollected).toBe(0 + (one(`SELECT COALESCE(SUM(collected_quantity),0) q FROM reservations r JOIN donations d ON d.id=r.donation_id WHERE r.status='collected' AND d.tracking_unit='meals'`).q as number));
 
     const mealsBefore = computeAnalytics().recorded.mealsCollected as number;
+    // LATE_NIGHT is 04:02 UTC on Jan 15, which is 11:02 PM on Jan 14 in the app time zone.
+    const dayMeals = (day: string) => ((computeAnalytics().dailyMeals as { day: string; meals: number }[]).find((d) => d.day === day)?.meals ?? 0);
+    const jan14 = dayMeals('2025-01-14'), jan15 = dayMeals('2025-01-15');
     runPickupCompletion(id);
+    expect(dayMeals('2025-01-14')).toBe(jan14 + 45); // bucketed by local handover date, not UTC
+    expect(dayMeals('2025-01-15')).toBe(jan15);
     expect(one('SELECT status FROM donations WHERE id = ?', id).status).toBe('completed');
     expect(computeAnalytics().recorded.mealsCollected).toBe(mealsBefore + 45);
 

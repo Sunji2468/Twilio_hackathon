@@ -6,13 +6,17 @@ import { simulatorRouter } from './routes/simulator';
 import { voiceRouter } from './routes/voice';
 import { collectRouter } from './routes/collect';
 import { trackingRouter } from './routes/tracking';
-import { demoUser, errorHandler } from './http';
+import { demoUser, errorHandler, securityHeaders } from './http';
 
 export function createApp() {
   const app = express();
   app.disable('x-powered-by');
+  app.use(securityHeaders);
   app.use(express.json({ limit: '256kb' }));
-  app.set('trust proxy', 'loopback');
+  // Which proxy hops to trust for req.ip (used by the per-address pickup-link limiter). Behind a hosting platform's
+  // proxy set TRUST_PROXY (for example `1` for one hop); with the default, every visitor would share the proxy's address.
+  const trust = process.env.TRUST_PROXY ?? 'loopback';
+  app.set('trust proxy', /^\d+$/.test(trust) ? Number(trust) : trust === 'true' ? true : trust === 'false' ? false : trust);
   app.use('/api', demoUser);
   app.use('/api/collect', collectRouter);
   app.use('/api', trackingRouter);

@@ -45,7 +45,7 @@ export default function Landing() {
             <h1 className="max-w-3xl text-5xl font-semibold leading-[1.05] sm:text-6xl">One call. Less waste. <span className="text-lime-300">More meals.</span></h1>
             <p className="mt-6 max-w-xl text-lg text-cream-100/90">Most surplus food marketplaces wait for someone to claim it. RescueRelay finds the organizations that can collect unexpected leftovers tonight, when the kitchen is closing, and phones them for you.</p>
             <div className="mt-8 flex flex-wrap gap-3">
-              <button onClick={() => enter('restaurant')} className="btn bg-ember-500 px-6 py-3 text-base text-white hover:bg-ember-600"><Utensils className="h-4 w-4" />I'm a restaurant</button>
+              <button onClick={() => enter('restaurant')} className="btn bg-ember-700 px-6 py-3 text-base text-white hover:bg-ember-800"><Utensils className="h-4 w-4" />I'm a restaurant</button>
               <button onClick={() => enter('organization')} className="btn bg-cream-50 px-6 py-3 text-base text-forest-900 hover:bg-white"><HeartHandshake className="h-4 w-4" />I'm a recipient organization</button>
               <Link to="/app/directory" className="btn px-4 py-3 text-base text-cream-50 hover:bg-white/10">Browse organizations<ArrowRight className="h-4 w-4" /></Link>
             </div>
@@ -60,7 +60,7 @@ export default function Landing() {
         <p className="mt-2 max-w-2xl text-forest-800/80">From closing-time call to confirmed handover, with every step timestamped and visible to the restaurant.</p>
         <ol className="mt-10 grid gap-4 md:grid-cols-5">
           {STEPS.map((st, i) => (
-            <li key={st.title} className="card p-5"><div className="mb-3 flex items-center gap-2"><span className="flex h-9 w-9 items-center justify-center rounded-full bg-forest-800 text-lime-300"><st.icon className="h-4 w-4" /></span><span className="text-xs font-bold text-forest-800/50">0{i + 1}</span></div>
+            <li key={st.title} className="card p-5"><div className="mb-3 flex items-center gap-2"><span className="flex h-9 w-9 items-center justify-center rounded-full bg-forest-800 text-lime-300"><st.icon className="h-4 w-4" /></span><span className="text-xs font-bold text-forest-800/75">0{i + 1}</span></div>
               <h3 className="text-lg font-semibold">{st.title}</h3><p className="mt-1 text-sm text-forest-800/80">{st.body}</p></li>))}
         </ol>
       </section>
@@ -89,7 +89,7 @@ export default function Landing() {
           {[['Meals recorded as rescued', s?.mealsRecorded], ['Completed rescues', s?.completedRescues], ['Restaurants in demo', s?.activeRestaurants], ['Organizations (verified, fictional)', s?.activeOrganizations]].map(([l, v]) => (
             <div key={String(l)} className="card p-5"><dd className="font-display text-4xl font-semibold">{v ?? '—'}</dd><dt className="mt-1 text-sm text-forest-800/80">{l}</dt></div>))}
         </dl>
-        <p className="mt-4 text-xs text-forest-800/70">Counted only from confirmed handovers in the seeded database and simulated activity. Matched but uncollected food is not included.</p>
+        <p className="mt-4 text-xs text-forest-800/75">Counted only from confirmed handovers in the seeded database and simulated activity. Matched but uncollected food is not included.</p>
       </section>
 
       <section id="call" className="bg-forest-900 py-20 text-cream-50">
@@ -102,7 +102,7 @@ export default function Landing() {
         </div>
       </section>
 
-      <footer className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-5 py-8 text-sm text-forest-800/70"><Logo /><span>Development baseline · fictional organizations · no real calls or messages.</span></footer>
+      <footer className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-5 py-8 text-sm text-forest-800/75"><Logo /><span>Development baseline · fictional organizations · no real calls or messages.</span></footer>
     </div>
   );
 }

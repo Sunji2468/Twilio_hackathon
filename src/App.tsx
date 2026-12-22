@@ -17,7 +17,9 @@ import Simulator from './pages/Simulator';
 const Collect = lazy(() => import('./pages/Collect'));
 
 function AppIndex() {
-  const { user } = useSession();
+  const { user, ready } = useSession();
+  // Wait for the demo user list; redirecting earlier sends every role to the admin page.
+  if (!ready) return <p className="p-6 text-sm" role="status">Loading…</p>;
   return <Navigate to={user?.role === 'restaurant' ? '/app/restaurant' : user?.role === 'organization' ? '/app/organization' : '/app/admin'} replace />;
 }
 

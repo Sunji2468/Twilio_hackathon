@@ -1,7 +1,7 @@
 {
  "base": "http://localhost:3078",
  "donationId": 18,
- "ranAt": "2026-12-20T19:54:28.250Z",
+ "ranAt": "2026-12-20T21:55:35.485Z",
  "results": [
   {
    "name": "server uses the labeled mock routing provider (no Routes key)",
@@ -76,7 +76,7 @@
   {
    "name": "vehicle panel labels route ETA, driving distance, straight-line distance and stated arrival separately",
    "ok": true,
-   "detail": "Night Outreach Collective Live GPS En route Follow Receiving GPS updates Confirmed En route Arrived Collected Handed over Last update 0 s ago · 2:53 PM Accuracy ±9 m Route ETA 3:03 PM · 10 min left Simulated route (not real roads) Driving distance 4.7 km left Simulated route Distance 3.7 km straight-line Not a driving distance Arrival 11:20 PM (stated by collector) Not calculated from the route"
+   "detail": "Night Outreach Collective Live GPS En route Follow Receiving GPS updates Confirmed En route Arrived Collected Handed over Last update 0 s ago · 4:55 PM Accuracy ±9 m Route ETA 5:04 PM · 10 min left Simulated route (not real roads) Driving distance 4.7 km left Simulated route Distance 3.7 km straight-line Not a driving distance Arrival 11:20 PM (stated by collector) Not calculated from the route"
   },
   {
    "name": "vehicle panel shows pickup progress",
@@ -91,7 +91,7 @@
   {
    "name": "van glides to the new reported position and stops exactly on it",
    "ok": true,
-   "detail": "53 samples, 23 intermediate"
+   "detail": "55 samples, 21 intermediate"
   },
   {
    "name": "glide stays between the previous and new reported positions (no overshoot)",
@@ -171,7 +171,7 @@
   {
    "name": "stale tracking is shown on the map label and panel",
    "ok": true,
-   "detail": "Night Outreach · last known 2:54 PM | Helping Hands · last known 2:53 PM"
+   "detail": "Night Outreach · last known 4:55 PM | Helping Hands · last known 4:55 PM"
   },
   {
    "name": "stale van stays frozen on its last reported position",
