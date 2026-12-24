@@ -7,7 +7,8 @@ import { config } from '../config';
 import { AppError, forbidden, notFound } from '../domain/errors';
 import { eventBus } from '../services/activity';
 import { computeAnalytics } from '../services/analytics';
-import { getClock } from '../services/clock';
+import { RANGE_KEYS, resolveRange, type RangeKey } from '../services/impactRange';
+import { getClock, now } from '../services/clock';
 import { approveReview, cancelDonation, createDonation, rematchDonation } from '../services/donationService';
 import { sweep } from '../services/maintenance';
 import { getOrganization, listOrganizations, setVerification, updateOrganization } from '../services/orgService';
@@ -202,7 +203,9 @@ coreRouter.get('/analytics', wrap(async (req, res) => {
   const v = req.viewer;
   const rid = v.role === 'restaurant' ? v.restaurantId ?? undefined : req.query.restaurantId ? Number(req.query.restaurantId) : undefined;
   if (v.role === 'organization') throw forbidden('Platform analytics are available to restaurants (own data) and administrators.');
-  res.json(await computeAnalytics(rid));
+  // Optional period: ?range=7d|30d|90d|all|custom (custom needs ?from=YYYY-MM-DD&to=YYYY-MM-DD). No parameters means all time.
+  const q = parse(z.object({ range: z.enum(RANGE_KEYS as [RangeKey, ...RangeKey[]]).optional(), from: z.string().max(10).optional(), to: z.string().max(10).optional() }), req.query);
+  res.json(await computeAnalytics(rid, resolveRange({ key: q.range, from: q.from, to: q.to }, now(), config.timezone)));
 }));
 coreRouter.get('/notifications', wrap(async (req, res) => res.json({ notifications: await q.listNotifications(req.viewer) })));
 void ORG_TYPES; void rowToEvent;
