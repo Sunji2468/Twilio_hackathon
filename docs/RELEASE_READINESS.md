@@ -33,7 +33,7 @@ All demonstration data is fictional, and no figure in the app or in RescueBench 
 
 | Capability | Stand-in | What replaces it |
 |---|---|---|
-| Calls to recipient organizations | `MockVoiceService` plus `SimulationDriver`, answering from each organization's seeded behavior | `TwilioVoiceService` (outbound), spec tasks 6.6 to 6.9 |
+| Calls to recipient organizations (default) | `MockVoiceService` plus `SimulationDriver`, answering from each organization's seeded behavior | `OUTBOUND_MODE=live`: `TwilioVoiceService`, only to `OUTBOUND_ALLOWLIST` numbers. Implemented, not yet tried on a real phone (spec 6.10) |
 | Organization answers during a live restaurant call | Simulated organization calls, `VOICE_SIMULATION_STEP_MS` apart | Real outbound calls |
 | Driving routes and route ETA | `MockRoutingProvider`, "Simulated route (not real roads)" | Google Routes API (`GOOGLE_ROUTES_API_KEY`) |
 | Vehicle positions in demos | GPS simulator, "Simulated GPS" | A collector's phone with the pickup link |
@@ -45,31 +45,30 @@ All demonstration data is fictional, and no figure in the app or in RescueBench 
 
 | Integration | State | Evidence and limits |
 |---|---|---|
-| Twilio inbound voice line (Conversation Relay) for restaurants | Implemented. Signature-checked webhook, signed WebSocket token, caller identification by authorized number | Real calls in development reached the agent and were used to tune voice settings (spec 3.11, 4.10). A full late-night intake by phone is still open (spec 5.9). Automated: `tests/twilio.test.ts`, `tests/agent.test.ts`, `tests/intake.test.ts`. Not yet listen-tested at volume (spec 7.7) |
+| Twilio voice line (Conversation Relay): restaurants, organizations and the demo line | Implemented. Signature-checked webhook, signed WebSocket token, caller identification by authorized number | Real calls in development reached the agent and were used to tune voice settings (spec 3.11, 4.10). A full late-night intake and an organization claim by phone are still open (spec 5.9, 6.10). Automated: `tests/twilio.test.ts`, `tests/agent.test.ts`, `tests/intake.test.ts`. Not yet listen-tested at volume (spec 7.7) |
+| Organization claim by phone and system calls to organizations | Implemented. `list_options`, `begin_claim`, `confirm_claim`, `record_response`; outbound webhook and status callbacks; live orchestrator; allowlist and daily cap | `tests/orgvoice.test.ts` with a scripted model and a fake Twilio client. Prompt-injection probe with the real model on the claim line (spec 7.5). No real outbound call yet (spec 6.10) |
 | OpenAI voice agent (restaurant intake) | Implemented. Streaming, tools, confirm-before-submit, interruption, silence, call limits | Scripted call tests with a fake model. Real-call quality not yet reviewed at volume |
 | Public demo line for unregistered callers | Implemented behind `DEMO_PUBLIC_MODE=true` | `tests/demo.test.ts` |
 | Google Photorealistic 3D map | Implemented behind `VITE_GOOGLE_MAPS_API_KEY` | Tested against a stub. Real rendering not seen (no key) |
 | Google Routes API | Implemented behind `GOOGLE_ROUTES_API_KEY` | Tested against documented response shapes. No live call made |
 | Address geocoding at registration (Census, Nominatim) | Implemented with fallbacks | Tested with fakes |
 
-## Unresolved before live outbound calling
-
-These are the steps for "live Twilio integration". Do not set `OUTBOUND_MODE=live` until they are done.
-
-- [ ] `TwilioVoiceService` with the allowlist enforced inside the service (spec 6.6, 7.2)
-- [ ] `POST /twilio/voice/outbound` and `POST /twilio/status`, signature-checked and idempotent (spec 6.7)
-- [ ] Outbound offer prompt and `record_response` tool; a call with no recorded response counts as no answer (spec 6.8, 6.9)
-- [ ] Organization claim-by-phone tools (spec 6.1 to 6.3)
-- [ ] Per-caller and per-day rate limits with refusal TwiML (spec 7.1)
-- [ ] Log review: no tokens, full numbers or transcripts (spec 7.3)
-- [ ] Prompt-injection pass with scripted calls (spec 7.5)
+## Before turning on live outbound calling
+The code is done (spec phase 6 and 7). Do not set `OUTBOUND_MODE=live` until these are done.
+- [x] `TwilioVoiceService` with the allowlist enforced inside the service (spec 6.6, 7.2)
+- [x] `POST /twilio/voice/outbound` and `POST /twilio/status`, signature-checked and idempotent (spec 6.7)
+- [x] Outbound offer prompt and `record_response` tool; a call with no recorded response counts as no answer (spec 6.8, 6.9)
+- [x] Organization claim-by-phone tools (spec 6.1 to 6.3)
+- [x] Per-caller, per-day and outbound daily limits, kept in the database (spec 7.1)
+- [x] Log masking test (spec 7.3)
+- [x] Prompt-injection pass (spec 7.5)
+- [ ] A real two-phone test of both directions (spec 6.10)
 - [ ] Twilio geographic permissions and usage alerts; OpenAI spending limit (spec 7.6)
 - [ ] Consent: organizations' consent to automated calls is recorded (`auto_call_consent`), but call recording notices, quiet hours and the legal review are not done
-
 ## Unresolved before a public demonstration or deployment
 
-- [ ] Real authentication and authorization (replace `demoUser` in `server/http.ts`). Until then a public deployment shows only public pages, unless `DEMO_MODE=true` is set for a closed, temporary demo
-- [ ] Hosting: HTTPS with WebSocket upgrade on `/twilio/relay`, one instance, `npm run db:deploy` before start, Dockerfile and `/healthz` (spec 8.3 to 8.8)
+- [x] Administrator sign-in with a passcode (`ADMIN_PASSCODE`, `/admin/sign-in`). Restaurants and organizations have no web login: they use the phone line. A public deployment shows public pages plus the admin area; the demo switcher stays off unless `DEMO_MODE=true`
+- [ ] Hosting: Dockerfile, `docker-compose.prod.yml`, Caddy and `/healthz` are written but the image has not been built and nothing is deployed (spec 8.4 to 8.8)
 - [ ] Secrets in the platform's secret store (`VOICE_API_TOKEN`, Twilio, OpenAI, Google)
 - [ ] Database backups and a restore test
 - [ ] SMS delivery of pickup links with consent and STOP handling
@@ -78,7 +77,7 @@ These are the steps for "live Twilio integration". Do not set `OUTBOUND_MODE=liv
 - [ ] Physical-phone GPS testing (only emulated browser GPS so far)
 - [ ] Licensing: confirm the MIT licence and copyright line, and audit third-party assets (Unsplash hotlinks, `public/models`, `public/geo`) (spec 9.1, 9.2)
 - [ ] Approved local food-safety policy values in `server/domain/policy.ts`. RescueRelay never certifies food as safe
-- [ ] `ARCHITECTURE.md`, `VOICE_INTEGRATION.md` and `docs/LIVE_TRACKING.md` still mention the SQLite era in places (spec 8.1)
+- [x] `ARCHITECTURE.md`, `VOICE_INTEGRATION.md`, `README.md` and `API_CONTRACT.md` describe the phone line and Postgres. `docs/LIVE_TRACKING.md` may still mention SQLite in places
 
 ## Known limits worth stating in a demo
 
@@ -91,7 +90,7 @@ These are the steps for "live Twilio integration". Do not set `OUTBOUND_MODE=liv
 | Gate | Result |
 |---|---|
 | `npm run typecheck` | Pass |
-| `npm test` | 348 tests pass |
+| `npm test` | 383 tests pass |
 | `npm run build` | Pass (one chunk-size notice for the lazy-loaded 3D scene) |
 | `npm run check:secrets`, plus a scan of every commit in the PR | No findings |
 | `npm run bench` | 11 of 11 scenarios, 108 of 108 checks |

@@ -5,18 +5,21 @@
 ```
 React UI  ->  /api (Express routes)  ->  services  ->  domain (pure)  ->  PostgreSQL (Prisma)
                          ^                    |
- voice agent (mock/Twilio) -> /api/voice -> voiceOps (idempotent) -> same services
+ phone: Twilio -> /twilio/voice -> Conversation Relay WebSocket -> CallSession (OpenAI + tools) -> voiceOps (idempotent) -> same services
+ simulator / external agent -> /api/voice -> voiceOps
                                               |
-                                  VoiceService (provider boundary)
+                              VoiceService (provider boundary: Mock or Twilio)
 ```
 
 - **domain/**: pure functions with no I/O (`haversineMiles`, `isOpenAt`, `evaluateOrganizations`, donor rules). Fully unit tested.
 - **services/**: transactional business logic. `reservationService`, `pickupService`, `matchingService`, `donationService`, `voiceOps`, `maintenance` (expiry sweep), `analytics`, `clock`.
 - **routes/**: HTTP only. Validation with zod, consistent errors.
-- **voice/**: `VoiceService` interface, `MockVoiceService`, `SimulationDriver` (automatic mode).
+- **voice/**: `twilio/` (signature check, relay token, TwiML, WebSocket server, outbound webhooks), `agent/` (`CallSession`, prompts, flows, tools, orchestrator), `VoiceService`, `TwilioVoiceService`, `MockVoiceService`, `SimulationDriver` (automatic mode). See [VOICE_INTEGRATION.md](VOICE_INTEGRATION.md).
 - **Client**: pages call the API through hooks that refetch on Server-Sent Events. The tracking visualization is isolated (see below).
 
-The voice agent never writes to the database. It calls `/api/voice/*`, which calls `voiceOps`, which uses the same services as the web app.
+The voice agent never writes to the database directly. Every change goes through `voiceOps` (idempotent on `eventId`), which uses the same services as the web app. The phone agent calls `voiceOps` in process; the simulator and external agents use `/api/voice/*`.
+
+Accounts: restaurants and organizations register at `/api/register/*`, an administrator approves them, and `account_phones` maps each authorized number to an account for caller identification. Rate limits live in `voice_rate`. Production sign-in is a single administrator passcode (`/api/auth/*`); the demo user switcher exists only in development.
 
 ## Demo clock
 

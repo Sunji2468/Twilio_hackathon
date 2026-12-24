@@ -4,7 +4,9 @@ One call. Less waste. More meals.
 
 RescueRelay coordinates urgent food donations. A restaurant with unexpected leftovers calls, and the platform finds nearby recipient organizations that can collect the food tonight, contacts them, splits the food between them if needed, and tracks the pickup until the restaurant confirms the handover.
 
-**Simulation first.** Without keys everything runs locally: calls to organizations are simulated by `MockVoiceService`, all organizations are fictional, and nothing is dialed or texted. With Twilio and OpenAI keys the **inbound restaurant phone line** is live (Twilio Conversation Relay, see [TEAMMATE_HANDOFF.md](TEAMMATE_HANDOFF.md)); outbound calls to organizations stay simulated until `TwilioVoiceService` exists. Google Maps and Routes are optional ([GOOGLE_MAPS_SETUP.md](GOOGLE_MAPS_SETUP.md)). Feature status: [docs/RELEASE_READINESS.md](docs/RELEASE_READINESS.md). The licence (MIT) is a proposal and needs the project owners' approval.
+**One phone number for everyone.** Restaurants and recipient organizations register on the website with an address and the phone numbers allowed to call for them. They all call the same Twilio number, and the system recognizes the caller by the number they call from. A restaurant says what food it has left and when it can be collected. An organization hears which nearby restaurants have food (name and rough distance first, the exact address only after it reserves) and can reserve it. Organizations that asked to be called get a call from the system when food appears inside their radius. The voice agent is built on Twilio Conversation Relay and OpenAI. See [VOICE_INTEGRATION.md](VOICE_INTEGRATION.md) and [docs/VOICE_TESTING.md](docs/VOICE_TESTING.md).
+
+**Simulation stays available.** Without Twilio and OpenAI keys everything still runs locally with fictional data. Calls the system places to organizations are simulated by default (`OUTBOUND_MODE=simulated`); real outbound calls go only to numbers listed in `OUTBOUND_ALLOWLIST`. Google Maps and Routes are optional ([GOOGLE_MAPS_SETUP.md](GOOGLE_MAPS_SETUP.md)). Feature status: [docs/RELEASE_READINESS.md](docs/RELEASE_READINESS.md).
 
 ## Quick start
 
@@ -18,6 +20,12 @@ npm run dev            # API on :3001, web app on http://localhost:5173
 ```
 
 The database is seeded with fictional demo data on first start. The simulator needs no Twilio or AI keys.
+
+### The phone line, in four steps
+1. Put `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_PHONE_NUMBER` and `OPENAI_API_KEY` in `.env`.
+2. `npm run dev:voice -- --server-only --set-webhook` starts the app, opens a Cloudflare tunnel and points the number's voice webhook at it.
+3. Register a restaurant and an organization at `/register` with your own phone number, approve them under Operations, then call the number. `npm run demo:phones` does the registration and approval for you.
+4. No phone handy: `npm run relay:chat -- --from +1704... --say "..."` talks to the agent from a terminal.
 
 ### Phone numbers and accounts
 Restaurants and organizations register at `/register` with their address and a list of authorized phone numbers, and an administrator approves them (Operations, Account approvals). The system recognizes a caller by the number they call from. **This version does not prove that a registrant owns a number** (no SMS or call-back code), and caller ID can be spoofed, so an organization's exact pickup details are only given out after it claims food.
@@ -61,8 +69,8 @@ server/
   db/                   Connection, migrations, seed data, reset
   domain/               Pure logic: geo, availability, donor rules, matching engine
   services/             Donations, matching, reservations, pickups, calls, analytics, clock
-  voice/                VoiceService interface, MockVoiceService, SimulationDriver
-  routes/               core (app API), voice (agent operations), simulator (dev tools)
+  voice/                Twilio webhooks and Conversation Relay WebSocket, the call session and agent (agent/), VoiceService, TwilioVoiceService, MockVoiceService, SimulationDriver
+  routes/               core (app API), accounts and auth, twilioWebhooks, voice (agent operations), simulator (dev tools)
 src/
   pages/                Landing, dashboards, tracking, directory, analytics, simulator
   components/tracking/  scene model + 2D / 3D neighborhood visualization
@@ -81,7 +89,9 @@ docs/                   Event contract for visualizations
 - [docs/AUDIT_REPORT.md](docs/AUDIT_REPORT.md): audit findings and fixes (written before the Postgres migration)
 - [ARCHITECTURE.md](ARCHITECTURE.md): layers, database schema, donation lifecycle, matching algorithm
 - [API_CONTRACT.md](API_CONTRACT.md): endpoints, schemas, errors
-- [VOICE_INTEGRATION.md](VOICE_INTEGRATION.md): the Voice Service interface and how to replace the mock with Twilio
+- [VOICE_INTEGRATION.md](VOICE_INTEGRATION.md): how the phone line works: webhooks, the relay WebSocket, the three call flows, outbound calls and limits
+- [docs/VOICE_TESTING.md](docs/VOICE_TESTING.md): manual checklist for real calls
+- [Dockerfile](Dockerfile), [docker-compose.prod.yml](docker-compose.prod.yml), [deploy/Caddyfile](deploy/Caddyfile), [deploy/production.env.example](deploy/production.env.example): deployment on one server with HTTPS
 - [DEMO_GUIDE.md](DEMO_GUIDE.md): demo walkthrough
 - [docs/3D_TRACKING.md](docs/3D_TRACKING.md): 3D assets, controls, simulation rules and verification
 - [docs/LIVE_TRACKING.md](docs/LIVE_TRACKING.md): opt-in collector GPS sharing, routing and ETA, the photorealistic vehicle map, privacy, browser limits and verification
@@ -96,6 +106,9 @@ docs/                   Event contract for visualizations
 - Food counts as rescued only after the restaurant confirms the handover.
 - Distances are straight-line (Haversine) estimates, never driving distances.
 
-## Remaining work before a public deployment
+## Deployment
+One server (for example an AWS EC2 instance) runs the app and Caddy with `docker compose -f docker-compose.prod.yml up -d --build`, using a hosted PostgreSQL such as Supabase. Set `NODE_ENV=production`, `ADMIN_PASSCODE`, `VOICE_API_TOKEN`, `TRUST_PROXY`, `DEMO_PUBLIC_MODE=true` and `OUTBOUND_MODE=simulated`; leave `DEMO_MODE` and `ENABLE_SIMULATOR` unset. In production the demo user switcher is off, the public pages and the administrator sign-in (`/admin/sign-in`) work, and `GET /healthz` reports health. Twilio's voice webhook points at `https://<domain>/twilio/voice`. Details: [SECURITY.md](SECURITY.md).
 
+## Remaining work before real use
+See [docs/RELEASE_READINESS.md](docs/RELEASE_READINESS.md). In short: real accounts for restaurants and organizations (today only the administrator signs in), proof that a registrant owns the phone numbers they list, approved local food-safety policies in `server/domain/policy.ts`, licensed photography (landing photos are hotlinked from Unsplash), an accessibility audit, and legal review of call consent and recording rules.
 See [docs/RELEASE_READINESS.md](docs/RELEASE_READINESS.md). In short: real authentication and authorization (the demo switcher must go), outbound Twilio calls and SMS, approved local food-safety policies in `server/domain/policy.ts`, HTTPS and secrets management, rate limiting, a production database/backup plan, disabling `/api/simulator` (off automatically when `NODE_ENV=production`), licensed photography (landing photos are hotlinked from Unsplash and fall back to a flat colour offline), accessibility audit, and legal review of call-consent and recording rules.

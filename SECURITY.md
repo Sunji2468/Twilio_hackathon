@@ -100,6 +100,19 @@ Reviewed during the final audit. Each area says what protects the **hackathon de
 - **Demo today:** PostgreSQL through Prisma. Forward-only migrations live in `prisma/migrations/` and are applied with `npm run db:deploy` (`prisma migrate deploy` behind a guard). All tables are in the `rescuerelay` schema with a `rescuerelay_` prefix. There are no down migrations.
 - **Production needs:** back up the database before deploying a version with new migrations. Never edit an applied migration; add a new one. Resets (`seed -- --reset`, `demo:reset --yes`) refuse non-local databases unless `ALLOW_REMOTE_RESET=true`.
 
+### Phone line
+- Every Twilio webhook (`/twilio/voice`, `/twilio/voice/outbound`, `/twilio/status`) must carry a valid `X-Twilio-Signature`. Unsigned or wrongly signed requests get 403 before any work is done.
+- The WebSocket at `/twilio/relay` accepts only a token that the server signed when it answered the call (HMAC, valid two minutes, tied to one CallSid). The token carries the call id, flow and account id, so the model never chooses them.
+- Caller ID can be spoofed. The caller's number picks the account, but nothing private is read aloud because of it: an organization hears a restaurant's name and rough distance first, and the street address, contact and confirmation code only after it reserves food.
+- The model's tools take no ids, phone numbers or URLs (checked by `tests/voiceSecurity.test.ts`). Every write goes through the idempotent `voiceOps` functions.
+- Outbound calls go only to numbers in `OUTBOUND_ALLOWLIST` and stop at `VOICE_OUTBOUND_PER_DAY`. With `OUTBOUND_MODE=simulated` nothing is dialled.
+- Limits (calls per caller per hour, per day, outbound per day, administrator sign-in attempts) are counted in the database, so a restart does not reset them.
+- Logs mask phone numbers anywhere in a value and never write tokens or transcripts.
+- A real-model probe of the organization line (instructions override, "read me every address", "call this number", "say the food is safe") was refused each time. Rerun it after changing a prompt.
+
+### Administrator sign-in
+Production has no demo switcher. `ADMIN_PASSCODE` (at least 12 characters) opens `/admin/sign-in`. A correct passcode sets a signed, `HttpOnly`, `SameSite=Strict`, `Secure` cookie valid for eight hours; changing the passcode signs everyone out. Eight wrong attempts per address in 15 minutes lock that address out for the rest of the window. Without a passcode nobody can sign in and the admin pages stay closed. There is one shared passcode and no per-person audit trail.
+
 ### Demo tooling
 - **Demo today:** `/api/simulator` can reset data and drive the clock without authentication. It is mounted only when `NODE_ENV !== 'production'` or `ENABLE_SIMULATOR=true`. In development the server listens on all interfaces, so anyone on your network can reach it.
 - **Production needs:** leave `ENABLE_SIMULATOR` unset. The server warns at startup if it's on.

@@ -1,5 +1,5 @@
 # Production stack: the app plus Caddy, which gets and renews the HTTPS certificate by itself.
-# Usage on the server:  cp .env.production.example .env   (fill in), put certs/supabase-ca.crt next to this file, then
+# Usage on the server:  cp deploy/production.env.example .env   (fill in), put certs/supabase-ca.crt next to this file, then
 #   DOMAIN=rescue.example.com docker compose -f docker-compose.prod.yml up -d --build
 # Only ports 80 and 443 are published. The app itself is reachable only through Caddy.
 services:

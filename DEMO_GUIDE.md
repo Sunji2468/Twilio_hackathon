@@ -1,6 +1,6 @@
 # Demo guide
 
-All data is fictional. Calls are simulated and labeled **Simulated**. No call or SMS is ever placed.
+All data is fictional. The walkthrough below runs locally with simulated calls labeled **Simulated**; no call or SMS is placed. To show the real phone line, call the Twilio number (see [docs/VOICE_TESTING.md](docs/VOICE_TESTING.md)): a restaurant calls to donate, an organization calls to claim, and on the demo line an unregistered caller picks a role and gets a sandbox account. Use `DEMO_MODE=true` locally to show the dashboards beside the call.
 
 ## Before you present (2 minutes)
 1. `npm install` (once), then `npm run dev`. The API runs on :3001 and the web app on http://localhost:5173.

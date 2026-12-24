@@ -148,15 +148,15 @@ Goal: same behavior, new database. No new features in this phase.
 
 ## 8. Docs and AWS deployment
 
-- [ ] 8.1 Update `README.md`, `VOICE_INTEGRATION.md`, `ARCHITECTURE.md`, `API_CONTRACT.md` for Postgres, registration, the new routes, the WebSocket, and the three call flows. Remove "no Twilio" statements. (Req 15.2)
-- [ ] 8.2 `docs/VOICE_TESTING.md`: manual real-call checklist (restaurant, organization claim, outbound, interrupt, silence, hang up, over-limit, unknown caller). (Req 13.5)
-- [x] 8.3 `Dockerfile` for the app, `docker-compose.prod.yml` with Caddy, `GET /healthz`, `prisma migrate deploy` on start. (Req 14.1, 14.7) (files written: Dockerfile, docker-compose.prod.yml, deploy/Caddyfile, .env.production.example, GET /healthz. The image has not been built yet because Docker is not running on this machine; build it once on the server or locally before relying on it)
+- [x] 8.1 Update `README.md`, `VOICE_INTEGRATION.md`, `ARCHITECTURE.md`, `API_CONTRACT.md` for Postgres, registration, the new routes, the WebSocket, and the three call flows. Remove "no Twilio" statements. (Req 15.2) (README, VOICE_INTEGRATION (rewritten), ARCHITECTURE, API_CONTRACT)
+- [x] 8.2 `docs/VOICE_TESTING.md`: manual real-call checklist (restaurant, organization claim, outbound, interrupt, silence, hang up, over-limit, unknown caller). (Req 13.5)
+- [x] 8.3 `Dockerfile` for the app, `docker-compose.prod.yml` with Caddy, `GET /healthz`, `prisma migrate deploy` on start. (Req 14.1, 14.7) (files written: Dockerfile, docker-compose.prod.yml, deploy/Caddyfile, deploy/production.env.example, GET /healthz. The image has not been built yet because Docker is not running on this machine; build it once on the server or locally before relying on it)
 - [ ] 8.4 (you) Create the AWS resources: EC2 instance (same region as the Supabase project) with an Elastic IP, DNS record for the domain, security groups (only 80 and 443 public), billing alarm. Confirm the Supabase project will stay active through Feb 19 (no free-tier pause), or move production to RDS. Run `prisma migrate deploy` against Supabase with `DIRECT_URL`. (Req 14)
 - [ ] 8.5 Store secrets in SSM Parameter Store or instance environment. Deploy script with rollback. (Req 14.4, 14.7)
-- [ ] 8.6 Production settings: `NODE_ENV=production`, simulator off, `DEMO_MODE` unset, `VOICE_API_TOKEN` set, `TRUST_PROXY` set for Caddy, `ADMIN_PASSCODE` set, `OUTBOUND_MODE=simulated`, `DEMO_PUBLIC_MODE=true`, rate limits. (Req 14.6, 14.9, 14.10)
+- [x] 8.6 Production settings: `NODE_ENV=production`, simulator off, `DEMO_MODE` unset, `VOICE_API_TOKEN` set, `TRUST_PROXY` set for Caddy, `ADMIN_PASSCODE` set, `OUTBOUND_MODE=simulated`, `DEMO_PUBLIC_MODE=true`, rate limits. (Req 14.6, 14.9, 14.10) (the production values are in deploy/production.env.example and docker-compose.prod.yml; the server warns at start when ADMIN_PASSCODE or VOICE_API_TOKEN is missing)
 - [ ] 8.7 Point the Twilio webhook at the production domain. Call from a phone that is not registered and confirm the demo flow works. (Req 14.2, 15.6)
 - [x] 8.9 Administrator sign-in for production: `ADMIN_PASSCODE`, signed HttpOnly cookie, login and logout routes, rate limit, `demoUser` accepts the cookie, sign-in page, tests (wrong passcode, rate limit, cookie tampering and expiry, switcher still off in production). Needed because the demo user switcher is off in production. (Req 14.9) (POST /api/auth/login, /logout, GET /api/auth/me; page /admin/sign-in; tests in tests/adminAuth.test.ts)
-- [ ] 8.10 Update the existing docs that Sai wrote so they match the voice line: `SECURITY.md` (Twilio webhooks, relay token, admin sign-in), `TEAMMATE_HANDOFF.md`, `DEMO_GUIDE.md`. (Req 15.2)
+- [x] 8.10 Update the existing docs that Sai wrote so they match the voice line: `SECURITY.md` (Twilio webhooks, relay token, admin sign-in), `TEAMMATE_HANDOFF.md`, `DEMO_GUIDE.md`. (Req 15.2) (SECURITY.md (phone line, admin sign-in), TEAMMATE_HANDOFF.md, DEMO_GUIDE.md, RELEASE_READINESS.md)
 - [ ] 8.8 Restart test: reboot the instance and confirm the service and the phone line come back by themselves. (Req 14.2)
 
 ## 9. Submission

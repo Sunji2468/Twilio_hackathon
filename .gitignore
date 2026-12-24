@@ -10,4 +10,3 @@ certs
 server/generated
 .env.*
 !.env.example
-!.env.production.example

@@ -4,23 +4,21 @@ This is the current state of RescueRelay and what remains before a live Twilio i
 For a feature-by-feature status (implemented, simulated, live, unresolved), see
 [docs/RELEASE_READINESS.md](docs/RELEASE_READINESS.md).
 
-The following parts are complete and covered by tests (`npm test`, 348 tests) and by RescueBench
+The following parts are complete and covered by tests (`npm test`, 383 tests) and by RescueBench
 ([docs/rescuebench/](docs/rescuebench/README.md)):
 - matching, atomic reservations, pickups and the confirmation-code handover;
 - live GPS tracking and routing;
 - the dashboards and the simplified frontend.
 
-The **inbound restaurant voice line** is implemented: Twilio Conversation Relay with an OpenAI agent. Real calls in
-development have reached it and were used to tune voice settings. A full late-night intake by phone is still open (spec task 5.9). Calls to organizations are still **simulated** (`MockVoiceService`). The
-remaining work is outbound Twilio calls, the organization claim conversation, SMS pickup links, real
-authentication and deployment.
+The **phone line** is implemented: one Twilio number, Conversation Relay and an OpenAI agent. Restaurants call to donate, organizations call to claim food, and the system calls organizations that asked to be called (real calls only to `OUTBOUND_ALLOWLIST`, otherwise simulated). Manual real-call testing is still open (spec tasks 5.9, 6.10, 7.7, 7.8). Left to do: SMS pickup links, real accounts for restaurants and organizations, and deployment (the files exist, the server does not).
 
 The example payloads below come from a real run of `npm run demo:run` against a local server. The full log, with
 pickup tokens redacted, is in [docs/handoff/demo-transcript.json](docs/handoff/demo-transcript.json).
 
 Related documents:
 - [API_CONTRACT.md](API_CONTRACT.md): all endpoints.
-- [VOICE_INTEGRATION.md](VOICE_INTEGRATION.md): the `VoiceService` seam.
+- [VOICE_INTEGRATION.md](VOICE_INTEGRATION.md): how the phone line works.
+- [docs/VOICE_TESTING.md](docs/VOICE_TESTING.md): manual real-call checklist.
 - [SECURITY.md](SECURITY.md): what is demo-grade and what production needs.
 - [GOOGLE_MAPS_SETUP.md](GOOGLE_MAPS_SETUP.md): keys for maps and routes.
 - [docs/LIVE_TRACKING.md](docs/LIVE_TRACKING.md): tracking, routing and ETA in detail.
@@ -31,12 +29,12 @@ Related documents:
 
 | Area | State | What to build | Where it plugs in |
 |---|---|---|---|
-| Inbound restaurant calls | **Live** (Conversation Relay + OpenAI). Real calls reach it in development; full intake by phone not yet confirmed | Listen-through and edge-call testing (spec tasks 5.9, 7.7, 7.8) | `server/routes/twilioWebhooks.ts`, `server/voice/twilio/`, `server/voice/agent/` |
-| Outbound calls to organizations | **Simulated** (`MockVoiceService`) | `TwilioVoiceService implements VoiceService` with the allowlist, `POST /twilio/voice/outbound`, `POST /twilio/status` (spec 6.6, 6.7) | `setVoiceService()` in `server/voice/index.ts` |
-| Organization claim by phone | Flow exists but only greets and ends the call | Tools `list_options`, `begin_claim`, `confirm_claim`, `decline_all` (spec 6.1 to 6.3) | `server/voice/agent/flows.ts` |
+| Inbound restaurant calls | **Live** (Conversation Relay + OpenAI) | Listen-through and edge-call testing (spec tasks 5.9, 7.7, 7.8) | `server/routes/twilioWebhooks.ts`, `server/voice/twilio/`, `server/voice/agent/` |
+| Outbound calls to organizations | **Implemented**, simulated by default. `OUTBOUND_MODE=live` dials only `OUTBOUND_ALLOWLIST` numbers | Real two-phone test (spec 6.10) | `server/voice/TwilioVoiceService.ts`, `server/voice/agent/orchestrator.ts` |
+| Organization claim by phone | **Implemented** (`list_options`, `begin_claim`, `confirm_claim`) | Real-call test (spec 6.10) | `server/voice/agent/orgTools.ts`, `server/services/claimService.ts` |
 | SMS | Not implemented. `POST /api/voice/pickups/link` returns `delivery: "not_sent"` | Send the collector link with consent and STOP handling (section 5) | New code |
-| Real authentication | Not implemented. The demo user switcher (`X-Demo-User`) is off in production unless `DEMO_MODE=true` | Replace `demoUser` in `server/http.ts` before any public use | [SECURITY.md](SECURITY.md) |
-| Deployment | Not done | HTTPS host with WebSocket support, PostgreSQL, one instance (section 6) | Spec phase 8 |
+| Authentication | Administrator passcode sign-in (`/admin/sign-in`) in production. Restaurants and organizations have no web login; they use the phone line. The demo switcher is off in production unless `DEMO_MODE=true` | Per-account login if needed later | `server/adminAuth.ts`, [SECURITY.md](SECURITY.md) |
+| Deployment | Files ready (`Dockerfile`, `docker-compose.prod.yml`, `deploy/Caddyfile`, `.env.production.example`), image not yet built or deployed | Create the server, DNS and secrets (spec phase 8) | Spec phase 8 |
 | Legal and consent | Not done | Call and recording consent, SMS consent and opt-out, quiet hours, retention | Before any real outbound call or text |
 
 Do not change the domain rules. The following are what make the numbers trustworthy:

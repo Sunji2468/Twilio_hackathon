@@ -6,7 +6,7 @@ Local application endpoints only. Base path `/api`. JSON in and out.
 
 - **Demo user**: the web app sends `X-Demo-User: <users.id>`. Real authentication is a pre-deployment task.
   - Without a demo user you are anonymous, and every endpoint marked "scoped" below returns 403. Only the public landing statistics, `/organizations` (masked) and `/restaurants` (masked) are open.
-  - In production (`NODE_ENV=production`) the header is ignored unless `DEMO_MODE=true`, and `/session/users` returns `[]`. See [SECURITY.md](SECURITY.md).
+  - In production (`NODE_ENV=production`) the header is ignored unless `DEMO_MODE=true`, and `/session/users` returns `[]` (or the signed-in administrator, see `/api/auth/login`). See [SECURITY.md](SECURITY.md).
 - **Errors** always use:
   ```json
   { "error": { "code": "VALIDATION_ERROR", "message": "Request validation failed", "details": [{ "path": "items.0.quantity", "message": "..." }] } }
@@ -15,6 +15,16 @@ Local application endpoints only. Base path `/api`. JSON in and out.
 - **Idempotency** (voice routes): every mutating route requires a unique `eventId` (8 to 100 chars). A repeat with the same `eventId` and operation returns HTTP 200 with the stored result and `"duplicate": true`, and changes nothing. Reusing an `eventId` for a different operation returns 409 `EVENT_ID_REUSED`.
 - **Voice token**: when `VOICE_API_TOKEN` is set, `/api/voice/*` requires `Authorization: Bearer <token>` (401 otherwise). In production without a token every voice route returns 503 `VOICE_API_DISABLED`.
 - Times are ISO-8601 UTC. Distances are straight-line miles.
+
+## Registration, sign-in and phone endpoints
+| Method and path | Purpose |
+|---|---|
+| POST `/api/register/restaurant`, `/api/register/organization` | Public registration with address and authorized phone numbers. The account starts as pending and cannot use the phone line until an administrator approves it. Rate limited. |
+| GET `/api/admin/accounts/pending`, POST `/api/admin/accounts/:type/:id/verification`, GET and POST `/api/admin/accounts/:type/:id/phones`, POST `.../coordinates` | Administrator only: review, approve, edit phone numbers and coordinates. |
+| POST `/api/auth/login` `{ passcode }`, POST `/api/auth/logout`, GET `/api/auth/me` | Administrator sign-in on the deployed site. Sets a signed HttpOnly cookie. 8 wrong passcodes per address per 15 minutes, then 429. |
+| GET `/healthz` | `{ ok: true }` when the database answers, otherwise 503. |
+| POST `/twilio/voice`, `/twilio/voice/outbound?callId=N`, `/twilio/status?callId=N` | Twilio webhooks (form encoded). Each needs a valid `X-Twilio-Signature`, otherwise 403. Not for browsers. |
+| WebSocket `/twilio/relay?token=...` | Conversation Relay. The token is signed by the server when it answers the call. |
 
 ## Voice agent operations: `/api/voice`
 
