@@ -20,7 +20,8 @@
     "postinstall": "prisma generate",
     "demo:phones": "tsx scripts/demo-phones.ts",
     "whois": "tsx scripts/whois.ts",
-    "relay:chat": "tsx scripts/relay-client.ts"
+    "relay:chat": "tsx scripts/relay-client.ts",
+    "dev:voice": "node scripts/dev-voice.mjs"
   },
   "dependencies": {
     "@googlemaps/js-api-loader": "^2.1.3",
