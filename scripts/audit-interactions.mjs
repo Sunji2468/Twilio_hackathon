@@ -2,7 +2,8 @@
 /**
  * Click-through audit of the main buttons and forms, as the demo roles, against an ISOLATED database.
  *
- *   PORT=3079 DATABASE_PATH=/tmp/rr-audit.db npx tsx server/index.ts   (after npm run build)
+ *   npm run build && node scripts/isolated-db.mjs create rescuerelay_audit   (prints the DATABASE_URL to use)
+ *   DATABASE_URL=<printed url> PORT=3079 npx tsx server/index.ts
  *   BASE=http://localhost:3079 node scripts/audit-interactions.mjs
  *
  * Covers: mobile menu, user switcher, notifications, New donation (form, preview, submit), organization accept,
@@ -46,7 +47,8 @@ await step('mobile menu opens, navigates and closes', async () => {
 });
 await step('notifications panel opens', async () => {
   await r.getByRole('button', { name: 'Notifications' }).click();
-  await r.getByText(/notification/i).first().waitFor({ timeout: 5000 });
+  // Either the empty state or at least one notification (titles such as "Donation received" or "Organization accepted").
+  await r.getByText(/No notifications yet|Donation received|Organization accepted|Handover recorded|Pickup confirmed/).first().waitFor({ timeout: 5000 });
   await r.keyboard.press('Escape');
 });
 let newId = null;

@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 /**
- * Page audit: visits every page as each demo role at desktop and mobile widths in Chromium, and records
+ * Page audit: visits every page as each demo role at desktop, tablet and mobile widths in Chromium, and records
  * console errors, page errors, failed API calls, broken images, horizontal overflow and axe-core accessibility
  * violations (serious and critical). Screenshots go to OUT. Use an ISOLATED database:
  *
- *   PORT=3079 DATABASE_PATH=/tmp/rr-audit.db npx tsx server/index.ts   (after npm run build)
+ *   npm run build && node scripts/isolated-db.mjs create rescuerelay_audit   (prints the DATABASE_URL to use)
+ *   DATABASE_URL=<printed url> PORT=3079 npx tsx server/index.ts
  *   BASE=http://localhost:3079 node scripts/audit-pages.mjs
  */
 import { chromium } from '@playwright/test';
@@ -41,7 +42,7 @@ const pages = {
   organization: ['/app', '/app/organization', '/app/organization/settings', '/app/pickups', '/app/directory', `/app/donations/${active}`],
   admin: ['/app', '/app/admin', '/app/donations', `/app/donations/${active}`, '/app/analytics', '/app/directory', '/app/pickups', '/app/simulator'],
 };
-const widths = [{ name: 'desktop', width: 1360, height: 900 }, { name: 'mobile', width: 390, height: 844, isMobile: true }];
+const widths = [{ name: 'desktop', width: 1360, height: 900 }, { name: 'tablet', width: 820, height: 1180, isMobile: true }, { name: 'mobile', width: 390, height: 844, isMobile: true }];
 const browser = await chromium.launch({ channel: 'chrome' });
 const report = [];
 for (const [role, user] of Object.entries(roles)) {
