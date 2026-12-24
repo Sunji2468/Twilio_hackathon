@@ -1,0 +1,10 @@
+﻿const { spawn } = require('child_process');
+const fs = require('fs');
+const out = [];
+const p = spawn(process.execPath, ['--import', 'tsx', 'scripts/relay-client.ts', '--from', '+17045550111'], { env: { ...process.env, PORT: '3055', PUBLIC_BASE_URL: 'http://localhost:3055' } });
+p.stdout.on('data', (d) => out.push(String(d))); p.stderr.on('data', (d) => out.push('[err] ' + String(d)));
+setTimeout(() => p.stdin.write('we have forty meals of rice left\n'), 4000);
+setTimeout(() => p.stdin.write('/interrupt\n'), 5500);
+setTimeout(() => p.stdin.write('/quit\n'), 7000);
+p.on('close', (code) => { fs.writeFileSync(process.env.TEMP + '\\rr-drive2.txt', out.join('') + '\n[exit ' + code + ']'); process.exit(0); });
+setTimeout(() => p.kill(), 20000);
