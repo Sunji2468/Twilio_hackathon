@@ -9,14 +9,14 @@ import DonationCard from '../components/DonationCard';
 import PickupCard from '../components/PickupCard';
 import { DonationLiveSummary } from '../components/LiveTrackingPanel';
 
-interface Analytics { totalDonations: number; completedRescues: number; recorded: { mealsCollected: number }; estimated: { meals: number } }
+interface Analytics { headline: { mealsRescued: number } }
 
 export default function RestaurantDashboard() {
   const { user } = useSession();
   const don = useApi<{ donations: DonationSummary[] }>('/donations');
   const act = useApi<{ activity: ActivityRow[] }>('/activity?limit=25');
   const pk = useApi<{ pickups: PickupRow[] }>('/pickups');
-  const an = useApi<Analytics>('/analytics');
+  const an = useApi<Analytics>('/analytics?range=30d');
   if (user && user.role !== 'restaurant') return <Notice />;
   if (don.loading && !don.data) return <Spinner />;
   const all = don.data?.donations ?? [];
@@ -24,21 +24,18 @@ export default function RestaurantDashboard() {
   const waiting = all.filter((d) => ['awaiting_match', 'unmatched', 'needs_review'].includes(d.status));
   const confirmed = (pk.data?.pickups ?? []).filter((p) => ['confirmed', 'preparing', 'en_route', 'arrived', 'food_collected'].includes(p.status));
   const awaitingConfirm = (pk.data?.pickups ?? []).filter((p) => p.status === 'awaiting_confirmation');
-  const completed = all.filter((d) => ['completed', 'partially_completed'].includes(d.status));
   const past = all.filter((d) => !active.includes(d));
   return (
     <div>
-      <PageHeader title={`Good evening${user ? ', ' + user.name.split(' · ')[1] : ''}`} subtitle="Track surplus food from your call to confirmed handover. Food counts as rescued only after you confirm the handover."
+      <PageHeader title={`Good evening${user ? ', ' + user.name.split(' · ')[1] : ''}`} subtitle="Surplus food, from your call to confirmed handover."
         actions={<Link to="/app/donations/new"><Button icon={<Plus className="h-4 w-4" />}>New donation</Button></Link>} />
       <ErrorNote message={don.error} />
-      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-5">
+      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label="Active donations" value={active.length} />
         <Stat label="Awaiting a match" value={waiting.length} tone={waiting.length ? 'ember' : undefined} />
-        <Stat label="Confirmed pickups" value={confirmed.length} hint={awaitingConfirm.length ? `${awaitingConfirm.length} need your confirmation` : undefined} />
-        <Stat label="Completed donations" value={completed.length} />
-        <Stat label="Estimated meals rescued" value={an.data?.estimated.meals ?? '—'} hint="From recorded handovers only" />
+        <Stat label="Upcoming pickups" value={confirmed.length} hint={awaitingConfirm.length ? `${awaitingConfirm.length} need your confirmation` : undefined} />
+        <Link to="/app/analytics" className="block"><Stat label="Meals rescued, 30 days" value={an.data?.headline.mealsRescued ?? '—'} hint="See your impact" /></Link>
       </div>
-
       {awaitingConfirm.length > 0 && (
         <Card><CardHeader title="Waiting for your confirmation" subtitle="Organizations accepted these donations. Confirm to lock in the pickup." />
           <div className="space-y-3 p-4">{awaitingConfirm.map((p) => <PickupFromRow key={p.id} p={p} onChanged={pk.reload} />)}</div></Card>
@@ -56,8 +53,8 @@ export default function RestaurantDashboard() {
             {active.length === 0 ? <Card><EmptyState title="No active donations" body="When you have surplus food, call the RescueRelay line or submit it here." action={<Link to="/app/donations/new"><Button>Submit a donation</Button></Link>} /></Card>
               : <div className="space-y-3">{active.map((d) => <DonationCard key={d.id} d={d} />)}</div>}</section>
           <section><h2 className="mb-3 text-xl font-semibold">Previous donations</h2>
-            {past.length === 0 ? <Card><EmptyState title="Nothing here yet" /></Card> : <div className="space-y-3">{past.slice(0, 8).map((d) => <DonationCard key={d.id} d={d} />)}</div>}
-            {past.length > 8 && <Link to="/app/donations" className="mt-3 inline-block text-sm font-semibold text-forest-700 underline">View all donations</Link>}</section>
+            {past.length === 0 ? <Card><EmptyState title="Nothing here yet" /></Card> : <div className="space-y-3">{past.slice(0, 5).map((d) => <DonationCard key={d.id} d={d} />)}</div>}
+            {past.length > 5 && <Link to="/app/donations" className="mt-3 inline-block text-sm font-semibold text-forest-700 underline">View all donations</Link>}</section>
         </div>
         <Card className="h-fit"><CardHeader title="Live rescue activity" subtitle="Calls, matches and pickups for your restaurant." />
           <div className="max-h-[40rem] overflow-y-auto"><ActivityFeed items={act.data?.activity ?? []} showRef empty="No activity yet. Submit a donation or use the voice simulator." /></div></Card>

@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { ArrowRight, Flame, PhoneCall } from 'lucide-react';
+import { ArrowRight, Flame } from 'lucide-react';
 import type { DonationSummary } from '../lib/types';
 import { donationLabel, donationTone, fmtRemaining, fmtTime } from '../lib/format';
 import { useNow } from '../context/Session';
@@ -22,7 +22,7 @@ export default function DonationCard({ d, showRestaurant }: { d: DonationSummary
       <div className="mt-3"><ProgressBar max={q.offered} segments={[{ value: q.collected, className: 'bg-emerald-700', label: 'Collected' }, { value: q.confirmed, className: 'bg-emerald-400', label: 'Confirmed' }, { value: q.reserved, className: 'bg-amber-400', label: 'Reserved' }]} /></div>
       <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-forest-800/75">
         <span>{q.reserved + q.confirmed + q.collected}/{q.offered} {unit} matched · {q.collected} collected</span>
-        <span className="flex items-center gap-3"><span className="flex items-center gap-1"><PhoneCall className="h-3 w-3" />{d.organizationsContacted} contacted</span><span>{active ? `${rem.text} left (by ${fmtTime(d.pickupDeadline)})` : `Deadline ${fmtTime(d.pickupDeadline)}`}</span><ArrowRight className="h-3.5 w-3.5" /></span>
+        <span className="flex items-center gap-3"><span>{active ? `${rem.text} left (by ${fmtTime(d.pickupDeadline)})` : `Deadline ${fmtTime(d.pickupDeadline)}`}</span><ArrowRight className="h-3.5 w-3.5" /></span>
       </div>
     </Link>
   );

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { BadgeCheck, Clock, MapPin, Search, Snowflake, Truck } from 'lucide-react';
+import { BadgeCheck, Clock, MapPin, Search } from 'lucide-react';
 import { api } from '../lib/api';
 import { useApi } from '../lib/hooks';
 import type { Org } from '../lib/types';
@@ -22,18 +22,21 @@ export default function Directory() {
   const [q, setQ] = useState('');
   const { data, error, loading, reload } = useApi<{ organizations: Org[] }>(`/organizations?q=${encodeURIComponent(q)}`);
   const [sel, setSel] = useState<Org | null>(null);
+  const [onlyAvailable, setOnlyAvailable] = useState(false);
   const { user } = useSession();
   const { busy, run } = useAction();
   const current = sel ? data?.organizations.find((o) => o.id === sel.id) ?? sel : null;
+  const orgs = (data?.organizations ?? []).filter((o) => !onlyAvailable || o.currentlyAvailable);
   return (
     <div>
-      <PageHeader title="Organization directory" subtitle="Registered recipient organizations. Contact details are visible only to administrators and the organization itself." />
-      <Notice tone="blue"><b>All organizations here are fictional demonstration records</b>, inspired by a Charlotte-area network. They are not real food banks or shelters, and none are actual participating partners.</Notice>
-      <div className="relative my-4 max-w-md"><Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-forest-800/50" />
+      <PageHeader title="Organization directory" subtitle="Recipient organizations and their availability." />
+      <Notice tone="blue"><b>Fictional demonstration records.</b> None are real food banks or shelters.</Notice>
+      <div className="my-4 flex flex-wrap items-center gap-3"><div className="relative w-full max-w-md"><Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-forest-800/50" />
         <input className="input pl-9" placeholder="Search by name, address or type" aria-label="Search organizations" value={q} onChange={(e) => setQ(e.target.value)} /></div>
+        <button aria-pressed={onlyAvailable} onClick={() => setOnlyAvailable((v) => !v)} className={`rounded-full px-3 py-1.5 text-sm font-medium ${onlyAvailable ? 'bg-forest-800 text-white' : 'bg-sage-100 hover:bg-sage-200'}`}>Available now</button></div>
       <ErrorNote message={error} />
-      {loading && !data ? <Spinner /> : !data?.organizations.length ? <Card><EmptyState title="No organizations match your search" /></Card> : (
-        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{data.organizations.map((o) => (
+      {loading && !data ? <Spinner /> : !orgs.length ? <Card><EmptyState title="No organizations match your search" /></Card> : (
+        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{orgs.map((o) => (
           <button key={o.id} onClick={() => setSel(o)} className="card p-4 text-left transition hover:border-forest-600 hover:shadow-md">
             <div className="flex items-start justify-between gap-2"><b className="font-display text-lg leading-tight">{o.name}</b>
               <Pill tone={o.verificationStatus === 'verified' ? 'green' : o.verificationStatus === 'pending' ? 'amber' : 'red'}>{o.verificationStatus === 'verified' && <BadgeCheck className="h-3 w-3" />}{o.verificationStatus}</Pill></div>
@@ -41,10 +44,8 @@ export default function Directory() {
             <ul className="mt-3 space-y-1 text-xs text-forest-800/85">
               <li className="flex gap-1.5"><MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0" />{o.address}</li>
               <li className="flex gap-1.5"><Clock className="mt-0.5 h-3.5 w-3.5 shrink-0" />{hoursSummary(o)}{o.afterHours ? ' · after-hours pickups' : ''}</li>
-              <li className="flex gap-1.5"><Truck className="mt-0.5 h-3.5 w-3.5 shrink-0" />{o.transport.replace('_', ' ')} · radius {o.maxRadiusMiles} mi</li>
-              <li className="flex gap-1.5"><Snowflake className="mt-0.5 h-3.5 w-3.5 shrink-0" />Capacity {o.maxCapacity} · {o.availableCapacity} free</li>
             </ul>
-            <div className="mt-3 flex flex-wrap gap-1.5"><Pill tone={o.currentlyAvailable ? 'green' : 'red'}>{o.currentlyAvailable ? 'Available' : 'Paused'}</Pill><Pill tone={o.autoCallConsent ? 'green' : 'neutral'}>{o.autoCallConsent ? 'Call consent' : 'No call consent'}</Pill></div>
+            <div className="mt-3 flex flex-wrap gap-1.5"><Pill tone={o.currentlyAvailable ? 'green' : 'red'}>{o.currentlyAvailable ? 'Available' : 'Paused'}</Pill>{o.categories.slice(0, 3).map((c) => <Pill key={c}>{CATEGORY_LABELS[c as FoodCategory]}</Pill>)}{o.categories.length > 3 && <Pill>+{o.categories.length - 3}</Pill>}</div>
           </button>))}</div>
       )}
       <Modal open={!!current} onClose={() => setSel(null)} title={current?.name ?? ''} wide>

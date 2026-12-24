@@ -193,7 +193,7 @@ export default function Analytics() {
   return (
     <div>
       <PageHeader title={admin ? 'Platform impact' : 'Your impact'} actions={<PeriodPicker period={period} current={a?.range} />} />
-      <p className="mb-4 flex items-start gap-2 rounded-xl bg-sky-50 px-3 py-2 text-sm text-sky-900 ring-1 ring-inset ring-sky-200"><Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />Demonstration data. Only handovers confirmed by the restaurant count as rescued.</p>
+      <p className="mb-4 flex items-start gap-2 rounded-xl bg-sky-50 px-3 py-2 text-sm text-sky-900 ring-1 ring-inset ring-sky-200"><Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />Demonstration data. Only confirmed handovers count as rescued.</p>
       <ErrorNote message={error} />
       {period.key === 'custom' && !period.customReady && <p className="text-sm text-forest-800/80" role="status">Choose a start and an end date to see that period.</p>}
       {!a && loading && <Spinner />}
