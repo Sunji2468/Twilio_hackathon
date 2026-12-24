@@ -10,6 +10,7 @@ import type { RescueEvent } from '../../shared/events';
 import { computeAnalytics } from '../services/analytics';
 import { RANGE_KEYS, resolveRange, type RangeKey } from '../services/impactRange';
 import { getClock, now } from '../services/clock';
+import { kickOffMatching } from '../voice/agent/orchestrator';
 import { approveReview, cancelDonation, createDonation, rematchDonation } from '../services/donationService';
 import { sweep } from '../services/maintenance';
 import { getOrganization, listOrganizations, setVerification, updateOrganization } from '../services/orgService';
@@ -102,6 +103,9 @@ coreRouter.post('/donations', wrap(async (req, res) => {
 coreRouter.post('/donations/:id/approve-review', wrap(async (req, res) => {
   requireRole(req, 'admin');
   await approveReview(idParam(req), req.actor.label, parse(z.object({ note: z.string().max(300).optional() }), req.body ?? {}).note);
+  // A donation a restaurant phoned in is held for review before any organization is contacted; contact starts now.
+  const src = await getDb().prepare('SELECT source FROM rescuerelay_donations WHERE id = ?').get(idParam(req));
+  if (src?.source === 'voice') void kickOffMatching(idParam(req));
   res.json(await q.donationDetail(idParam(req), req.viewer));
 }));
 coreRouter.post('/donations/:id/cancel', wrap(async (req, res) => {

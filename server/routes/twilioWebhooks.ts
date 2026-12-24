@@ -4,6 +4,7 @@ import { vlog } from '../voice/log';
 import { isValidTwilioRequest } from '../voice/twilio/signature';
 import { answerInboundCall } from '../voice/twilio/inbound';
 import { sayAndHangup } from '../voice/twilio/twiml';
+import { answerOutboundCall, applyCallStatus } from '../voice/twilio/outbound';
 
 /**
  * Twilio webhooks. Mounted at /twilio, outside /api. Every request must carry a valid X-Twilio-Signature for the
@@ -33,4 +34,28 @@ twilioRouter.post('/voice', async (req, res) => {
     console.error('voice webhook failed', (e as Error).message);
     xml(res, sayAndHangup('Sorry, RescueRelay ran into a problem. Please try again in a moment. Goodbye.'));
   }
+});
+
+twilioRouter.post('/voice/outbound', async (req, res) => {
+  try {
+    const callId = Number(req.query.callId);
+    const callSid = String(req.body?.CallSid ?? '');
+    if (!Number.isInteger(callId) || !callSid) return xml(res, sayAndHangup('Sorry, this call cannot continue. Goodbye.'));
+    xml(res, await answerOutboundCall({ callId, callSid }));
+  } catch (e) {
+    console.error('outbound webhook failed', (e as Error).message);
+    xml(res, sayAndHangup('Sorry, RescueRelay ran into a problem. Goodbye.'));
+  }
+});
+
+twilioRouter.post('/status', async (req, res) => {
+  try {
+    const callId = Number(req.query.callId);
+    if (Number.isInteger(callId)) {
+      await applyCallStatus({ callId, callSid: String(req.body?.CallSid ?? ''), callStatus: String(req.body?.CallStatus ?? ''), sequence: req.body?.SequenceNumber ? String(req.body.SequenceNumber) : undefined });
+    }
+  } catch (e) {
+    console.error('status webhook failed', (e as Error).message);
+  }
+  res.status(204).end();
 });

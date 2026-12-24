@@ -137,6 +137,7 @@ export class CallSession {
     vlog('setup', { callSid: m.callSid, flow: this.claims.flow, callId: this.claims.callId, from: m.from });
     this.resolveReady();
     this.armSilence(this.flow.greeting);
+    if (this.flow.autoStart) this.addNote(this.flow.autoStart);
   }
 
   private async onPrompt(text: string, last: boolean): Promise<void> {
@@ -206,6 +207,7 @@ export class CallSession {
     this.claims = next;
     this.flow = flow;
     this.messages[0] = { role: 'system', content: flow.systemPrompt };
+    if (flow.autoStart) this.addNote(flow.autoStart);
     vlog('role.chosen', { callSid: this.claims.cs, role });
   }
 
@@ -405,5 +407,6 @@ export class CallSession {
     } catch (e) {
       vlog('finalize.error', { callSid: this.claims.cs, message: (e as Error).message });
     }
+    try { await this.flow?.onClose?.({ callId: this.claims.callId, callSid: this.claims.cs }); } catch (e) { vlog('onclose.error', { callSid: this.claims.cs, message: (e as Error).message }); }
   }
 }

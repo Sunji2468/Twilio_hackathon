@@ -3,7 +3,8 @@ import { getDb } from '../../db/connection';
 import { sandboxAccount } from '../../services/accountService';
 import { now } from '../../services/clock';
 import type { FlowName, RelayClaims } from '../twilio/signature';
-import { demoRouterPrompt, orgClaimPrompt, restaurantPrompt } from './prompts';
+import { demoRouterPrompt, orgClaimPrompt, orgOutboundPrompt, restaurantPrompt } from './prompts';
+import { claimTools, loadOutboundFacts, outboundOffer, outboundTools } from './orgTools';
 import { restaurantTools } from './restaurantTools';
 
 /** What a tool can do to the live call. */
@@ -36,6 +37,10 @@ export interface FlowRuntime {
   greeting: string;
   systemPrompt: string;
   tools: ToolSpec<never>[];
+  /** Instruction given to the model right after the call connects, so it acts before the caller says anything. */
+  autoStart?: string;
+  /** Runs once when the call ends, whatever the reason. */
+  onClose?: (ctx: { callId: number; callSid: string }) => Promise<void>;
 }
 
 /** The greeting for a flow. Used for the TwiML (spoken before the WebSocket opens) and as the model's first message. */
@@ -46,6 +51,7 @@ export function greetingFor(flow: FlowName, a: { name: string; contactName?: str
     return `${who} the RescueRelay assistant for ${a.name}. What food do you have left over today?`;
   }
   if (flow === 'org_claim') return `Hello, this is RescueRelay. You are calling for ${a.name}. Let me see what food is available near you.`;
+  if (flow === 'org_outbound') return `Hello, this is the automated RescueRelay assistant calling for ${a.name}. We have food available nearby that you may be able to collect. Do you have a moment?`;
   return 'Welcome to the RescueRelay demo line. Are you calling as a restaurant with leftover food, or as an organization that collects food?';
 }
 
@@ -81,9 +87,23 @@ export async function loadFlow(claims: RelayClaims, opts: LoadFlowOptions = {}):
   if (claims.flow === 'org_claim' && claims.accountId) {
     const o = await getDb().prepare('SELECT name, contact_name FROM rescuerelay_organizations WHERE id = ?').get(claims.accountId);
     if (!o) throw new Error('Organization not found');
+    const ct = claimTools({ organizationId: claims.accountId });
     return {
       flow: claims.flow, accountName: o.name, greeting: greetingFor(claims.flow, { name: o.name }),
-      systemPrompt: orgClaimPrompt({ organizationName: o.name, contactName: o.contact_name }, at), tools: [endCallTool as ToolSpec<never>],
+      systemPrompt: orgClaimPrompt({ organizationName: o.name, contactName: o.contact_name, demo: !!opts.demo }, at), tools: [...ct.tools, endCallTool as ToolSpec<never>],
+      autoStart: 'The call has just connected. Call list_options now, then describe what is available.', onClose: ct.onClose,
+    };
+  }
+  if (claims.flow === 'org_outbound' && claims.accountId && claims.donationId) {
+    const o = await getDb().prepare('SELECT name, contact_name FROM rescuerelay_organizations WHERE id = ?').get(claims.accountId);
+    if (!o) throw new Error('Organization not found');
+    const facts = await loadOutboundFacts(claims.donationId, claims.accountId);
+    const ot = outboundTools(facts);
+    const offer = outboundOffer(facts);
+    return {
+      flow: claims.flow, accountName: o.name, greeting: greetingFor(claims.flow, { name: o.name }),
+      systemPrompt: orgOutboundPrompt({ organizationName: o.name, restaurantName: offer.restaurant, distance: offer.distance, food: offer.food, units: offer.unitsAvailable, collection: offer.collection, allergens: offer.allergens, handlingNote: offer.handlingNote }, at),
+      tools: [...ot.tools, endCallTool as ToolSpec<never>], onClose: ot.onClose,
     };
   }
   return { flow: claims.flow, accountName: 'Demo caller', greeting: greetingFor('demo_router', { name: '' }), systemPrompt: demoRouterPrompt(at), tools: [chooseRoleTool as unknown as ToolSpec<never>, endCallTool as ToolSpec<never>] };

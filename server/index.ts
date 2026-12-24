@@ -9,6 +9,9 @@ import { backfillAccountPhones, ensureSandboxAccounts } from './services/account
 import { cleanupSandbox } from './services/maintenance';
 import { ANCHOR } from './db/seed';
 import { attachRelayServer } from './voice/twilio/RelayServer';
+import { resumeOpenDonations } from './voice/agent/orchestrator';
+import { setVoiceService } from './voice';
+import { TwilioVoiceService } from './voice/TwilioVoiceService';
 
 if (!config.database.url) {
   console.error('DATABASE_URL is not set. Copy .env.example to .env and set it (see README).');
@@ -32,3 +35,11 @@ const server = createApp().listen(config.port, () => {
   console.log(missing.length ? `Voice line: off (missing ${missing.join(', ')}). The simulator still works.` : `Voice line: on. Twilio voice webhook: ${config.twilio.publicBaseUrl}/twilio/voice`);
 });
 attachRelayServer(server);
+if (config.voiceAgent.outboundMode === 'live') {
+  if (missingVoiceSettings().length) console.warn('OUTBOUND_MODE=live but Twilio is not fully configured; calls to organizations stay simulated.');
+  else {
+    setVoiceService(new TwilioVoiceService());
+    console.log(`Outbound calls: LIVE, allowlist of ${config.voiceAgent.outboundAllowlist.length} number(s).`);
+    await resumeOpenDonations();
+  }
+}

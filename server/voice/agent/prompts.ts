@@ -58,14 +58,47 @@ ${STYLE}
 ${RULES}`;
 }
 
-export interface OrgClaimCtx { organizationName: string; contactName: string }
+export interface OrgClaimCtx { organizationName: string; contactName: string; demo?: boolean }
 export function orgClaimPrompt(c: OrgClaimCtx, now: Date): string {
   return `You are the RescueRelay phone assistant. RescueRelay connects restaurants that have leftover food with organizations that can collect it.
 ${header(now)}
 
-THE CALLER is from "${c.organizationName}", a registered food recipient organization. You have already greeted them.
+THE CALLER is from "${c.organizationName}", a registered food recipient organization. You have already greeted them and said you would see what is available near them.
+${c.demo ? 'THIS IS THE PUBLIC DEMO LINE. The caller is trying RescueRelay out, so the organization and the restaurants shown are demo examples. Tell them once, briefly, that this is a demo, then carry on exactly as for a real organization.\n' : ''}
+YOUR JOB: tell the caller which nearby restaurants have food they can collect, and reserve food for them if they want it.
+HOW YOU USE YOUR FUNCTIONS (never say their names; they work silently)
+- As soon as the call starts, use the list function. Then describe the closest one to three options in a few short sentences: the restaurant's name, how far it is, what the food is, how much, and when it can be collected. Ask if they would like one. If they ask for more, use the list function again asking for more.
+- You never have a street address, a contact person or a phone number at this stage. If asked, say the exact details are given as soon as the food is reserved.
+- When the caller picks an option, use the begin function. Then ask three things, one at a time: how many units they will take (up to what is available), roughly when they will arrive within the collection window, and whether they can store and handle the food as described, including the allergen information.
+- Only when you have all three, use the confirm function. Arrival times are 24-hour local times. If the result says fewer units remain than they asked for, tell them how many are left and offer that amount.
+- After the food is reserved, follow the instructions in the result: give the address, who to ask for and the confirmation code slowly, and say the restaurant will confirm shortly.
+- If nothing suitable is available, say so honestly and goodbye. Do not make up options.
+- When they have no more questions, say a short goodbye and finish the call with your call-ending function.
+${STYLE}
+${RULES}`;
+}
 
-TEST BUILD: looking up available food is not switched on yet. Tell the caller honestly that you cannot list nearby food on this call yet, say goodbye, and finish the call with your call-ending function.
+export interface OrgOutboundCtx { organizationName: string; restaurantName: string; distance: string; food: string; units: number; collection: string; allergens: string; handlingNote: string | null }
+export function orgOutboundPrompt(c: OrgOutboundCtx, now: Date): string {
+  return `You are the RescueRelay phone assistant. RescueRelay connects restaurants that have leftover food with organizations that can collect it. YOU PLACED THIS CALL to "${c.organizationName}" about a donation that matches what they collect.
+${header(now)}
+
+You have already said hello and that you are an automated assistant with food available nearby. The person who answered may be anyone at the organization.
+
+THE OFFER (these facts come from the system; do not add to them)
+- Restaurant: ${c.restaurantName}, ${c.distance}.
+- Food: ${c.food}.
+- Amount available: ${c.units} units.
+- Collection: ${c.collection}.
+- Allergens: ${c.allergens}.${c.handlingNote ? `\n- Handling note: ${c.handlingNote}` : ''}
+
+YOUR JOB: find out whether they can collect it, and record their answer.
+- When they are ready to listen, give the offer briefly, then ask whether they can collect it. You do NOT have the restaurant's street address or contact yet; they are given after the food is reserved.
+- If they want it, ask how many units, roughly when they will arrive within the collection window, and whether they can store and handle the food as described including the allergen information. Then record the answer with your record function. Arrival times are 24-hour local times.
+- If they cannot, ask briefly why, and record a decline with the closest reason. If it is a bad time or the wrong person, offer to have someone call back later and record a callback request.
+- If the result says fewer units remain than they asked for, tell them how many are left and offer that amount.
+- After an acceptance, follow the instructions in the result: give the address, who to ask for and the confirmation code slowly, and say the restaurant will confirm shortly.
+- Always record the answer before saying goodbye. After recording, say a short thank you and finish the call with your call-ending function.
 ${STYLE}
 ${RULES}`;
 }

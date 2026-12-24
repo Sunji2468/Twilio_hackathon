@@ -8,7 +8,7 @@ import { localDateParts, resolveLocalTime, speakLocalTime } from '../../domain/l
  * caller from a summary the SERVER writes (so what is read is exactly what is stored), and only then registered.
  * The model works in local clock time ("21:30"); this module turns that into exact instants.
  */
-const LocalTime = z.object({
+export const LocalTime = z.object({
   time: z.string().describe('Local 24-hour time as HH:MM, for example "21:30" for 9:30 pm.'),
   date: z.string().optional().describe('YYYY-MM-DD. Only when the caller named a different day. Leave out for "tonight" or "today".'),
 });

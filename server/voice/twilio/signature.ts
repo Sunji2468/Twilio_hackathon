@@ -29,6 +29,8 @@ export interface RelayClaims {
   /** Identified account, or null for sandbox/unknown callers handled by demo_router. */
   accountType: 'restaurant' | 'organization' | null;
   accountId: number | null;
+  /** For calls the system placed to an organization: the donation the call is about. */
+  donationId?: number | null;
   /** Expiry, epoch milliseconds. */
   exp: number;
 }
