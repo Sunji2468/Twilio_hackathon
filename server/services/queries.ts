@@ -18,7 +18,7 @@ export async function donationSummary(d: Row): Promise<Row> {
   const contacted = (await db.prepare(`SELECT COUNT(*) c FROM rescuerelay_donation_matches WHERE donation_id = ? AND call_status != 'not_called'`).get(d.id) as Row).c;
   return {
     id: d.id, ref: d.ref, restaurantId: d.restaurant_id, restaurantName: rest.name, status: d.status, source: d.source, simulated: !!d.is_simulated,
-    trackingUnit: d.tracking_unit, quantities: q, pickupDeadline: d.pickup_deadline, createdAt: d.created_at, completedAt: d.completed_at,
+    trackingUnit: d.tracking_unit, quantities: q, pickupWindowStart: d.pickup_window_start ?? null, pickupDeadline: d.pickup_deadline, createdAt: d.created_at, completedAt: d.completed_at,
     items: items.map((i) => ({ name: i.name, category: i.category, quantity: i.quantity, unit: i.unit })),
     unmatchedReason: d.unmatched_reason, cancelReason: d.cancel_reason, reviewReasons: JSON.parse(d.review_reasons), warnings: JSON.parse(d.warnings), organizationsContacted: contacted,
   };

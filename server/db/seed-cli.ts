@@ -3,6 +3,7 @@ import { config } from '../config';
 import { connectDb, disconnectDb } from './connection';
 import { resetDatabase } from './reset';
 import { seedDatabase } from './seed';
+import { backfillAccountPhones } from '../services/accountService';
 
 if (!config.database.url) { console.error('DATABASE_URL is not set.'); process.exit(1); }
 const host = new URL(config.database.url).hostname;
@@ -17,6 +18,7 @@ if (process.argv.includes('--reset')) {
   await resetDatabase();
 } else {
   await seedDatabase();
+  await backfillAccountPhones();
 }
 console.log(`Database ready (${host}, schema ${config.database.schema})`);
 await disconnectDb();

@@ -47,6 +47,8 @@ export const RESCUE_EVENT_TYPES = [
   'tracking.delay_reported',
   'tracking.ended',
   'organization.verified',
+  'account.registered',
+  'account.verified',
   'clock.changed',
   'system.reset',
 ] as const;

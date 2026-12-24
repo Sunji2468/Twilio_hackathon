@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ALLERGENS, DECLINE_REASONS, FOOD_CATEGORIES, PACKAGING_TYPES, QUANTITY_UNITS, STORAGE_METHODS } from '../shared/domain';
+import { ALLERGENS, DECLINE_REASONS, FOOD_CATEGORIES, ORG_TYPES, PACKAGING_TYPES, QUANTITY_UNITS, STORAGE_METHODS, TRANSPORT_MODES } from '../shared/domain';
 
 const iso = z.string().datetime({ offset: true });
 export const eventId = z.string().min(8).max(100);
@@ -24,6 +24,8 @@ export const DonationSchema = z.object({
   contactName: z.string().trim().min(1).max(100),
   contactPhone: z.string().trim().min(7).max(30),
   pickupAddress: z.string().trim().min(3).max(200),
+  /** Earliest time organizations may collect. Optional: when absent, collection is possible any time before the deadline. */
+  pickupWindowStart: iso.nullish(),
   pickupDeadline: iso,
   items: z.array(ItemSchema).min(1).max(20),
   specialHandling: z.string().max(500).nullish(),
@@ -62,3 +64,32 @@ export const OrgResponseSchema = z.object({
 export const PickupActionSchema = z.object({ eventId, pickupId: z.number().int().positive() });
 export const CancelPickupSchema = z.object({ eventId, pickupId: z.number().int().positive(), reason: z.string().trim().min(1).max(300) });
 export type OrgResponseInput = z.infer<typeof OrgResponseSchema>;
+
+// ---------------------------------------------------------------- registration
+const phoneList = z.array(z.string().trim().min(7).max(30)).min(1, 'Add at least one phone number').max(10);
+const accountBase = {
+  name: z.string().trim().min(2).max(120),
+  contactName: z.string().trim().min(1).max(100),
+  email: z.string().trim().email().max(120),
+  address: z.string().trim().min(8).max(200),
+  phones: phoneList,
+};
+export const RestaurantRegistrationSchema = z.object({ ...accountBase }).strict();
+export const OrganizationRegistrationSchema = z.object({
+  ...accountBase,
+  orgType: z.enum(ORG_TYPES),
+  maxCapacity: z.number().int().min(1).max(100000),
+  transport: z.enum(TRANSPORT_MODES),
+  storage: z.object({ refrigerated: z.boolean().default(false), freezer: z.boolean().default(false), hotHolding: z.boolean().default(false), dry: z.boolean().default(true) }).default({ refrigerated: false, freezer: false, hotHolding: false, dry: true }),
+  categories: z.array(z.enum(FOOD_CATEGORIES)).min(1).max(FOOD_CATEGORIES.length),
+  requiresAllergenInfo: z.boolean().default(false),
+  afterHours: z.boolean().default(false),
+  hours: z.array(z.object({ dayOfWeek: z.number().int().min(0).max(6), openMinute: z.number().int().min(0).max(1439), closeMinute: z.number().int().min(0).max(1440) })).max(21).optional(),
+  /** "Call me when food is available near me." Stored as auto_call_consent. */
+  callMe: z.boolean().default(false),
+  /** Radius in miles used for matching and for calls. Stored as max_radius_miles. */
+  callRadiusMiles: z.number().min(0.5).max(50).default(10),
+  contactConsent: z.boolean().default(false),
+}).strict();
+export type RestaurantRegistration = z.infer<typeof RestaurantRegistrationSchema>;
+export type OrganizationRegistration = z.infer<typeof OrganizationRegistrationSchema>;

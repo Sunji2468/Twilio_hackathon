@@ -49,6 +49,7 @@ export function reserveQuantity(i: ReserveInput): Promise<ReserveResult> {
     const q = await quantities(i.donationId);
     if (i.quantity > q.available) throw conflict('INSUFFICIENT_AVAILABLE', `Only ${q.available} unit(s) remain available.`, { available: q.available });
     const org = await db.prepare('SELECT * FROM rescuerelay_organizations WHERE id = ?').get(i.organizationId) as Row;
+    if (org.verification_status !== 'verified') throw conflict('ACCOUNT_NOT_APPROVED', 'This organization account has not been approved yet.');
     const committed = (await db.prepare(`SELECT COALESCE(SUM(quantity),0) c FROM rescuerelay_reservations WHERE organization_id = ? AND status IN ('reserved','confirmed')`).get(i.organizationId) as Row).c;
     if (i.quantity > org.max_capacity - committed) throw conflict('EXCEEDS_ORG_CAPACITY', `Organization capacity allows ${Math.max(0, org.max_capacity - committed)} more unit(s).`, { capacity: org.max_capacity - committed });
 

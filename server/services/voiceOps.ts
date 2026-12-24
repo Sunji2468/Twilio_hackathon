@@ -4,6 +4,7 @@ import { badRequest, conflict, notFound } from '../domain/errors';
 import { DECLINE_REASON_LABELS } from '../../shared/domain';
 import { getVoiceService } from '../voice';
 import type { DonationInput, OrgResponseInput } from '../schemas';
+import { identifyCaller } from './accountService';
 import { logActivity } from './activity';
 import { createCall, getCall, updateCall } from './callService';
 import { createDonation } from './donationService';
@@ -35,14 +36,17 @@ export function idempotent<T>(eventId: string, operation: string, fn: () => T | 
   });
 }
 
-const digits = (s: string) => s.replace(/\D/g, '').slice(-10);
+async function restaurantForNumber(number: string): Promise<{ id: number; name: string } | undefined> {
+  const c = await identifyCaller(number);
+  return c.kind === 'restaurant' ? { id: c.restaurantId, name: c.name } : undefined;
+}
 
 export function receiveIncomingCall(i: { eventId: string; callerNumber: string; restaurantId?: number; externalCallId?: string; simulated: boolean }) {
   return idempotent(i.eventId, 'incoming_call', async () => {
     const db = getDb();
     const rest = i.restaurantId
       ? (await db.prepare('SELECT id, name FROM rescuerelay_restaurants WHERE id = ?').get(i.restaurantId) as Row | undefined)
-      : (await db.prepare('SELECT id, name, phone FROM rescuerelay_restaurants').all() as Row[]).find((r) => digits(r.phone) === digits(i.callerNumber));
+      : await restaurantForNumber(i.callerNumber);
     const callId = await createCall({
       direction: 'inbound', partyType: 'restaurant', restaurantId: rest?.id ?? null, partyName: rest?.name ?? 'Unrecognized caller',
       status: 'in_progress', simulated: i.simulated, provider: i.simulated ? 'mock' : 'twilio', externalCallId: i.externalCallId ?? null,

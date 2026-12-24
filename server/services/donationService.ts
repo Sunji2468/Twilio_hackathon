@@ -24,8 +24,11 @@ export function createDonation(input: DonationInput, ctx: CreateCtx): Promise<nu
     const db = getDb();
     const rest = await db.prepare('SELECT * FROM rescuerelay_restaurants WHERE id = ?').get(input.restaurantId) as Row | undefined;
     if (!rest) throw notFound('Restaurant');
+    if (rest.verification_status !== 'verified') throw conflict('ACCOUNT_NOT_APPROVED', 'This restaurant account has not been approved yet.');
     const deadline = new Date(input.pickupDeadline);
     if (deadline <= now()) throw badRequest('DEADLINE_PASSED', 'The pickup deadline must be in the future.');
+    const windowStart = input.pickupWindowStart ? new Date(input.pickupWindowStart) : null;
+    if (windowStart && windowStart >= deadline) throw badRequest('INVALID_WINDOW', 'The pickup window must start before the deadline.');
 
     const findings = evaluateDonorRules({
       now: now(), pickupDeadline: deadline,
@@ -41,10 +44,10 @@ export function createDonation(input: DonationInput, ctx: CreateCtx): Promise<nu
     const simulated = ctx.simulated || ctx.source === 'voice_simulated';
 
     const id = await db.prepare(`INSERT INTO rescuerelay_donations (restaurant_id, contact_name, contact_phone, pickup_address, lat, lon, source, source_event_id, call_id, status,
-      tracking_unit, total_quantity, pickup_deadline, special_handling, pickup_instructions, notes, review_reasons, warnings, is_simulated, created_at, updated_at)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).insert(
+      tracking_unit, total_quantity, pickup_window_start, pickup_deadline, special_handling, pickup_instructions, notes, review_reasons, warnings, is_simulated, created_at, updated_at)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).insert(
       rest.id, input.contactName, input.contactPhone, input.pickupAddress, rest.lat, rest.lon, ctx.source, ctx.eventId ?? null, ctx.callId ?? null, status,
-      allMeals ? 'meals' : 'units', total, deadline.toISOString(), input.specialHandling ?? null, input.pickupInstructions ?? null, input.notes ?? null,
+      allMeals ? 'meals' : 'units', total, windowStart ? windowStart.toISOString() : null, deadline.toISOString(), input.specialHandling ?? null, input.pickupInstructions ?? null, input.notes ?? null,
       JSON.stringify(review), JSON.stringify(warnings), simulated ? 1 : 0, t, t);
     await db.prepare('UPDATE rescuerelay_donations SET ref = ? WHERE id = ?').run(`RR-${1000 + id}`, id);
 

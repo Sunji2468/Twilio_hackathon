@@ -2,6 +2,7 @@ import { getDb, tx } from './connection';
 import { offsetPoint } from '../domain/geo';
 import { localParts } from '../domain/availability';
 import { config } from '../config';
+import { normalizePhone } from '../domain/phone';
 
 /** Charlotte-area anchor used for the schematic, fictional network. */
 export const ANCHOR = { lat: 35.215, lon: -80.845 };
@@ -108,6 +109,10 @@ export async function seedDatabase(): Promise<void> {
       for (const h of o.hours) for (const day of h.days) await db.prepare('INSERT INTO rescuerelay_organization_availability (organization_id, day_of_week, open_minute, close_minute) VALUES (?,?,?,?)').run(id, day, h.open, h.close);
       orgIds.push(id);
     }
+
+    // ---------- Authorized phone numbers (the system identifies callers from these) ----------
+    for (const [i, r] of restaurants.entries()) await db.prepare('INSERT INTO rescuerelay_account_phones (restaurant_id, e164, label) VALUES (?,?,?)').run(restIds[i], normalizePhone(r.phone), 'Main line');
+    for (const [i, o] of orgs.entries()) await db.prepare('INSERT INTO rescuerelay_account_phones (organization_id, e164, label) VALUES (?,?,?)').run(orgIds[i], normalizePhone(o.phone), 'Main line');
 
     // ---------- Users (demo switcher; no real authentication) ----------
     const addUser = db.prepare('INSERT INTO rescuerelay_users (name, email, role, restaurant_id, organization_id, created_at) VALUES (?,?,?,?,?,?)');
