@@ -162,9 +162,9 @@ Goal: same behavior, new database. No new features in this phase.
 ## 9. Submission
 
 - [ ] 9.1 Fix the `LICENSE` copyright line to the actual authors and confirm the license shows in the GitHub About section. (Req 15.1)
-- [ ] 9.2 Audit third-party assets (Unsplash hotlinks, `public/models`, `public/geo`). Add attribution or replace. (Req 15.8)
-- [ ] 9.3 Secret scan of the working tree and the whole git history before the final push. Use `npm run check:secrets` (tracked and staged files) plus a history scan. (Req 15.7)
-- [ ] 9.4 Architecture diagram image in the repo and on Devpost. (Req 15.3)
+- [x] 9.2 Audit third-party assets (Unsplash hotlinks, `public/models`, `public/geo`). Add attribution or replace. (Req 15.8) (docs/THIRD_PARTY.md: OSM attribution shown, Unsplash hotlinks allowed by its licence, models are original, no change needed)
+- [x] 9.3 Secret scan of the working tree and the whole git history before the final push. Use `npm run check:secrets` (tracked and staged files) plus a history scan. (Req 15.7) (working tree clean; history scan found only a fake test key; repeat right before the final push)
+- [x] 9.4 Architecture diagram image in the repo and on Devpost. (Req 15.3) (docs/architecture.svg and .png; add the PNG to Devpost)
 - [ ] 9.5 Devpost text (mention RescueBench, Sai's reproducible evaluation of matching and rescue accounting, from `npm run bench`): what the agent does, who it is for, how Twilio and OpenAI are used, what was built after Dec 1, the test number and what to say. (Req 15.2, 15.5, 15.6)
 - [ ] 9.6 Demo script and recording (use `scripts/isolated-db.mjs` and `npm run demo:run` for a clean local database, `DEMO_MODE=true` locally for the dashboards, and the new landing hero for the intro): live call in the first 10 to 15 seconds, one interruption, one tool call, dashboard update, short Twilio explanation, under 3 minutes, public YouTube link, English, no copyrighted music. Use `OUTBOUND_MODE=live` with your own phones for the video only, then switch production back. (Req 15.4)
 - [ ] 9.7 (you) Create the Devpost submission as a team, appoint the Representative, add repo URL, video URL, phone number. Save a draft early. (Req 15.9)

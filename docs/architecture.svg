@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 640" font-family="Segoe UI, Arial, sans-serif" font-size="15">
+  <title>RescueRelay architecture</title>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1f3d2f"/></marker>
+    <style>
+      .box{fill:#f6f3e8;stroke:#1f3d2f;stroke-width:2;rx:12}
+      .ai{fill:#e3f0d8;stroke:#1f3d2f;stroke-width:2;rx:12}
+      .db{fill:#dfe9f2;stroke:#1f3d2f;stroke-width:2;rx:12}
+      .t{fill:#14281f}
+      .s{fill:#3c5a4a;font-size:13px}
+      .l{stroke:#1f3d2f;stroke-width:2;fill:none;marker-end:url(#a)}
+      .lb{stroke:#1f3d2f;stroke-width:2;fill:none;marker-end:url(#a);marker-start:url(#a)}
+    </style>
+  </defs>
+  <rect width="1200" height="640" fill="#fffdf6"/>
+  <text x="600" y="34" text-anchor="middle" font-size="22" font-weight="600" class="t">RescueRelay: one phone number, three kinds of caller</text>
+
+  <rect class="box" x="30" y="80" width="200" height="70"/><text x="130" y="110" text-anchor="middle" class="t">Restaurant phone</text><text x="130" y="132" text-anchor="middle" class="s">has leftover food</text>
+  <rect class="box" x="30" y="190" width="200" height="70"/><text x="130" y="220" text-anchor="middle" class="t">Organization phone</text><text x="130" y="242" text-anchor="middle" class="s">claims food, or is called</text>
+  <rect class="box" x="30" y="300" width="200" height="70"/><text x="130" y="330" text-anchor="middle" class="t">Unregistered caller</text><text x="130" y="352" text-anchor="middle" class="s">demo line, sandbox account</text>
+
+  <rect class="box" x="330" y="150" width="240" height="150"/>
+  <text x="450" y="182" text-anchor="middle" class="t" font-weight="600">Twilio</text>
+  <text x="450" y="208" text-anchor="middle" class="s">one shared number</text>
+  <text x="450" y="230" text-anchor="middle" class="s">Conversation Relay:</text>
+  <text x="450" y="250" text-anchor="middle" class="s">speech to text, text to speech,</text>
+  <text x="450" y="270" text-anchor="middle" class="s">interruptions</text>
+
+  <rect class="box" x="670" y="70" width="500" height="330"/>
+  <text x="920" y="98" text-anchor="middle" class="t" font-weight="600">RescueRelay server (Node, Express, on AWS behind Caddy)</text>
+  <rect class="ai" x="690" y="115" width="220" height="70"/><text x="800" y="143" text-anchor="middle" class="t">Webhook and caller ID</text><text x="800" y="165" text-anchor="middle" class="s">signature check, number lookup</text>
+  <rect class="ai" x="930" y="115" width="220" height="70"/><text x="1040" y="143" text-anchor="middle" class="t">Call session</text><text x="1040" y="165" text-anchor="middle" class="s">WebSocket, turns, hang-up</text>
+  <rect class="ai" x="690" y="205" width="220" height="70"/><text x="800" y="233" text-anchor="middle" class="t">Tools (no ids from the model)</text><text x="800" y="255" text-anchor="middle" class="s">intake, claim, record response</text>
+  <rect class="ai" x="930" y="205" width="220" height="70"/><text x="1040" y="233" text-anchor="middle" class="t">Matching and reservations</text><text x="1040" y="255" text-anchor="middle" class="s">radius, consent, atomic quantities</text>
+  <rect class="ai" x="690" y="295" width="220" height="80"/><text x="800" y="323" text-anchor="middle" class="t">Orchestrator</text><text x="800" y="345" text-anchor="middle" class="s">calls organizations in order,</text><text x="800" y="362" text-anchor="middle" class="s">allowlist and daily cap</text>
+  <rect class="ai" x="930" y="295" width="220" height="80"/><text x="1040" y="323" text-anchor="middle" class="t">Web API and live events</text><text x="1040" y="345" text-anchor="middle" class="s">dashboards, admin sign-in,</text><text x="1040" y="362" text-anchor="middle" class="s">Server-Sent Events</text>
+
+  <rect class="box" x="670" y="470" width="220" height="90"/><text x="780" y="505" text-anchor="middle" class="t">OpenAI</text><text x="780" y="527" text-anchor="middle" class="s">called by the call session</text>
+  <rect class="db" x="930" y="470" width="240" height="90"/><text x="1050" y="505" text-anchor="middle" class="t">PostgreSQL (Supabase)</text><text x="1050" y="527" text-anchor="middle" class="s">schema rescuerelay, Prisma</text>
+  <rect class="box" x="330" y="470" width="240" height="90"/><text x="450" y="505" text-anchor="middle" class="t">Web dashboards</text><text x="450" y="527" text-anchor="middle" class="s">React: restaurants, organizations, admin</text>
+
+  <path class="lb" d="M230 115 L330 200"/>
+  <path class="lb" d="M230 225 L330 225"/>
+  <path class="lb" d="M230 335 L330 260"/>
+  <path class="lb" d="M570 190 L690 150"/>
+  <text x="620" y="150" text-anchor="middle" class="s">HTTPS webhook</text>
+  <path class="lb" d="M570 275 L630 275 L630 58 L1040 58 L1040 115"/><text x="850" y="52" text-anchor="middle" class="s">WebSocket (call audio as text)</text>
+  <path class="lb" d="M1040 185 L1040 205"/>
+  <path class="lb" d="M910 240 L930 240"/>
+  <path class="l" d="M1040 275 L1040 295"/>
+  <path class="l" d="M800 185 L800 205"/>
+  <path class="lb" d="M780 375 L780 470"/>
+  <path class="lb" d="M1050 375 L1050 470"/>
+  <path class="l" d="M690 335 C 620 335 600 300 570 285"/>
+  <text x="560" y="325" text-anchor="end" class="s">calls.create (outbound)</text>
+  <path class="l" d="M1040 375 L1040 400 L560 400 L560 470"/>
+  <text x="800" y="418" text-anchor="middle" class="s">/api and events</text>
+</svg>
+
