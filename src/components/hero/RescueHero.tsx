@@ -195,13 +195,13 @@ export default function RescueHero({ exploreSignal = 0 }: { exploreSignal?: numb
             const on = i === index, done = i < index || (clock.ended && !playing && i <= index);
             const fill = done ? 100 : on ? stageProgress(t, s) * 100 : 0;
             return <li key={s.id} className="min-w-0">
-              <button type="button" onClick={() => clock.inspect(i)} aria-current={on ? 'step' : undefined} aria-label={`Stage ${s.id}: ${s.title}`}
+              <button type="button" onClick={() => clock.inspect(i)} aria-current={on ? 'step' : undefined} aria-label={`Stage ${s.id} ${s.label}${s.title !== s.label ? `: ${s.title}` : ''}`}
                 className={`group flex w-full flex-col gap-1.5 rounded-md py-2 text-left ${FOCUS}`}>
                 <span className="relative block h-1.5 w-full overflow-hidden rounded-full bg-white/15 transition-colors group-hover:bg-white/25">
                   <i className="absolute inset-y-0 left-0 rounded-full bg-lime-300" style={{ width: `${fill}%` }} aria-hidden />
                 </span>
                 <span className={`flex items-baseline gap-1.5 text-[11px] leading-none sm:text-xs ${on ? 'font-semibold text-lime-300' : done ? 'text-cream-100/85' : 'text-cream-100/65'}`}>
-                  <span className="tabular-nums">{s.id}</span><span className="hidden truncate sm:inline">{s.label}</span>
+                  <span className="tabular-nums">{s.id}</span>{' '}<span className="hidden truncate sm:inline">{s.label}</span>
                 </span>
               </button>
             </li>;

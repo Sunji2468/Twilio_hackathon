@@ -60,7 +60,7 @@ const overlap = (a, b) => a && b && a.x < b.r && b.x < a.r && a.y < b.b && b.y <
   check('no console errors', errors.length === 0, errors.slice(0, 2).join(' | '));
 
   // ---- controls
-  await page.getByRole('button', { name: /^Stage 3:/ }).click();
+  await page.getByRole('button', { name: /^Stage 3\b/ }).click();
   check('stage button jumps to the stage and pauses', (await attr(page, 'data-story-stage')) === '3' && (await attr(page, 'data-playing')) === 'false');
   const pausedAt = await time(page); await wait(1200);
   check('paused story stays put', (await time(page)) === pausedAt);
@@ -72,10 +72,10 @@ const overlap = (a, b) => a && b && a.x < b.r && b.x < a.r && a.y < b.b && b.y <
   check('one transport button and five stage buttons (no duplicate replay or stage controls)', (await page.locator('[data-hero-mode] button').filter({ hasText: /^$/ }).count()) === 1 && (await page.locator('[data-hero-mode] ol[aria-label="Rescue stages"] button').count()) === 5);
   const header = await page.locator('[data-hero-mode] p.inline-flex').allInnerTexts();
   check('the scene header shows the illustrative time and stage, plus the not-live label', header.some((h) => /not live data/i.test(h)) && header.some((h) => /11:\d\d PM|12:\d\d AM/.test(h) && /\d of 5/.test(h)), header.join(' | ').replace(/\s+/g, ' '));
-  await page.getByRole('button', { name: /^Stage 5:/ }).click();
+  await page.getByRole('button', { name: /^Stage 5\b/ }).click();
   const caption = await page.locator('[data-hero-mode] [role="status"]').first().innerText();
   check('"45 meals rescued" appears only in the final stage', /45 meals rescued/.test(caption));
-  await page.getByRole('button', { name: /^Stage 4:/ }).click();
+  await page.getByRole('button', { name: /^Stage 4\b/ }).click();
   check('and not before it', !/45 meals rescued/.test(await page.locator('[data-hero-mode] [role="status"]').first().innerText()));
   check('the hero does not duplicate the dashboard link that is already in the navigation', (await page.getByRole('button', { name: 'Open the tracking dashboard' }).count()) === 0 && (await page.getByRole('button', { name: 'Open dashboard' }).count()) === 1);
 
@@ -102,7 +102,7 @@ const overlap = (a, b) => a && b && a.x < b.r && b.x < a.r && a.y < b.b && b.y <
   check('story and rendering pause when the hero scrolls out of view', off1 === off2, `${off1} → ${off2}`);
   await page.evaluate(() => window.scrollTo(0, 0));
   check('and resume when it returns', await advancedPast(page, off2));
-  await page.getByRole('button', { name: /^Stage 1:/ }).click(); await page.getByRole('button', { name: 'Play the story' }).click(); await wait(500);
+  await page.getByRole('button', { name: /^Stage 1\b/ }).click(); await page.getByRole('button', { name: 'Play the story' }).click(); await wait(500);
   await page.evaluate(() => { Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true }); document.dispatchEvent(new Event('visibilitychange')); });
   await wait(300); const h1 = await time(page); await wait(1800); const h2 = await time(page);
   check('story pauses while the browser tab is hidden', h1 === h2, `${h1} → ${h2}`);
@@ -123,7 +123,7 @@ const overlap = (a, b) => a && b && a.x < b.r && b.x < a.r && a.y < b.b && b.y <
       const textTop = await page.evaluate(() => document.querySelector('h1')?.getBoundingClientRect().top ?? 0);
       check(`${w}x${h}: headline starts high on the screen`, textTop < 200, `h1 top ${Math.round(textTop)}px`);
     }
-    await page.getByRole('button', { name: /^Stage 3:/ }).click();
+    await page.getByRole('button', { name: /^Stage 3\b/ }).click();
     const vis = await page.evaluate(() => { const hero = document.querySelector('[data-hero-mode]'); const hr = hero.getBoundingClientRect(); const out = [...hero.querySelectorAll('[aria-hidden="true"] > div')].filter((el) => getComputedStyle(el).visibility === 'visible').filter((el) => { const r = el.getBoundingClientRect(); return r.left < hr.left - 1 || r.right > hr.right + 1 || r.top < hr.top - 1; }).map((el) => el.textContent); return out; });
     check(`${w}x${h}: every visible label stays inside the scene frame`, vis.length === 0, vis.join(', '));
   }
@@ -131,7 +131,7 @@ const overlap = (a, b) => a && b && a.x < b.r && b.x < a.r && a.y < b.b && b.y <
   for (const [w, h] of [[1440, 900], [820, 1180], [390, 844]]) {
     await page.setViewportSize({ width: w, height: h }); await wait(500);
     for (let i = 1; i <= 5; i++) {
-      await page.getByRole('button', { name: new RegExp(`^Stage ${i}:`) }).click(); await wait(350);
+      await page.getByRole('button', { name: new RegExp(`^Stage ${i}\\b`) }).click(); await wait(350);
       const clashes = await page.evaluate(() => {
         const labels = [...document.querySelectorAll('[data-hero-mode] [aria-hidden="true"] > div')].filter((el) => getComputedStyle(el).visibility === 'visible' && Number(getComputedStyle(el).opacity) > 0.3);
         const els = [...labels, ...document.querySelectorAll('[data-hero-mode] .pointer-events-none.absolute > p')]; // labels and the scene header
@@ -155,7 +155,7 @@ const overlap = (a, b) => a && b && a.x < b.r && b.x < a.r && a.y < b.b && b.y <
   await until3d(page); await wait(2500);
   check('reduced motion: nothing autoplays', (await attr(page, 'data-playing')) === 'false' && (await time(page)) === 2.8, `t=${await time(page)}`);
   check('reduced motion: the page explains why and offers stage buttons', /reduced motion/i.test(await hero(page).innerText()));
-  await page.getByRole('button', { name: /^Stage 4:/ }).click(); await wait(500);
+  await page.getByRole('button', { name: /^Stage 4\b/ }).click(); await wait(500);
   check('reduced motion: stages can still be stepped through', (await attr(page, 'data-story-stage')) === '4');
   await page.screenshot({ path: `${OUT}/reduced-motion.png` });
   await page.getByRole('button', { name: 'Play the story' }).click(); await wait(800);
@@ -174,7 +174,7 @@ const overlap = (a, b) => a && b && a.x < b.r && b.x < a.r && a.y < b.b && b.y <
   check('no WebGL: the page says the flat version is shown', /flat version/i.test(await hero(page).innerText()));
   const t1 = await time(page);
   check('no WebGL: the storyboard still plays', await advancedPast(page, t1, 5000));
-  for (let i = 1; i <= 5; i++) { await page.getByRole('button', { name: new RegExp(`^Stage ${i}:`) }).click(); await wait(250); await page.locator('section').first().screenshot({ path: `${OUT}/fallback-stage${i}.png` }); }
+  for (let i = 1; i <= 5; i++) { await page.getByRole('button', { name: new RegExp(`^Stage ${i}\\b`) }).click(); await wait(250); await page.locator('section').first().screenshot({ path: `${OUT}/fallback-stage${i}.png` }); }
   check('no WebGL: final stage shows the result', /45 meals rescued/.test(await page.locator('[data-hero-mode] svg[role="img"]').textContent()));
   check('no WebGL: no console errors', errors.length === 0, errors.join(' | '));
   await ctx.close();

@@ -46,14 +46,14 @@ for (const size of SIZES) {
   const shot = async (name) => { await page.waitForTimeout(450); await section.screenshot({ path: `${OUT}/${PREFIX}${size.name}-${name}.png` }); };
   // The first screen a visitor sees (what fits above the fold), at stage 1.
   await page.evaluate(() => window.scrollTo(0, 0));
-  await page.getByRole('button', { name: /^Stage 1:/ }).click();
+  await page.getByRole('button', { name: /^Stage 1\b/ }).click();
   await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(700); // the click scrolls the button into view; go back to the top
   await page.screenshot({ path: `${OUT}/${PREFIX}${size.name}-fold.png` });
   const heroBox = await hero.boundingBox();
   results.sizes[size.name] = { foldHeight: size.height, heroBottom: Math.round(heroBox.y + heroBox.height + (await page.evaluate(() => window.scrollY))), controlsBottom: Math.round(await page.evaluate(() => { const el = document.querySelector('[data-hero-mode]'); return el.getBoundingClientRect().bottom + window.scrollY; })) };
   // Deterministic stage shots: the stage buttons seek and pause.
   for (const i of STAGES) {
-    await page.getByRole('button', { name: new RegExp(`^Stage ${i}:`) }).click();
+    await page.getByRole('button', { name: new RegExp(`^Stage ${i}\\b`) }).click();
     await shot(`stage${i}`);
   }
   // Live playback frames.
