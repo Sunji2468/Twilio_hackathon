@@ -4,6 +4,7 @@ import { getDb } from '../db/connection';
 import { AppError } from '../domain/errors';
 import { normalizePhone } from '../domain/phone';
 import { createCall, updateCall } from '../services/callService';
+import { hitLimit } from '../services/voiceRate';
 import { vlog } from './log';
 import type { OutboundCallRequest, OutboundCallResult, VoiceService } from './VoiceService';
 
@@ -29,6 +30,7 @@ export class TwilioVoiceService implements VoiceService {
     const allowed = config.voiceAgent.outboundAllowlist.map((n) => normalizePhone(n)).filter(Boolean);
     if (!to) throw new AppError(422, 'INVALID_NUMBER', 'The organization has no valid phone number.');
     if (!allowed.includes(to)) throw new AppError(403, 'NOT_ALLOWLISTED', 'Live calls are only placed to numbers on the outbound allowlist.');
+    if (!(await hitLimit('out:all', config.voiceAgent.outboundPerDay, 86_400_000))) throw new AppError(429, 'OUTBOUND_LIMIT', 'The daily limit for outbound calls has been reached.');
     const callId = await createCall({
       donationId: req.donationId, direction: 'outbound', partyType: 'organization', organizationId: req.organizationId,
       partyName: req.organizationName, status: 'initiated', simulated: false, provider: this.provider,

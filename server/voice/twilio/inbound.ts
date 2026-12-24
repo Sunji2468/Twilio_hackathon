@@ -4,20 +4,15 @@ import { normalizePhone } from '../../domain/phone';
 import { identifyCaller } from '../../services/accountService';
 import { logActivity } from '../../services/activity';
 import { createCall } from '../../services/callService';
-import { RateLimiter } from '../../services/rateLimit';
+import { hitLimit } from '../../services/voiceRate';
 import { getClock, setClock } from '../../services/clock';
 import { greetingFor } from '../agent/flows';
 import { vlog } from '../log';
 import { signRelayToken, type FlowName } from './signature';
 import { relayTwiml, sayAndHangup, toWebSocketUrl } from './twiml';
 
-/** In-memory limits (per process). Replaced by database-backed counters in the abuse-protection phase. */
-let callerLimiter = new RateLimiter(config.voiceAgent.inboundPerCallerPerHour, 60 * 60_000);
-let dailyLimiter = new RateLimiter(config.voiceAgent.inboundPerDay, 24 * 60 * 60_000);
-export function resetInboundLimits(): void {
-  callerLimiter = new RateLimiter(config.voiceAgent.inboundPerCallerPerHour, 60 * 60_000);
-  dailyLimiter = new RateLimiter(config.voiceAgent.inboundPerDay, 24 * 60 * 60_000);
-}
+/** Clears the call counters. Tests use it. */
+export async function resetInboundLimits(): Promise<void> { await getDb().prepare('DELETE FROM rescuerelay_voice_rate').run(); }
 
 const GREETING_TOO_BUSY = 'Thanks for calling RescueRelay. We are getting a lot of calls right now. Please try again a little later. Goodbye.';
 const GREETING_NOT_REGISTERED = 'Thanks for calling RescueRelay. This number is not registered with us yet. Please register your restaurant or organization on our website, and call again once it is approved. Goodbye.';
@@ -50,7 +45,8 @@ export async function openTwilioCall(c: OpenCall): Promise<number> {
  */
 export async function answerInboundCall(p: { callSid: string; from: string | undefined }): Promise<string> {
   const sid = p.callSid;
-  if (!callerLimiter.hit(normalizePhone(p.from) ?? 'unknown') || !dailyLimiter.hit('all')) {
+  const v = config.voiceAgent;
+  if (!(await hitLimit(`in:caller:${normalizePhone(p.from) ?? 'unknown'}`, v.inboundPerCallerPerHour, 3600_000)) || !(await hitLimit('in:all', v.inboundPerDay, 86_400_000))) {
     vlog('inbound.rate_limited', { callSid: sid, from: p.from });
     return sayAndHangup(GREETING_TOO_BUSY);
   }

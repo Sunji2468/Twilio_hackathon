@@ -163,7 +163,7 @@ describe('Twilio webhooks for outbound calls', () => {
   const TOKEN = 'test-auth-token-0123456789abcdef';
   const BASE = 'https://rescue.example.test';
   const app = createApp();
-  beforeEach(() => { Object.assign(config.twilio, { accountSid: 'ACtest', authToken: TOKEN, phoneNumber: '+15005550006', publicBaseUrl: BASE }); resetInboundLimits(); });
+  beforeEach(async () => { Object.assign(config.twilio, { accountSid: 'ACtest', authToken: TOKEN, phoneNumber: '+15005550006', publicBaseUrl: BASE }); await resetInboundLimits(); });
   const post = (path: string, params: Record<string, string>, sign = true) => {
     const r = request(app).post(path).type('form');
     if (sign) r.set('X-Twilio-Signature', expectedTwilioSignature(TOKEN, `${BASE}${path}`, params));
@@ -252,5 +252,6 @@ describe('placing real calls', () => {
     await sleep(10);
   });
 });
+
 
 

@@ -27,7 +27,7 @@ beforeEach(async () => {
   Object.assign(config.twilio, { accountSid: 'ACtest', authToken: TOKEN, phoneNumber: '+15005550006', publicBaseUrl: BASE });
   config.voiceAgent.demoPublicMode = false;
   config.voiceAgent.maxCallSeconds = saved.maxSec;
-  resetInboundLimits();
+  await resetInboundLimits();
 });
 afterEach(() => {
   Object.assign(config.twilio, saved);
@@ -165,7 +165,7 @@ describe('POST /twilio/voice', () => {
   });
   it('refuses callers over the per-number limit before any WebSocket or model cost', async () => {
     config.voiceAgent.inboundPerCallerPerHour = 2;
-    resetInboundLimits();
+    await resetInboundLimits();
     for (let i = 0; i < 2; i++) expect((await callWebhook(params('+17045550111', `CAtest0000000000000000000000010${i}`))).text).toContain('ConversationRelay');
     const third = await callWebhook(params('+17045550111', 'CAtest00000000000000000000000109')).expect(200);
     expect(third.text).toContain('a lot of calls');

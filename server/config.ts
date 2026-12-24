@@ -99,6 +99,7 @@ export const config = {
     /** Demo (sandbox) donations and calls are deleted after this many hours. */
     sandboxRetentionHours: Number(process.env.SANDBOX_RETENTION_HOURS ?? 24),
     inboundPerCallerPerHour: Number(process.env.VOICE_CALLS_PER_CALLER_HOUR ?? 5),
+    outboundPerDay: Number(process.env.VOICE_OUTBOUND_PER_DAY ?? 30),
     inboundPerDay: Number(process.env.VOICE_CALLS_PER_DAY ?? 100),
     /** Conversation Relay speech settings. Empty means Twilio's default. */
     language: process.env.VOICE_LANGUAGE ?? 'en-US',

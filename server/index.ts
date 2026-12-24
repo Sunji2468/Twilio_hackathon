@@ -7,6 +7,7 @@ import { loadClock } from './services/clock';
 import { sweep } from './services/maintenance';
 import { backfillAccountPhones, ensureSandboxAccounts } from './services/accountService';
 import { cleanupSandbox } from './services/maintenance';
+import { pruneLimits } from './services/voiceRate';
 import { ANCHOR } from './db/seed';
 import { attachRelayServer } from './voice/twilio/RelayServer';
 import { resumeOpenDonations } from './voice/agent/orchestrator';
@@ -23,7 +24,7 @@ await backfillAccountPhones();
 await ensureSandboxAccounts(ANCHOR);
 await loadClock();
 setInterval(() => { sweep().catch((e) => console.error('sweep failed', e)); }, 15_000);
-setInterval(() => { cleanupSandbox(config.voiceAgent.sandboxRetentionHours).catch((e) => console.error('sandbox cleanup failed', e)); }, 60 * 60_000);
+setInterval(() => { cleanupSandbox(config.voiceAgent.sandboxRetentionHours).catch((e) => console.error('sandbox cleanup failed', e)); pruneLimits().catch((e) => console.error('rate prune failed', e)); }, 60 * 60_000);
 if (process.env.NODE_ENV === 'production') {
   if (process.env.DEMO_MODE === 'true') console.warn('SECURITY WARNING: DEMO_MODE=true in production. Anyone can act as any user, including the administrator. Use only for a closed, temporary demo.');
   if (!process.env.VOICE_API_TOKEN) console.warn('Voice API disabled: VOICE_API_TOKEN is not set (all /api/voice routes return 503).');
