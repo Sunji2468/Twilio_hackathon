@@ -7,6 +7,7 @@ import { voiceRouter } from './routes/voice';
 import { collectRouter } from './routes/collect';
 import { trackingRouter } from './routes/tracking';
 import { adminAccountsRouter, registerRouter } from './routes/accounts';
+import { twilioRouter } from './routes/twilioWebhooks';
 import { demoUser, errorHandler } from './http';
 
 export function createApp() {
@@ -14,6 +15,7 @@ export function createApp() {
   app.disable('x-powered-by');
   app.use(express.json({ limit: '256kb' }));
   app.set('trust proxy', 'loopback');
+  app.use('/twilio', twilioRouter); // Twilio webhooks: signature-checked, no demo user
   app.use('/api', demoUser);
   app.use('/api/collect', collectRouter);
   app.use('/api', trackingRouter);

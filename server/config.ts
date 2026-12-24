@@ -61,8 +61,52 @@ export const config = {
     maxRequestsPerMinute: Number(process.env.ROUTING_MAX_REQUESTS_PER_MINUTE ?? 60),
     maxAccuracyForDeviationM: 100,
   },
+  /** Twilio voice. All four are needed for the real phone line; without them the app runs as a simulation. */
+  twilio: {
+    accountSid: (process.env.TWILIO_ACCOUNT_SID ?? '').trim(),
+    authToken: (process.env.TWILIO_AUTH_TOKEN ?? '').trim(),
+    phoneNumber: (process.env.TWILIO_PHONE_NUMBER ?? '').trim(),
+    /** Public https URL of this server (tunnel or production domain). Used for TwiML URLs and signature validation. */
+    publicBaseUrl: (process.env.PUBLIC_BASE_URL ?? '').trim().replace(/\/+$/, ''),
+  },
+  openai: {
+    apiKey: (process.env.OPENAI_API_KEY ?? '').trim(),
+    model: (process.env.OPENAI_MODEL ?? 'gpt-4o-mini').trim(),
+  },
+  voiceAgent: {
+    /** simulated: organizations answer from seeded behavior. live: real calls, only to OUTBOUND_ALLOWLIST numbers. */
+    outboundMode: process.env.OUTBOUND_MODE === 'live' ? ('live' as const) : ('simulated' as const),
+    outboundAllowlist: (process.env.OUTBOUND_ALLOWLIST ?? '').split(',').map((s) => s.trim()).filter(Boolean),
+    /** Unregistered callers (judges) get a sandbox account instead of a refusal. */
+    demoPublicMode: process.env.DEMO_PUBLIC_MODE === 'true',
+    maxCallSeconds: Number(process.env.VOICE_MAX_CALL_SECONDS ?? 360),
+    maxTurns: Number(process.env.VOICE_MAX_TURNS ?? 40),
+    maxToolRounds: 4,
+    silenceSeconds: Number(process.env.VOICE_SILENCE_SECONDS ?? 8),
+    silenceGraceSeconds: 6,
+    inboundPerCallerPerHour: Number(process.env.VOICE_CALLS_PER_CALLER_HOUR ?? 5),
+    inboundPerDay: Number(process.env.VOICE_CALLS_PER_DAY ?? 100),
+    /** Conversation Relay speech settings. Empty means Twilio's default. */
+    language: process.env.VOICE_LANGUAGE ?? 'en-US',
+    ttsProvider: process.env.VOICE_TTS_PROVIDER ?? '',
+    voice: process.env.VOICE_TTS_VOICE ?? '',
+    transcriptionProvider: process.env.VOICE_STT_PROVIDER ?? '',
+    speechModel: process.env.VOICE_STT_MODEL ?? '',
+  },
   /** Fictional placeholder; shown on the public landing page only. */
   placeholderPhoneNumber: '(704) 555-0142',
 };
 
 export type AppConfig = typeof config;
+
+/** Names of the settings the real phone line still needs (never their values). */
+export function missingVoiceSettings(): string[] {
+  const miss: string[] = [];
+  if (!config.twilio.accountSid) miss.push('TWILIO_ACCOUNT_SID');
+  if (!config.twilio.authToken) miss.push('TWILIO_AUTH_TOKEN');
+  if (!config.twilio.phoneNumber) miss.push('TWILIO_PHONE_NUMBER');
+  if (!config.twilio.publicBaseUrl) miss.push('PUBLIC_BASE_URL');
+  return miss;
+}
+/** True when Twilio webhooks and the relay WebSocket can be served. */
+export const isTwilioConfigured = (): boolean => missingVoiceSettings().length === 0;

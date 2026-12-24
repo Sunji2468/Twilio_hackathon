@@ -70,21 +70,21 @@ Goal: same behavior, new database. No new features in this phase.
 - [x] 2.8 Add the pickup window start to the donation model, API, forms and display. (Req 5.11)
 - [x] 2.9 README note that phone ownership is not verified in this version. (Req 2.8)
 - [x] 2.10 `npm run demo:phones`: attach your numbers to accounts and print the outbound allowlist. (Req 11.4)
-- [ ] 2.11 (you) Register one test restaurant and one test organization through the website using your phone numbers, then approve them in admin.
+- [x] 2.11 (you) Register one test restaurant and one test organization through the website using your phone numbers, then approve them in admin.
 
-**Milestone 1: you can register accounts and the system can tell which account a number belongs to.** Server and website parts are done (205 tests pass). Remaining: 2.11, which is yours.
+**Milestone 1: you can register accounts and the system can tell which account a number belongs to.** Server and website parts are done (205 tests pass). Milestone reached.
 
 ## 3. Twilio webhook and WebSocket
 
-- [ ] 3.1 Add `twilio`, `ws`, `openai`, `@types/ws`. (Req 11.1)
-- [ ] 3.2 Extend `server/config.ts` with the `twilio`, `openai` and `voiceAgent` blocks, `isTwilioConfigured()`, and a startup log of missing settings without printing values. Extend `.env.example` with names only. (Req 11.1, 11.2)
-- [ ] 3.3 `relayProtocol.ts`: zod schemas for `setup`, `prompt`, `interrupt`, `dtmf`, `error`, and outgoing `text` and `end`. (Req 9)
-- [ ] 3.4 `signature.ts` (wrap `twilio.validateRequest`, URL from `PUBLIC_BASE_URL`) and WS token helpers (HMAC, CallSid, account, flow, expiry). Tests including tampering and expiry. (Req 10.1)
-- [ ] 3.5 Read the Twilio `<ConversationRelay>` reference, confirm attribute names, then write `twiml.ts` with XML escaping tests. (Req 10, design 4)
-- [ ] 3.6 `routes/twilioWebhooks.ts`: `POST /twilio/voice` (signature, rate limit, create call row, identify caller, choose flow, TwiML or spoken refusal). Mount in `app.ts`. Supertest tests for valid, invalid and missing signatures, pending account, unknown caller in demo and non-demo modes. (Req 4, 10.1)
-- [ ] 3.7 `RelayServer.ts`: `upgrade` handling for `/twilio/relay`, token check, 5 second `setup` deadline, message parsing, finalize once on close. Wire into `server/index.ts` without changing simulation startup. (Req 9.10, 10.1)
-- [ ] 3.8 `CallSession` skeleton: close the call row once, fixed greeting reply without a model. (Req 12)
-- [ ] 3.9 `scripts/relay-client.ts` text-only fake client, and session tests with it. (Req 13.2)
+- [x] 3.1 Add `twilio`, `ws`, `openai`, `@types/ws`. (Req 11.1) Installed `twilio` and `ws` (the `openai` package is added in phase 4).
+- [x] 3.2 Extend `server/config.ts` with the `twilio`, `openai` and `voiceAgent` blocks, `isTwilioConfigured()`, and a startup log of missing settings without printing values. Extend `.env.example` with names only. (Req 11.1, 11.2)
+- [x] 3.3 `relayProtocol.ts`: zod schemas for `setup`, `prompt`, `interrupt`, `dtmf`, `error`, and outgoing `text` and `end`. (Req 9)
+- [x] 3.4 `signature.ts` (wrap `twilio.validateRequest`, URL from `PUBLIC_BASE_URL`) and WS token helpers (HMAC, CallSid, account, flow, expiry). Tests including tampering and expiry. (Req 10.1)
+- [x] 3.5 Read the Twilio `<ConversationRelay>` reference, confirm attribute names, then write `twiml.ts` with XML escaping tests. (Req 10, design 4)
+- [x] 3.6 `routes/twilioWebhooks.ts`: `POST /twilio/voice` (signature, rate limit, create call row, identify caller, choose flow, TwiML or spoken refusal). Mount in `app.ts`. Supertest tests for valid, invalid and missing signatures, pending account, unknown caller in demo and non-demo modes. (Req 4, 10.1)
+- [x] 3.7 `RelayServer.ts`: `upgrade` handling for `/twilio/relay`, token check, 5 second `setup` deadline, message parsing, finalize once on close. Wire into `server/index.ts` without changing simulation startup. (Req 9.10, 10.1)
+- [x] 3.8 `CallSession` skeleton: close the call row once, fixed greeting reply without a model. (Req 12)
+- [x] 3.9 `scripts/relay-client.ts` text-only fake client, and session tests with it. (Req 13.2)
 - [ ] 3.10 `npm run dev:voice`: server plus `cloudflared` quick tunnel, print webhook URLs. (Req 11.3)
 - [ ] 3.11 (you) Set the Twilio number's voice webhook to `POST <tunnel>/twilio/voice`. Call from your registered phone and confirm you hear a greeting with your account name.
 
