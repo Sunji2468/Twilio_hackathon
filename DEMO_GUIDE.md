@@ -50,10 +50,10 @@ To show the real collector flow instead of simulated GPS:
 | `npm run demo:reset -- --yes` | Demo-created records: donations with `is_simulated = 1` that are not seed history, with their items, matches, reservations, pickups, tracking sessions, positions, notifications and activity; simulated calls; and their idempotency records | Restaurants, organizations, users, the seeded history, and every non-simulated record (real calls or donations from a Twilio integration) |
 | `POST /api/simulator/reset-demo-records` (`{"dryRun": true}` to preview) | Same as `demo:reset`, while the server is running | Same |
 | **Reset demo data** button in the Voice simulator (`POST /api/simulator/reset`) | **Everything**, real records included. Then re-seeds | Nothing |
-| `npm run seed -- --reset` | Deletes the database file and re-seeds | Nothing |
+| `npm run seed -- --reset` | Truncates every `rescuerelay_` table and re-seeds | Nothing |
 
 Notes:
-- `demo:reset` works on `DATABASE_PATH` (default `data/rescuerelay.db`). Stop the dev server first, or use the HTTP route while it runs. It never reuses IDs, so donation references keep counting up between runs.
+- `demo:reset` works on `DATABASE_URL` and can run while the server is up. Remote databases also need `ALLOW_REMOTE_RESET=true`. It never reuses IDs, so donation references keep counting up between runs.
 - The full reset and `seed --reset` are for development databases only. Never run them where real data matters.
 - The simulator routes, including both resets, are disabled when `NODE_ENV=production` unless `ENABLE_SIMULATOR=true`.
 

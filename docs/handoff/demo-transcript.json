@@ -1,7 +1,7 @@
 {
  "generatedBy": "scripts/demo-run.mjs",
  "base": "http://localhost:3079",
- "ranAt": "2026-12-20T21:51:04.060Z",
+ "ranAt": "2026-12-24T20:48:42.807Z",
  "note": "Pickup link tokens are redacted. All data is fictional and simulated.",
  "steps": [
   {
@@ -71,7 +71,7 @@
     "headers": {},
     "body": {
      "mode": "demo",
-     "time": "2026-12-21T04:02:00.000Z",
+     "time": "2026-12-25T04:02:00.000Z",
      "frozen": true
     }
    },
@@ -80,8 +80,8 @@
     "body": {
      "mode": "demo",
      "frozen": true,
-     "now": "2026-12-21T04:02:00.000Z",
-     "realNow": "2026-12-20T21:50:47.106Z"
+     "now": "2026-12-25T04:02:00.000Z",
+     "realNow": "2026-12-24T20:48:20.094Z"
     }
    }
   },
@@ -265,7 +265,7 @@
     "path": "/api/voice/incoming-call",
     "headers": {},
     "body": {
-     "eventId": "demo-inbound-mxwdr5tx-1",
+     "eventId": "demo-inbound-my21a9bc-1",
      "callerNumber": "(704) 555-0111",
      "simulated": true
     }
@@ -287,7 +287,7 @@
     "path": "/api/voice/donations",
     "headers": {},
     "body": {
-     "eventId": "demo-donation-mxwdr5tz-2",
+     "eventId": "demo-donation-my21a9dk-2",
      "callId": 1,
      "simulated": true,
      "donation": {
@@ -295,7 +295,7 @@
       "contactName": "Dana Whitfield",
       "contactPhone": "(704) 555-0111",
       "pickupAddress": "412 Maple St, Charlotte, NC (fictional)",
-      "pickupDeadline": "2026-12-21T05:00:00.000Z",
+      "pickupDeadline": "2026-12-25T05:00:00.000Z",
       "items": [
        {
         "name": "Roasted chicken with rice",
@@ -304,7 +304,7 @@
         "unit": "meals",
         "servings": 30,
         "packaging": "trays",
-        "preparedAt": "2026-12-21T03:02:00.000Z",
+        "preparedAt": "2026-12-25T03:02:00.000Z",
         "storageMethod": "hot_held",
         "handlingHistory": "Held hot since service (fictional demo data)",
         "allergenStatus": "listed",
@@ -319,7 +319,7 @@
         "unit": "meals",
         "servings": 15,
         "packaging": "containers",
-        "preparedAt": "2026-12-21T03:02:00.000Z",
+        "preparedAt": "2026-12-25T03:02:00.000Z",
         "storageMethod": "hot_held",
         "handlingHistory": "Held hot since service (fictional demo data)",
         "allergenStatus": "none",
@@ -346,7 +346,7 @@
       "available": 45,
       "remaining": 45
      },
-     "pickupDeadline": "2026-12-21T05:00:00.000Z",
+     "pickupDeadline": "2026-12-25T05:00:00.000Z",
      "simulated": true,
      "unmatchedReason": null,
      "reviewReasons": [],
@@ -373,6 +373,13 @@
        "acceptedQuantity": null
       },
       {
+       "organizationId": 2,
+       "name": "Hope Food Pantry",
+       "eligible": false,
+       "callStatus": "not_called",
+       "acceptedQuantity": null
+      },
+      {
        "organizationId": 1,
        "name": "Eastside Community Shelter",
        "eligible": false,
@@ -380,8 +387,15 @@
        "acceptedQuantity": null
       },
       {
-       "organizationId": 2,
-       "name": "Hope Food Pantry",
+       "organizationId": 12,
+       "name": "Demo Pantry (sandbox)",
+       "eligible": false,
+       "callStatus": "not_called",
+       "acceptedQuantity": null
+      },
+      {
+       "organizationId": 13,
+       "name": "Demo Shelter (sandbox)",
        "eligible": false,
        "callStatus": "not_called",
        "acceptedQuantity": null
@@ -397,7 +411,7 @@
     "path": "/api/voice/calls/1/conversation-completed",
     "headers": {},
     "body": {
-     "eventId": "demo-conv-mxwdr5u5-3",
+     "eventId": "demo-conv-my21aa0p-3",
      "summary": "45 hot meals, pickup by midnight."
     }
    },
@@ -429,7 +443,7 @@
        "rank": 1,
        "score": 77,
        "distanceMiles": 2.1,
-       "estimatedArrival": "2026-12-21T04:19:02.400Z",
+       "estimatedArrival": "2026-12-25T04:19:02.400Z",
        "callStatus": "not_called",
        "explanation": "This organization is approximately 2.1 miles away (straight-line, simulated), accepts the listed food categories, has capacity for up to 40 units, is currently open. Estimated arrival 11:19 PM (planning estimate, not a guarantee).",
        "distanceNote": "Straight-line estimate, not driving distance"
@@ -441,7 +455,7 @@
        "rank": 2,
        "score": 72,
        "distanceMiles": 2.3,
-       "estimatedArrival": "2026-12-21T04:19:31.200Z",
+       "estimatedArrival": "2026-12-25T04:19:31.200Z",
        "callStatus": "not_called",
        "explanation": "This organization is approximately 2.3 miles away (straight-line, simulated), accepts the listed food categories, has capacity for up to 30 units, is currently open. Estimated arrival 11:19 PM (planning estimate, not a guarantee).",
        "distanceNote": "Straight-line estimate, not driving distance"
@@ -453,7 +467,7 @@
        "rank": 3,
        "score": 53,
        "distanceMiles": 3.4,
-       "estimatedArrival": "2026-12-21T04:30:09.600Z",
+       "estimatedArrival": "2026-12-25T04:30:09.600Z",
        "callStatus": "not_called",
        "explanation": "This organization is approximately 3.4 miles away (straight-line, simulated), accepts the listed food categories, has capacity for up to 30 units, is available for after-hours pickup. Estimated arrival 11:30 PM (planning estimate, not a guarantee).",
        "distanceNote": "Straight-line estimate, not driving distance"
@@ -469,7 +483,7 @@
     "path": "/api/voice/calls/outbound",
     "headers": {},
     "body": {
-     "eventId": "demo-out-mxwdr5u8-4",
+     "eventId": "demo-out-my21aa36-4",
      "donationId": 18,
      "organizationId": 3
     }
@@ -490,7 +504,7 @@
     "path": "/api/voice/calls/2/status",
     "headers": {},
     "body": {
-     "eventId": "demo-st-mxwdr5ua-5",
+     "eventId": "demo-st-my21aaay-5",
      "status": "ringing"
     }
    },
@@ -510,7 +524,7 @@
     "path": "/api/voice/calls/2/status",
     "headers": {},
     "body": {
-     "eventId": "demo-st-mxwdr5ub-6",
+     "eventId": "demo-st-my21aadg-6",
      "status": "in_progress"
     }
    },
@@ -530,7 +544,7 @@
     "path": "/api/voice/responses",
     "headers": {},
     "body": {
-     "eventId": "demo-resp-mxwdr5uc-7",
+     "eventId": "demo-resp-my21aah8-7",
      "donationId": 18,
      "organizationId": 3,
      "callId": 2,
@@ -556,7 +570,7 @@
     "path": "/api/voice/calls/2/summary",
     "headers": {},
     "body": {
-     "eventId": "demo-sum-mxwdr5uf-8",
+     "eventId": "demo-sum-my21aali-8",
      "summary": "Declined: no_transportation.",
      "structuredResponse": {
       "outcome": "declined",
@@ -579,7 +593,7 @@
     "path": "/api/voice/calls/2/status",
     "headers": {},
     "body": {
-     "eventId": "demo-st-mxwdr5ug-9",
+     "eventId": "demo-st-my21aamu-9",
      "status": "completed"
     }
    },
@@ -599,7 +613,7 @@
     "path": "/api/voice/calls/outbound",
     "headers": {},
     "body": {
-     "eventId": "demo-out-mxwdr5uh-10",
+     "eventId": "demo-out-my21aanz-10",
      "donationId": 18,
      "organizationId": 4
     }
@@ -620,7 +634,7 @@
     "path": "/api/voice/calls/3/status",
     "headers": {},
     "body": {
-     "eventId": "demo-st-mxwdr5uh-11",
+     "eventId": "demo-st-my21aapv-11",
      "status": "ringing"
     }
    },
@@ -640,7 +654,7 @@
     "path": "/api/voice/calls/3/status",
     "headers": {},
     "body": {
-     "eventId": "demo-st-mxwdr5ui-12",
+     "eventId": "demo-st-my21aart-12",
      "status": "in_progress"
     }
    },
@@ -660,7 +674,7 @@
     "path": "/api/voice/responses",
     "headers": {},
     "body": {
-     "eventId": "demo-resp-mxwdr5uj-13",
+     "eventId": "demo-resp-my21aatu-13",
      "donationId": 18,
      "organizationId": 4,
      "callId": 3,
@@ -668,7 +682,7 @@
      "outcome": "partial",
      "quantity": 25,
      "handlingConfirmed": true,
-     "estimatedPickupAt": "2026-12-21T04:20:00.000Z",
+     "estimatedPickupAt": "2026-12-25T04:20:00.000Z",
      "pickupContact": "Dispatch desk"
     }
    },
@@ -679,7 +693,7 @@
      "outcome": "partial",
      "reservationId": 13,
      "pickupId": 13,
-     "confirmationCode": "FBCJBE",
+     "confirmationCode": "QVVG7N",
      "acceptedQuantity": 25,
      "availableAfter": 20
     }
@@ -692,7 +706,7 @@
     "path": "/api/voice/calls/3/summary",
     "headers": {},
     "body": {
-     "eventId": "demo-sum-mxwdr5uk-14",
+     "eventId": "demo-sum-my21ab11-14",
      "summary": "Accepted part: 25 meals.",
      "structuredResponse": {
       "outcome": "partial",
@@ -715,7 +729,7 @@
     "path": "/api/voice/calls/3/status",
     "headers": {},
     "body": {
-     "eventId": "demo-st-mxwdr5ul-15",
+     "eventId": "demo-st-my21ab36-15",
      "status": "completed"
     }
    },
@@ -735,7 +749,7 @@
     "path": "/api/voice/calls/outbound",
     "headers": {},
     "body": {
-     "eventId": "demo-out-mxwdr5um-16",
+     "eventId": "demo-out-my21ab7o-16",
      "donationId": 18,
      "organizationId": 5
     }
@@ -756,7 +770,7 @@
     "path": "/api/voice/calls/4/status",
     "headers": {},
     "body": {
-     "eventId": "demo-st-mxwdr5um-17",
+     "eventId": "demo-st-my21abdf-17",
      "status": "ringing"
     }
    },
@@ -776,7 +790,7 @@
     "path": "/api/voice/calls/4/status",
     "headers": {},
     "body": {
-     "eventId": "demo-st-mxwdr5un-18",
+     "eventId": "demo-st-my21abg3-18",
      "status": "in_progress"
     }
    },
@@ -796,7 +810,7 @@
     "path": "/api/voice/responses",
     "headers": {},
     "body": {
-     "eventId": "demo-resp-mxwdr5uo-19",
+     "eventId": "demo-resp-my21abk0-19",
      "donationId": 18,
      "organizationId": 5,
      "callId": 4,
@@ -804,7 +818,7 @@
      "outcome": "accepted",
      "quantity": 20,
      "handlingConfirmed": true,
-     "estimatedPickupAt": "2026-12-21T04:30:00.000Z",
+     "estimatedPickupAt": "2026-12-25T04:30:00.000Z",
      "pickupContact": "Night lead"
     }
    },
@@ -815,7 +829,7 @@
      "outcome": "accepted",
      "reservationId": 14,
      "pickupId": 14,
-     "confirmationCode": "CBRBGW",
+     "confirmationCode": "9RHDNP",
      "acceptedQuantity": 20,
      "availableAfter": 0
     }
@@ -828,7 +842,7 @@
     "path": "/api/voice/calls/4/summary",
     "headers": {},
     "body": {
-     "eventId": "demo-sum-mxwdr5up-20",
+     "eventId": "demo-sum-my21abpr-20",
      "summary": "Accepted: 20 meals.",
      "structuredResponse": {
       "outcome": "accepted",
@@ -851,7 +865,7 @@
     "path": "/api/voice/calls/4/status",
     "headers": {},
     "body": {
-     "eventId": "demo-st-mxwdr5up-21",
+     "eventId": "demo-st-my21abs2-21",
      "status": "completed"
     }
    },
@@ -871,7 +885,7 @@
     "path": "/api/voice/pickups/confirm",
     "headers": {},
     "body": {
-     "eventId": "demo-confirm-mxwdr5uq-22",
+     "eventId": "demo-confirm-my21abt2-22",
      "pickupId": 13
     }
    },
@@ -881,7 +895,7 @@
      "duplicate": false,
      "pickupId": 13,
      "status": "confirmed",
-     "confirmationCode": "FBCJBE"
+     "confirmationCode": "QVVG7N"
     }
    }
   },
@@ -892,7 +906,7 @@
     "path": "/api/voice/pickups/confirm",
     "headers": {},
     "body": {
-     "eventId": "demo-confirm-mxwdr5ur-23",
+     "eventId": "demo-confirm-my21abuj-23",
      "pickupId": 14
     }
    },
@@ -902,7 +916,7 @@
      "duplicate": false,
      "pickupId": 14,
      "status": "confirmed",
-     "confirmationCode": "CBRBGW"
+     "confirmationCode": "9RHDNP"
     }
    }
   },
@@ -913,7 +927,7 @@
     "path": "/api/voice/pickups/link",
     "headers": {},
     "body": {
-     "eventId": "demo-link-mxwdr5us-24",
+     "eventId": "demo-link-my21abww-24",
      "pickupId": 13
     }
    },
@@ -922,7 +936,7 @@
     "body": {
      "duplicate": false,
      "sessionId": 1,
-     "expiresAt": "2026-12-21T09:50:47.141Z",
+     "expiresAt": "2026-12-25T08:48:23.548Z",
      "token": "rrp_<redacted>",
      "path": "/collect#rrp_<redacted>",
      "delivery": "not_sent",
@@ -937,7 +951,7 @@
     "path": "/api/voice/pickups/link",
     "headers": {},
     "body": {
-     "eventId": "demo-link-mxwdr5ut-25",
+     "eventId": "demo-link-my21abzp-25",
      "pickupId": 14
     }
    },
@@ -946,7 +960,7 @@
     "body": {
      "duplicate": false,
      "sessionId": 2,
-     "expiresAt": "2026-12-21T09:50:47.141Z",
+     "expiresAt": "2026-12-25T08:48:23.638Z",
      "token": "rrp_<redacted>",
      "path": "/collect#rrp_<redacted>",
      "delivery": "not_sent",
@@ -981,8 +995,9 @@
       "available": 0,
       "remaining": 45
      },
-     "pickupDeadline": "2026-12-21T05:00:00.000Z",
-     "createdAt": "2026-12-21T04:02:00.000Z",
+     "pickupWindowStart": null,
+     "pickupDeadline": "2026-12-25T05:00:00.000Z",
+     "createdAt": "2026-12-25T04:02:00.000Z",
      "completedAt": null,
      "items": [
       {
@@ -994,7 +1009,7 @@
        "unit": "meals",
        "servings": 30,
        "packaging": "trays",
-       "preparedAt": "2026-12-21T03:02:00.000Z",
+       "preparedAt": "2026-12-25T03:02:00.000Z",
        "storageMethod": "hot_held",
        "handlingHistory": "Held hot since service (fictional demo data)",
        "allergenStatus": "listed",
@@ -1011,7 +1026,7 @@
        "unit": "meals",
        "servings": 15,
        "packaging": "containers",
-       "preparedAt": "2026-12-21T03:02:00.000Z",
+       "preparedAt": "2026-12-25T03:02:00.000Z",
        "storageMethod": "hot_held",
        "handlingHistory": "Held hot since service (fictional demo data)",
        "allergenStatus": "none",
@@ -1034,8 +1049,54 @@
      },
      "matches": [
       {
-       "organizationId": 1,
+       "organizationId": 12,
        "label": "A",
+       "name": "Demo Pantry (sandbox)",
+       "orgType": "food_bank",
+       "lat": 35.224000000000004,
+       "lon": -80.841,
+       "distanceMiles": 0.7,
+       "eligible": false,
+       "rank": null,
+       "score": null,
+       "scoreBreakdown": null,
+       "exclusionCodes": [
+        "NO_CALL_CONSENT"
+       ],
+       "explanation": "Excluded: this organization is approximately 0.7 miles away (straight-line, simulated) and has not consented to automated donation calls.",
+       "estimatedArrival": "2026-12-25T04:08:35.265Z",
+       "callStatus": "not_called",
+       "responseReason": null,
+       "acceptedQuantity": null,
+       "lastCallId": null,
+       "searchRadiusMiles": 5
+      },
+      {
+       "organizationId": 13,
+       "label": "B",
+       "name": "Demo Shelter (sandbox)",
+       "orgType": "shelter",
+       "lat": 35.203,
+       "lon": -80.837,
+       "distanceMiles": 0.9,
+       "eligible": false,
+       "rank": null,
+       "score": null,
+       "scoreBreakdown": null,
+       "exclusionCodes": [
+        "NO_CALL_CONSENT"
+       ],
+       "explanation": "Excluded: this organization is approximately 0.9 miles away (straight-line, simulated) and has not consented to automated donation calls.",
+       "estimatedArrival": "2026-12-25T04:09:15.957Z",
+       "callStatus": "not_called",
+       "responseReason": null,
+       "acceptedQuantity": null,
+       "lastCallId": null,
+       "searchRadiusMiles": 5
+      },
+      {
+       "organizationId": 1,
+       "label": "C",
        "name": "Eastside Community Shelter",
        "orgType": "shelter",
        "lat": 35.230040335806024,
@@ -1049,7 +1110,7 @@
         "CLOSED"
        ],
        "explanation": "Excluded: this organization is approximately 1.2 miles away (straight-line, simulated) and is closed at the estimated arrival time and does not offer after-hours pickup.",
-       "estimatedArrival": "2026-12-21T04:14:52.800Z",
+       "estimatedArrival": "2026-12-25T04:14:52.800Z",
        "callStatus": "not_called",
        "responseReason": null,
        "acceptedQuantity": null,
@@ -1058,7 +1119,7 @@
       },
       {
        "organizationId": 2,
-       "label": "B",
+       "label": "D",
        "name": "Hope Food Pantry",
        "orgType": "food_bank",
        "lat": 35.20608619543357,
@@ -1073,7 +1134,7 @@
         "STORAGE_INCOMPATIBLE"
        ],
        "explanation": "Excluded: this organization is approximately 1.8 miles away (straight-line, simulated) and does not accept one or more of the listed food categories; lacks the storage required for one or more items.",
-       "estimatedArrival": "2026-12-21T04:16:19.200Z",
+       "estimatedArrival": "2026-12-25T04:16:19.200Z",
        "callStatus": "not_called",
        "responseReason": null,
        "acceptedQuantity": null,
@@ -1082,7 +1143,7 @@
       },
       {
        "organizationId": 3,
-       "label": "C",
+       "label": "E",
        "name": "Westside Community Kitchen",
        "orgType": "community_kitchen",
        "lat": 35.18643894162863,
@@ -1100,7 +1161,7 @@
        },
        "exclusionCodes": [],
        "explanation": "This organization is approximately 2.1 miles away (straight-line, simulated), accepts the listed food categories, has capacity for up to 40 units, is currently open. Estimated arrival 11:19 PM (planning estimate, not a guarantee).",
-       "estimatedArrival": "2026-12-21T04:19:02.400Z",
+       "estimatedArrival": "2026-12-25T04:19:02.400Z",
        "callStatus": "declined",
        "responseReason": "No transportation available",
        "acceptedQuantity": null,
@@ -1109,7 +1170,7 @@
       },
       {
        "organizationId": 4,
-       "label": "D",
+       "label": "F",
        "name": "Night Outreach Collective",
        "orgType": "nonprofit",
        "lat": 35.226379117500755,
@@ -1127,7 +1188,7 @@
        },
        "exclusionCodes": [],
        "explanation": "This organization is approximately 2.3 miles away (straight-line, simulated), accepts the listed food categories, has capacity for up to 30 units, is currently open. Estimated arrival 11:19 PM (planning estimate, not a guarantee).",
-       "estimatedArrival": "2026-12-21T04:19:31.200Z",
+       "estimatedArrival": "2026-12-25T04:19:31.200Z",
        "callStatus": "partial",
        "responseReason": null,
        "acceptedQuantity": 25,
@@ -1136,7 +1197,7 @@
       },
       {
        "organizationId": 5,
-       "label": "E",
+       "label": "G",
        "name": "Helping Hands Network",
        "orgType": "volunteer_network",
        "lat": 35.261238890239575,
@@ -1154,7 +1215,7 @@
        },
        "exclusionCodes": [],
        "explanation": "This organization is approximately 3.4 miles away (straight-line, simulated), accepts the listed food categories, has capacity for up to 30 units, is available for after-hours pickup. Estimated arrival 11:30 PM (planning estimate, not a guarantee).",
-       "estimatedArrival": "2026-12-21T04:30:09.600Z",
+       "estimatedArrival": "2026-12-25T04:30:09.600Z",
        "callStatus": "accepted",
        "responseReason": null,
        "acceptedQuantity": 20,
@@ -1174,8 +1235,8 @@
        "releaseReason": null,
        "pickupId": 13,
        "pickupStatus": "confirmed",
-       "confirmationCode": "FBCJBE",
-       "estimatedPickupAt": "2026-12-21T04:20:00.000Z",
+       "confirmationCode": "QVVG7N",
+       "estimatedPickupAt": "2026-12-25T04:20:00.000Z",
        "pickupContact": "Dispatch desk",
        "cancelReason": null,
        "handoverConfirmedAt": null,
@@ -1192,8 +1253,8 @@
        "releaseReason": null,
        "pickupId": 14,
        "pickupStatus": "confirmed",
-       "confirmationCode": "CBRBGW",
-       "estimatedPickupAt": "2026-12-21T04:30:00.000Z",
+       "confirmationCode": "9RHDNP",
+       "estimatedPickupAt": "2026-12-25T04:30:00.000Z",
        "pickupContact": "Night lead",
        "cancelReason": null,
        "handoverConfirmedAt": null,
@@ -1210,8 +1271,8 @@
        "restaurantId": 1,
        "organizationId": null,
        "status": "completed",
-       "startedAt": "2026-12-21T04:02:00.000Z",
-       "endedAt": "2026-12-21T04:02:00.000Z",
+       "startedAt": "2026-12-25T04:02:00.000Z",
+       "endedAt": "2026-12-25T04:02:00.000Z",
        "summary": "45 hot meals, pickup by midnight.",
        "structuredResponse": null,
        "acceptedQuantity": null,
@@ -1230,8 +1291,8 @@
        "restaurantId": null,
        "organizationId": 3,
        "status": "completed",
-       "startedAt": "2026-12-21T04:02:00.000Z",
-       "endedAt": "2026-12-21T04:02:00.000Z",
+       "startedAt": "2026-12-25T04:02:00.000Z",
+       "endedAt": "2026-12-25T04:02:00.000Z",
        "summary": "Declined: no_transportation.",
        "structuredResponse": {
         "outcome": "declined",
@@ -1242,7 +1303,7 @@
        "failureReason": "No transportation available",
        "simulated": true,
        "provider": "mock",
-       "externalCallId": "SIM-daaad553"
+       "externalCallId": "SIM-bfd05978"
       },
       {
        "id": 3,
@@ -1253,19 +1314,19 @@
        "restaurantId": null,
        "organizationId": 4,
        "status": "completed",
-       "startedAt": "2026-12-21T04:02:00.000Z",
-       "endedAt": "2026-12-21T04:02:00.000Z",
+       "startedAt": "2026-12-25T04:02:00.000Z",
+       "endedAt": "2026-12-25T04:02:00.000Z",
        "summary": "Accepted part: 25 meals.",
        "structuredResponse": {
         "outcome": "partial",
         "quantity": 25
        },
        "acceptedQuantity": 25,
-       "estimatedPickupAt": "2026-12-21T04:20:00.000Z",
+       "estimatedPickupAt": "2026-12-25T04:20:00.000Z",
        "failureReason": null,
        "simulated": true,
        "provider": "mock",
-       "externalCallId": "SIM-6ab97fef"
+       "externalCallId": "SIM-ed81a089"
       },
       {
        "id": 4,
@@ -1276,19 +1337,19 @@
        "restaurantId": null,
        "organizationId": 5,
        "status": "completed",
-       "startedAt": "2026-12-21T04:02:00.000Z",
-       "endedAt": "2026-12-21T04:02:00.000Z",
+       "startedAt": "2026-12-25T04:02:00.000Z",
+       "endedAt": "2026-12-25T04:02:00.000Z",
        "summary": "Accepted: 20 meals.",
        "structuredResponse": {
         "outcome": "accepted",
         "quantity": 20
        },
        "acceptedQuantity": 20,
-       "estimatedPickupAt": "2026-12-21T04:30:00.000Z",
+       "estimatedPickupAt": "2026-12-25T04:30:00.000Z",
        "failureReason": null,
        "simulated": true,
        "provider": "mock",
-       "externalCallId": "SIM-881bf5c5"
+       "externalCallId": "SIM-d20cc16d"
       }
      ],
      "activity": [
@@ -1296,7 +1357,7 @@
        "id": 47,
        "type": "call.inbound_received",
        "donationId": 18,
-       "at": "2026-12-21T04:02:00.000Z",
+       "at": "2026-12-25T04:02:00.000Z",
        "actor": "Voice agent",
        "message": "Restaurant call received from Maple Street Kitchen.",
        "data": {
@@ -1309,7 +1370,7 @@
        "id": 48,
        "type": "donation.created",
        "donationId": 18,
-       "at": "2026-12-21T04:02:00.000Z",
+       "at": "2026-12-25T04:02:00.000Z",
        "actor": "Voice agent",
        "message": "Donation information collected: 45 meals registered for pickup before 12:00 AM.",
        "data": {
@@ -1324,12 +1385,12 @@
        "id": 49,
        "type": "matching.completed",
        "donationId": 18,
-       "at": "2026-12-21T04:02:00.000Z",
+       "at": "2026-12-25T04:02:00.000Z",
        "actor": "RescueRelay matching",
-       "message": "Matching completed: 3 eligible organizations identified. 2 excluded.",
+       "message": "Matching completed: 3 eligible organizations identified. 4 excluded.",
        "data": {
         "eligible": 3,
-        "excluded": 2,
+        "excluded": 4,
         "radiusMiles": 5
        },
        "simulated": true
@@ -1338,7 +1399,7 @@
        "id": 50,
        "type": "call.outbound_initiated",
        "donationId": 18,
-       "at": "2026-12-21T04:02:00.000Z",
+       "at": "2026-12-25T04:02:00.000Z",
        "actor": "Voice agent",
        "message": "Calling Westside Community Kitchen (simulated call).",
        "data": {
@@ -1351,7 +1412,7 @@
        "id": 51,
        "type": "call.ringing",
        "donationId": 18,
-       "at": "2026-12-21T04:02:00.000Z",
+       "at": "2026-12-25T04:02:00.000Z",
        "actor": "Voice agent",
        "message": "Westside Community Kitchen is ringing.",
        "data": {
@@ -1363,7 +1424,7 @@
        "id": 52,
        "type": "call.answered",
        "donationId": 18,
-       "at": "2026-12-21T04:02:00.000Z",
+       "at": "2026-12-25T04:02:00.000Z",
        "actor": "Voice agent",
        "message": "Westside Community Kitchen answered.",
        "data": {
@@ -1375,7 +1436,7 @@
        "id": 53,
        "type": "call.declined",
        "donationId": 18,
-       "at": "2026-12-21T04:02:00.000Z",
+       "at": "2026-12-25T04:02:00.000Z",
        "actor": "Voice agent",
        "message": "Westside Community Kitchen declined: No transportation available.",
        "data": {
@@ -1391,7 +1452,7 @@
        "id": 54,
        "type": "call.summary_added",
        "donationId": 18,
-       "at": "2026-12-21T04:02:00.000Z",
+       "at": "2026-12-25T04:02:00.000Z",
        "actor": "Voice agent",
        "message": "Call summary added for Westside Community Kitchen.",
        "data": {
@@ -1403,7 +1464,7 @@
        "id": 55,
        "type": "call.outbound_initiated",
        "donationId": 18,
-       "at": "2026-12-21T04:02:00.000Z",
+       "at": "2026-12-25T04:02:00.000Z",
        "actor": "Voice agent",
        "message": "Calling Night Outreach Collective (simulated call).",
        "data": {
@@ -1416,7 +1477,7 @@
        "id": 56,
        "type": "call.ringing",
        "donationId": 18,
-       "at": "2026-12-21T04:02:00.000Z",
+       "at": "2026-12-25T04:02:00.000Z",
        "actor": "Voice agent",
        "message": "Night Outreach Collective is ringing.",
        "data": {
@@ -1428,7 +1489,7 @@
        "id": 57,
        "type": "call.answered",
        "donationId": 18,
-       "at": "2026-12-21T04:02:00.000Z",
+       "at": "2026-12-25T04:02:00.000Z",
        "actor": "Voice agent",
        "message": "Night Outreach Collective answered.",
        "data": {
@@ -1440,15 +1501,15 @@
        "id": 58,
        "type": "reservation.created",
        "donationId": 18,
-       "at": "2026-12-21T04:02:00.000Z",
+       "at": "2026-12-25T04:02:00.000Z",
        "actor": "Voice agent",
        "message": "Night Outreach Collective reserved 25 unit(s). Awaiting restaurant confirmation.",
        "data": {
         "organizationId": 4,
         "reservationId": 13,
         "quantity": 25,
-        "expiresAt": "2026-12-21T04:32:00.000Z",
-        "estimatedPickupAt": "2026-12-21T04:20:00.000Z"
+        "expiresAt": "2026-12-25T04:32:00.000Z",
+        "estimatedPickupAt": "2026-12-25T04:20:00.000Z"
        },
        "simulated": true
       },
@@ -1456,14 +1517,14 @@
        "id": 59,
        "type": "call.partial_accepted",
        "donationId": 18,
-       "at": "2026-12-21T04:02:00.000Z",
+       "at": "2026-12-25T04:02:00.000Z",
        "actor": "Voice agent",
        "message": "Night Outreach Collective accepted part of the donation: 25 unit(s).",
        "data": {
         "organizationId": 4,
         "callId": 3,
         "quantity": 25,
-        "estimatedPickupAt": "2026-12-21T04:20:00.000Z",
+        "estimatedPickupAt": "2026-12-25T04:20:00.000Z",
         "channel": "voice"
        },
        "simulated": true
@@ -1472,7 +1533,7 @@
        "id": 60,
        "type": "call.summary_added",
        "donationId": 18,
-       "at": "2026-12-21T04:02:00.000Z",
+       "at": "2026-12-25T04:02:00.000Z",
        "actor": "Voice agent",
        "message": "Call summary added for Night Outreach Collective.",
        "data": {
@@ -1484,7 +1545,7 @@
        "id": 61,
        "type": "call.outbound_initiated",
        "donationId": 18,
-       "at": "2026-12-21T04:02:00.000Z",
+       "at": "2026-12-25T04:02:00.000Z",
        "actor": "Voice agent",
        "message": "Calling Helping Hands Network (simulated call).",
        "data": {
@@ -1497,7 +1558,7 @@
        "id": 62,
        "type": "call.ringing",
        "donationId": 18,
-       "at": "2026-12-21T04:02:00.000Z",
+       "at": "2026-12-25T04:02:00.000Z",
        "actor": "Voice agent",
        "message": "Helping Hands Network is ringing.",
        "data": {
@@ -1509,7 +1570,7 @@
        "id": 63,
        "type": "call.answered",
        "donationId": 18,
-       "at": "2026-12-21T04:02:00.000Z",
+       "at": "2026-12-25T04:02:00.000Z",
        "actor": "Voice agent",
        "message": "Helping Hands Network answered.",
        "data": {
@@ -1521,15 +1582,15 @@
        "id": 64,
        "type": "reservation.created",
        "donationId": 18,
-       "at": "2026-12-21T04:02:00.000Z",
+       "at": "2026-12-25T04:02:00.000Z",
        "actor": "Voice agent",
        "message": "Helping Hands Network reserved 20 unit(s). Awaiting restaurant confirmation.",
        "data": {
         "organizationId": 5,
         "reservationId": 14,
         "quantity": 20,
-        "expiresAt": "2026-12-21T04:32:00.000Z",
-        "estimatedPickupAt": "2026-12-21T04:30:00.000Z"
+        "expiresAt": "2026-12-25T04:32:00.000Z",
+        "estimatedPickupAt": "2026-12-25T04:30:00.000Z"
        },
        "simulated": true
       },
@@ -1537,14 +1598,14 @@
        "id": 65,
        "type": "call.accepted",
        "donationId": 18,
-       "at": "2026-12-21T04:02:00.000Z",
+       "at": "2026-12-25T04:02:00.000Z",
        "actor": "Voice agent",
        "message": "Helping Hands Network accepted: 20 unit(s).",
        "data": {
         "organizationId": 5,
         "callId": 4,
         "quantity": 20,
-        "estimatedPickupAt": "2026-12-21T04:30:00.000Z",
+        "estimatedPickupAt": "2026-12-25T04:30:00.000Z",
         "channel": "voice"
        },
        "simulated": true
@@ -1553,7 +1614,7 @@
        "id": 66,
        "type": "call.summary_added",
        "donationId": 18,
-       "at": "2026-12-21T04:02:00.000Z",
+       "at": "2026-12-25T04:02:00.000Z",
        "actor": "Voice agent",
        "message": "Call summary added for Helping Hands Network.",
        "data": {
@@ -1565,7 +1626,7 @@
        "id": 67,
        "type": "reservation.confirmed",
        "donationId": 18,
-       "at": "2026-12-21T04:02:00.000Z",
+       "at": "2026-12-25T04:02:00.000Z",
        "actor": "Voice agent",
        "message": "Pickup assignment confirmed for Night Outreach Collective: 25 unit(s).",
        "data": {
@@ -1579,7 +1640,7 @@
        "id": 68,
        "type": "reservation.confirmed",
        "donationId": 18,
-       "at": "2026-12-21T04:02:00.000Z",
+       "at": "2026-12-25T04:02:00.000Z",
        "actor": "Voice agent",
        "message": "Pickup assignment confirmed for Helping Hands Network: 20 unit(s).",
        "data": {
@@ -1593,7 +1654,7 @@
        "id": 69,
        "type": "tracking.link_issued",
        "donationId": 18,
-       "at": "2026-12-21T04:02:00.000Z",
+       "at": "2026-12-25T04:02:00.000Z",
        "actor": "Voice agent",
        "message": "Pickup link issued for Night Outreach Collective. Location is shared only if the collector opts in.",
        "data": {
@@ -1607,7 +1668,7 @@
        "id": 70,
        "type": "tracking.link_issued",
        "donationId": 18,
-       "at": "2026-12-21T04:02:00.000Z",
+       "at": "2026-12-25T04:02:00.000Z",
        "actor": "Voice agent",
        "message": "Pickup link issued for Helping Hands Network. Location is shared only if the collector opts in.",
        "data": {
@@ -1622,8 +1683,8 @@
      "specialHandling": null,
      "notes": "Scripted demonstration",
      "searchRadiusMiles": 5,
-     "firstMatchAt": "2026-12-21T04:02:00.000Z",
-     "now": "2026-12-21T04:02:00.000Z",
+     "firstMatchAt": "2026-12-25T04:02:00.000Z",
+     "now": "2026-12-25T04:02:00.000Z",
      "distanceNote": "All distances are straight-line (Haversine) estimates on simulated coordinates, not driving distances."
     }
    }
@@ -1659,7 +1720,7 @@
    "response": {
     "status": 202,
     "body": {
-     "acceptedAt": "2026-12-20T21:50:47.146Z",
+     "acceptedAt": "2026-12-24T20:48:24.527Z",
      "nextInMs": 5000
     }
    }
@@ -1679,7 +1740,7 @@
    "response": {
     "status": 202,
     "body": {
-     "acceptedAt": "2026-12-20T21:50:49.256Z",
+     "acceptedAt": "2026-12-24T20:48:26.841Z",
      "nextInMs": 5000
     }
    }
@@ -1699,7 +1760,7 @@
    "response": {
     "status": 202,
     "body": {
-     "acceptedAt": "2026-12-20T21:50:51.369Z",
+     "acceptedAt": "2026-12-24T20:48:29.011Z",
      "nextInMs": 5000
     }
    }
@@ -1719,7 +1780,7 @@
    "response": {
     "status": 202,
     "body": {
-     "acceptedAt": "2026-12-20T21:50:53.480Z",
+     "acceptedAt": "2026-12-24T20:48:31.190Z",
      "nextInMs": 5000
     }
    }
@@ -1739,7 +1800,7 @@
    "response": {
     "status": 202,
     "body": {
-     "acceptedAt": "2026-12-20T21:50:55.588Z",
+     "acceptedAt": "2026-12-24T20:48:33.323Z",
      "nextInMs": 5000
     }
    }
@@ -1759,7 +1820,7 @@
    "response": {
     "status": 202,
     "body": {
-     "acceptedAt": "2026-12-20T21:50:57.699Z",
+     "acceptedAt": "2026-12-24T20:48:35.464Z",
      "nextInMs": 5000
     }
    }
@@ -1779,7 +1840,7 @@
    "response": {
     "status": 202,
     "body": {
-     "acceptedAt": "2026-12-20T21:50:59.810Z",
+     "acceptedAt": "2026-12-24T20:48:37.633Z",
      "nextInMs": 5000
     }
    }
@@ -1799,7 +1860,7 @@
    "response": {
     "status": 202,
     "body": {
-     "acceptedAt": "2026-12-20T21:51:01.920Z",
+     "acceptedAt": "2026-12-24T20:48:39.821Z",
      "nextInMs": 5000
     }
    }
@@ -1827,7 +1888,7 @@
       "sessionStatus": "active",
       "gpsState": "ok",
       "simulated": true,
-      "consentAt": "2026-12-20T21:50:47.145Z",
+      "consentAt": "2026-12-24T20:48:24.476Z",
       "endedReason": null,
       "position": {
        "lat": 35.215,
@@ -1835,53 +1896,53 @@
        "accuracyM": 8,
        "heading": null,
        "speedMps": null,
-       "recordedAt": "2026-12-20T21:51:01.920Z",
-       "receivedAt": "2026-12-20T21:51:01.920Z",
+       "recordedAt": "2026-12-24T20:48:39.821Z",
+       "receivedAt": "2026-12-24T20:48:39.821Z",
        "source": "simulated"
       },
       "trail": [
        [
         35.226379117500755,
         -80.8832925930079,
-        "2026-12-20T21:50:47.146Z"
+        "2026-12-24T20:48:24.527Z"
        ],
        [
         35.22475352928636,
         -80.87782222257819,
-        "2026-12-20T21:50:49.256Z"
+        "2026-12-24T20:48:26.841Z"
        ],
        [
         35.22312794107197,
         -80.8723518521485,
-        "2026-12-20T21:50:51.369Z"
+        "2026-12-24T20:48:29.011Z"
        ],
        [
         35.22150235285758,
         -80.86688148171879,
-        "2026-12-20T21:50:53.480Z"
+        "2026-12-24T20:48:31.190Z"
        ],
        [
         35.21987676464318,
         -80.8614111112891,
-        "2026-12-20T21:50:55.588Z"
+        "2026-12-24T20:48:33.323Z"
        ],
        [
         35.21825117642879,
         -80.8559407408594,
-        "2026-12-20T21:50:57.699Z"
+        "2026-12-24T20:48:35.464Z"
        ],
        [
         35.2166255882144,
         -80.8504703704297,
-        "2026-12-20T21:50:59.810Z"
+        "2026-12-24T20:48:37.633Z"
        ],
        [
         35.215,
         -80.845,
-        "2026-12-20T21:51:01.920Z"
+        "2026-12-24T20:48:39.821Z"
        ]
       ],
-      "statedEta": "2026-12-21T04:20:00.000Z",
+      "statedEta": "2026-12-25T04:20:00.000Z",
       "route": {
        "provider": "mock",
        "simulated": true,
@@ -1897,10 +1958,10 @@
        ],
        "distanceMeters": 4744,
        "durationSeconds": 587,
-       "computedAt": "2026-12-20T21:50:47.147Z",
+       "computedAt": "2026-12-24T20:48:24.551Z",
        "remainingMeters": 0,
        "remainingSeconds": 0,
-       "etaAt": "2026-12-20T21:51:01.920Z",
+       "etaAt": "2026-12-24T20:48:39.821Z",
        "deviationMeters": 0,
        "offRoute": false,
        "recalculations": 0
@@ -1916,7 +1977,7 @@
        "lat": 35.215,
        "lon": -80.845
       },
-      "serverNow": "2026-12-20T21:51:04.031Z"
+      "serverNow": "2026-12-24T20:48:42.059Z"
      }
     }
    }
@@ -1938,14 +1999,14 @@
      "sessionStatus": "created",
      "consentAt": null,
      "simulated": false,
-     "expiresAt": "2026-12-21T09:50:47.141Z",
+     "expiresAt": "2026-12-25T08:48:23.638Z",
      "pickup": {
       "id": 14,
       "status": "confirmed",
       "quantity": 20,
       "unit": "meals",
-      "confirmationCode": "CBRBGW",
-      "estimatedPickupAt": "2026-12-21T04:30:00.000Z"
+      "confirmationCode": "9RHDNP",
+      "estimatedPickupAt": "2026-12-25T04:30:00.000Z"
      },
      "organization": {
       "id": 5,
@@ -1953,7 +2014,7 @@
      },
      "donation": {
       "ref": "RR-1018",
-      "pickupDeadline": "2026-12-21T05:00:00.000Z",
+      "pickupDeadline": "2026-12-25T05:00:00.000Z",
       "pickupInstructions": "Use the rear kitchen door. Ask for the closing manager.",
       "specialHandling": null,
       "simulated": true
@@ -2017,14 +2078,14 @@
      "sessionStatus": "stopped",
      "consentAt": null,
      "simulated": false,
-     "expiresAt": "2026-12-21T09:50:47.141Z",
+     "expiresAt": "2026-12-25T08:48:23.638Z",
      "pickup": {
       "id": 14,
       "status": "en_route",
       "quantity": 20,
       "unit": "meals",
-      "confirmationCode": "CBRBGW",
-      "estimatedPickupAt": "2026-12-21T04:30:00.000Z"
+      "confirmationCode": "9RHDNP",
+      "estimatedPickupAt": "2026-12-25T04:30:00.000Z"
      },
      "organization": {
       "id": 5,
@@ -2032,7 +2093,7 @@
      },
      "donation": {
       "ref": "RR-1018",
-      "pickupDeadline": "2026-12-21T05:00:00.000Z",
+      "pickupDeadline": "2026-12-25T05:00:00.000Z",
       "pickupInstructions": "Use the rear kitchen door. Ask for the closing manager.",
       "specialHandling": null,
       "simulated": true
@@ -2093,7 +2154,7 @@
    "response": {
     "status": 200,
     "body": {
-     "statedEta": "2026-12-21T04:35:00.000Z"
+     "statedEta": "2026-12-25T04:35:00.000Z"
     }
    }
   },
@@ -2150,7 +2211,7 @@
    }
   },
   {
-   "step": "Handover A with code FBCJBE",
+   "step": "Handover A with code QVVG7N",
    "request": {
     "method": "POST",
     "path": "/api/pickups/13/handover",
@@ -2158,7 +2219,7 @@
      "X-Demo-User": "2"
     },
     "body": {
-     "code": "FBCJBE"
+     "code": "QVVG7N"
     }
    },
    "response": {
@@ -2171,7 +2232,7 @@
    }
   },
   {
-   "step": "Handover B with code CBRBGW",
+   "step": "Handover B with code 9RHDNP",
    "request": {
     "method": "POST",
     "path": "/api/pickups/14/handover",
@@ -2179,7 +2240,7 @@
      "X-Demo-User": "2"
     },
     "body": {
-     "code": "CBRBGW"
+     "code": "9RHDNP"
     }
    },
    "response": {
@@ -2236,7 +2297,7 @@
       "available": 0,
       "remaining": 0
      },
-     "pickupDeadline": "2026-12-21T05:00:00.000Z",
+     "pickupDeadline": "2026-12-25T05:00:00.000Z",
      "simulated": true,
      "unmatchedReason": null,
      "reviewReasons": [],
@@ -2263,6 +2324,13 @@
        "acceptedQuantity": 20
       },
       {
+       "organizationId": 2,
+       "name": "Hope Food Pantry",
+       "eligible": false,
+       "callStatus": "not_called",
+       "acceptedQuantity": null
+      },
+      {
        "organizationId": 1,
        "name": "Eastside Community Shelter",
        "eligible": false,
@@ -2270,8 +2338,15 @@
        "acceptedQuantity": null
       },
       {
-       "organizationId": 2,
-       "name": "Hope Food Pantry",
+       "organizationId": 12,
+       "name": "Demo Pantry (sandbox)",
+       "eligible": false,
+       "callStatus": "not_called",
+       "acceptedQuantity": null
+      },
+      {
+       "organizationId": 13,
+       "name": "Demo Shelter (sandbox)",
        "eligible": false,
        "callStatus": "not_called",
        "acceptedQuantity": null
@@ -2312,7 +2387,7 @@
       "note": "Estimated meals equal recorded servings from donations tracked in meals/servings. No environmental model is applied."
      },
      "activeRestaurants": 1,
-     "activeOrganizations": 10,
+     "activeOrganizations": 12,
      "avgMatchingMinutes": 2.7,
      "avgPickupMinutes": 27.5,
      "successRate": 100,
@@ -2448,21 +2523,59 @@
      "failures": [],
      "dailyMeals": [
       {
-       "day": "2026-12-13",
+       "day": "2026-12-17",
        "meals": 36
       },
       {
-       "day": "2026-12-19",
+       "day": "2026-12-23",
        "meals": 38
       },
       {
-       "day": "2026-12-20",
+       "day": "2026-12-24",
+       "meals": 45
+      }
+     ],
+     "range": {
+      "key": "all",
+      "from": null,
+      "to": null,
+      "label": "All time"
+     },
+     "headline": {
+      "mealsRescued": 119,
+      "otherQuantities": [],
+      "donations": {
+       "relevant": 3,
+       "completed": 3,
+       "partial": 0,
+       "inProgress": 0,
+       "unsuccessful": 0,
+       "cancelled": 0
+      },
+      "avgMatchingMinutes": 2.7,
+      "matchedDonations": 3
+     },
+     "rescuedByDay": [
+      {
+       "day": "2026-12-17",
+       "meals": 36
+      },
+      {
+       "day": "2026-12-23",
+       "meals": 38
+      },
+      {
+       "day": "2026-12-24",
        "meals": 45
       }
      ],
      "definitions": {
       "rescued": "Only handovers confirmed by the restaurant count as rescued. Matched or reserved food is never counted.",
+      "completed": "Donations completed counts donations that were fully collected, out of all donations in the period except cancelled ones. Donations that were only partly collected are shown separately.",
       "successRate": "Donations with at least one confirmed handover divided by donations that ended as completed, partially completed, expired or unmatched. Cancelled donations are excluded.",
+      "matching": "Average matching time is the time from the donation being created to the first organization reserving part of it.",
+      "period": "A donation belongs to the period in which it was created; days are calendar days in the app time zone.",
+      "units": "Food measured in kilograms, trays, boxes or mixed units is never converted into meals.",
       "dataNote": "Data in this build is seeded demonstration data and simulated activity."
      }
     }

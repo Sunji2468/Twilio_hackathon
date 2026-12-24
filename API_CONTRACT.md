@@ -91,7 +91,7 @@ Local application endpoints only. Base path `/api`. JSON in and out.
 | GET `/restaurants` | any | Restaurant list with masked phone numbers |
 | GET `/restaurants/:id` | restaurant (own), admin | Full contact details |
 | GET `/calls`, `/activity`, `/notifications` | scoped | Lists |
-| GET `/analytics` | restaurant (own), admin | Metrics and chart data |
+| GET `/analytics` | restaurant (own), admin; 403 for organizations and anonymous | Impact metrics. Optional `?range=7d\|30d\|90d\|all\|custom` (`custom` needs `from` and `to`, `YYYY-MM-DD`, app time zone); no parameters means all time; a bad range is `400`. Adds `range`, `headline` (`mealsRescued`, `otherQuantities`, `donations` {`relevant`, `completed`, `partial`, `inProgress`, `unsuccessful`, `cancelled`}, `avgMatchingMinutes`) and `rescuedByDay`; earlier fields are unchanged. A donation belongs to the period it was created in |
 
 ## Live pickup tracking
 See [docs/LIVE_TRACKING.md](docs/LIVE_TRACKING.md) for behavior, privacy and limits. All responses send `Cache-Control: no-store`.

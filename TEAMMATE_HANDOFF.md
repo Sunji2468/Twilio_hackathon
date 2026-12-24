@@ -1,28 +1,110 @@
-# Teammate handoff: Twilio, the LLM voice agent, SMS and deployment
+# Teammate handoff: frontend, tracking, routing, voice and deployment
 
-RescueRelay's matching, reservations, pickups, live GPS tracking, routing and dashboards are complete and running in simulation mode. Your work is the real-world edges: phone calls (Twilio), the conversational agent (LLM), SMS for pickup links, and deployment.
+This is the current state of RescueRelay and what remains before a live Twilio integration and a public demonstration.
+For a feature-by-feature status (implemented, simulated, live, unresolved), see
+[docs/RELEASE_READINESS.md](docs/RELEASE_READINESS.md).
 
-This document lists the exact backend operations you will call. They already exist, and their schemas are the zod schemas in `server/schemas.ts` and the routes in `server/routes/`. Every example payload below was produced by a real run of `npm run demo:run` against a local server. The full request and response log, with pickup tokens redacted, is in [docs/handoff/demo-transcript.json](docs/handoff/demo-transcript.json).
+The following parts are complete and covered by tests (`npm test`, 348 tests) and by RescueBench
+([docs/rescuebench/](docs/rescuebench/README.md)):
+- matching, atomic reservations, pickups and the confirmation-code handover;
+- live GPS tracking and routing;
+- the dashboards and the simplified frontend.
+
+The **inbound restaurant voice line** is implemented: Twilio Conversation Relay with an OpenAI agent. Real calls in
+development have reached it and were used to tune voice settings. A full late-night intake by phone is still open (spec task 5.9). Calls to organizations are still **simulated** (`MockVoiceService`). The
+remaining work is outbound Twilio calls, the organization claim conversation, SMS pickup links, real
+authentication and deployment.
+
+The example payloads below come from a real run of `npm run demo:run` against a local server. The full log, with
+pickup tokens redacted, is in [docs/handoff/demo-transcript.json](docs/handoff/demo-transcript.json).
 
 Related documents:
 - [API_CONTRACT.md](API_CONTRACT.md): all endpoints.
 - [VOICE_INTEGRATION.md](VOICE_INTEGRATION.md): the `VoiceService` seam.
 - [SECURITY.md](SECURITY.md): what is demo-grade and what production needs.
 - [GOOGLE_MAPS_SETUP.md](GOOGLE_MAPS_SETUP.md): keys for maps and routes.
+- [docs/LIVE_TRACKING.md](docs/LIVE_TRACKING.md): tracking, routing and ETA in detail.
 - [DEMO_GUIDE.md](DEMO_GUIDE.md): the 3-minute demo.
+- `.kiro/specs/twilio-voice-agent/`: requirements, design and the task list for the voice work.
 
-## 1. Your responsibilities
+## 1. Remaining responsibilities
 
-| Area | What to build | Where it plugs in |
-|---|---|---|
-| Twilio voice | `TwilioVoiceService implements VoiceService` (outbound calls), plus a webhook adapter for inbound calls and status callbacks that validates Twilio signatures | `server/voice/`, a new `server/routes/twilioWebhooks.ts`, `setVoiceService()` in `server/index.ts` |
-| LLM voice agent | The conversation for restaurant intake and for organization offers. It turns speech into the structured payloads below and calls the voice operations as tools | Calls `/api/voice/*` over HTTP, or the `voiceOps` functions in-process, never the database |
-| SMS | Deliver the collector pickup link from `POST /api/voice/pickups/link` to the collector's phone, with consent | New code. Today the API returns `delivery: "not_sent"` |
-| Real authentication | Replace the demo user switcher (`X-Demo-User`) before any public use | `server/http.ts` (`demoUser`), see [SECURITY.md](SECURITY.md) |
-| Deployment | HTTPS hosting, environment variables, persistent SQLite storage and backups, one server instance | Section 6 |
-| Legal and consent | Call and recording consent, SMS consent and opt-out (STOP), quiet hours, retention | Before any real call or text |
+| Area | State | What to build | Where it plugs in |
+|---|---|---|---|
+| Inbound restaurant calls | **Live** (Conversation Relay + OpenAI). Real calls reach it in development; full intake by phone not yet confirmed | Listen-through and edge-call testing (spec tasks 5.9, 7.7, 7.8) | `server/routes/twilioWebhooks.ts`, `server/voice/twilio/`, `server/voice/agent/` |
+| Outbound calls to organizations | **Simulated** (`MockVoiceService`) | `TwilioVoiceService implements VoiceService` with the allowlist, `POST /twilio/voice/outbound`, `POST /twilio/status` (spec 6.6, 6.7) | `setVoiceService()` in `server/voice/index.ts` |
+| Organization claim by phone | Flow exists but only greets and ends the call | Tools `list_options`, `begin_claim`, `confirm_claim`, `decline_all` (spec 6.1 to 6.3) | `server/voice/agent/flows.ts` |
+| SMS | Not implemented. `POST /api/voice/pickups/link` returns `delivery: "not_sent"` | Send the collector link with consent and STOP handling (section 5) | New code |
+| Real authentication | Not implemented. The demo user switcher (`X-Demo-User`) is off in production unless `DEMO_MODE=true` | Replace `demoUser` in `server/http.ts` before any public use | [SECURITY.md](SECURITY.md) |
+| Deployment | Not done | HTTPS host with WebSocket support, PostgreSQL, one instance (section 6) | Spec phase 8 |
+| Legal and consent | Not done | Call and recording consent, SMS consent and opt-out, quiet hours, retention | Before any real outbound call or text |
 
-Do not change the domain rules. Matching eligibility, reservation atomicity, the confirmation-code handover and "only confirmed handovers count as rescued" are tested in `tests/` and are what make the numbers trustworthy.
+Do not change the domain rules. The following are what make the numbers trustworthy:
+- matching eligibility;
+- reservation atomicity;
+- the confirmation-code handover;
+- the rule that only confirmed handovers count as rescued.
+
+They are tested in `tests/` and measured by RescueBench.
+
+## 1a. Frontend (final, approved)
+
+The design system is forest green, cream, lime and orange (Tailwind tokens in `tailwind.config.js`, components in
+`src/components/ui.tsx`). White text on orange uses `ember-700` or darker, because `ember-500` fails contrast. Every
+page shows demonstration data with a visible label and never presents it as real-world impact.
+
+| Route | Page | Shows by default | Kept one click away |
+|---|---|---|---|
+| `/` | Landing | 3D rescue-story hero (`src/components/hero/`), restaurant and recipient entry points, one simulated-rescue action | Directory and registration links |
+| `/register` | Registration | Restaurant or organization sign-up with authorized phone numbers | |
+| `/collect#rrp_…` | Collector pickup page | Consent, optional location sharing, arrived, collected, delay, cancel | |
+| `/app/restaurant` | Restaurant dashboard | 4 figures: active, awaiting a match, upcoming pickups, meals rescued (30 days); **New donation**; confirmation queue; live pickups | Activity feed, previous donations |
+| `/app/donations` | Donations | Name, quantity, progress, status, deadline, urgency | Detail page `/app/donations/:id` (tracking, calls, history) |
+| `/app/pickups` | Pickups | Collecting organization, status, arrival estimate, actions, tracking state | |
+| `/app/directory` | Organizations | Search, **Available now** filter, availability, accepted categories | Dialog with hours, capabilities, storage; admin verify and reject |
+| `/app/analytics` | Impact | Meals rescued (headline), donations completed as "N of M", average matching time, one chart (2+ days of data), date range | **Detailed analytics** (collapsed): pickup time, success rate, outcomes, categories, time of day, non-collected reasons, definitions; admin-only organization counts |
+| `/app/organization`, `/app/organization/settings` | Organization dashboard and settings | Incoming offers, opportunities, upcoming pickups | |
+| `/app/admin` | Operations | Review queue, verification, account approvals, call log | Legacy analytics fields (unchanged) |
+| `/app/simulator` | Voice simulator | Development tool, hidden in production | |
+
+**Impact semantics** (`server/services/analytics.ts`, `GET /api/analytics?range=7d|30d|90d|all|custom&from=&to=`):
+- A donation belongs to the period in which it was created.
+- **Meals rescued** counts confirmed handovers of meal-tracked donations only. Kilograms and packages are reported in their own units and never converted to meals.
+- **Completed** means fully collected. Partly collected donations are counted separately as partial, and their meals still count.
+- The chart buckets by local handover day in `APP_TIMEZONE`, and its total equals the headline.
+
+The landing hero is isolated from application data. A test forbids `fetch`, the API, Google Maps and geolocation
+in `src/components/hero/`. It has a reduced-motion version, a WebGL fallback (SVG storyboard), and a permanent
+"Illustrative · not live data" badge.
+
+## 1b. Tracking architecture
+
+The full detail is in [docs/LIVE_TRACKING.md](docs/LIVE_TRACKING.md). In short:
+- **Opt-in.** The assigned organization or the voice agent issues a pickup link (`/collect#rrp_<token>`). Only the token's SHA-256 hash is stored, and a new link revokes the old one. The collector chooses whether to share location.
+- **Positions.** The collector page calls `POST /api/collect/positions` every 5 s while sharing. The server validates each reading (coordinates, accuracy ≤ limit, plausible speed, timestamp skew and age, rate) and keeps a short trail (`TRACKING_MAX_TRAIL_POINTS`).
+- **Viewing.** The restaurant, the assigned organization and admins read `GET /api/pickups/:id/tracking` and an authorized server-sent event stream (stream tickets). No one else can see positions.
+- **States.** `computeTrackState` (`shared/tracking.ts`) derives Not started, Live GPS, Simulated GPS, GPS stale (no update for `TRACKING_STALE_AFTER_MS`, 45 s), GPS unavailable or Tracking ended. Simulated positions are never shown as live. A stale vehicle stays at its last position.
+- **End.** Handover, cancellation, release, donation end or link expiry closes the session. After that, positions return 410 and the last position is hidden. GPS is never proof of collection; only the restaurant's code-confirmed handover is.
+- **Views.** There are three: the 2D coordinate view, the illustrative 3D neighborhood (GLB models in `public/models`), and the optional Google Photorealistic 3D map (needs `VITE_GOOGLE_MAPS_API_KEY`).
+- **Single process.** Event buses, stream tickets and route caches live in memory, which is one reason to run a single instance.
+
+## 1c. Routing configuration
+
+**Server mount points** (`server/app.ts`):
+- `/twilio/*`: Twilio webhooks. These are signature-checked and get no demo user. They return 503 when Twilio is not configured.
+- `/twilio/relay`: the Conversation Relay WebSocket (`server/voice/twilio/RelayServer.ts`). It needs the short-lived signed token that the validated voice webhook placed in the URL.
+- `/api/collect/*`: the collector API, authenticated by the pickup-link token only.
+- `/api/voice/*`: voice operations, which need `Authorization: Bearer <VOICE_API_TOKEN>`. In production they return 503 without a token.
+- `/api/simulator/*`: development only. Off when `NODE_ENV=production` unless `ENABLE_SIMULATOR=true`.
+- `/api/*`: the application API, using the demo user while real authentication is missing. Anonymous visitors get 403 on scoped reads.
+- Everything else serves the built client from `dist/`, with an SPA fallback for client routes.
+
+**Driving routes** (`server/services/routing/`):
+- `ROUTING_PROVIDER=google|mock|none`. The default is `google` when `GOOGLE_ROUTES_API_KEY` is set, otherwise `mock`.
+- Mock routes are labeled "Simulated route (not real roads)" everywhere.
+- The Routes API key stays on the server. Restrict it to the Routes API.
+- Recalculation is rate-limited by `ROUTING_MIN_RECALC_INTERVAL_MS`, `ROUTING_MAX_RECALCS_PER_PICKUP` and `ROUTING_MAX_REQUESTS_PER_MINUTE`.
+- Matching distances are always straight-line. Driving routes are used only for ETA display during a pickup.
 
 ## 2. Conventions for every voice operation
 
@@ -224,39 +306,49 @@ If the agent needs to answer "where is my pickup?" by phone, add a read-only `vo
 ### 3.11 Handover (not a voice operation, by design)
 `POST /api/pickups/:id/handover` with `{ "code": "FBCJBE" }`, by the restaurant user, returns `{ "id": 13, "status": "completed", "donationId": 18 }`. This is the only step that records food as rescued. It requires the pickup to be at `arrived` or `food_collected` (`409 NOT_READY_FOR_HANDOVER`) and the correct code (`400 INVALID_CODE`). Keep it a deliberate restaurant action, not something the LLM can trigger.
 
-## 4. Connecting the voice agent
+## 4. The live voice line (Twilio Conversation Relay)
 
-**Inbound restaurant call**
+**Inbound call (implemented):**
 ```
-Twilio /voice webhook (validate X-Twilio-Signature)
-  → POST /api/voice/incoming-call { eventId: CallSid+":inbound", callerNumber: From, externalCallId: CallSid, simulated: false }
-  → connect the call to the LLM agent (Twilio Media Streams / ConversationRelay, your choice)
-  → agent collects fields, reads a summary back, the caller confirms
-  → tool call POST /api/voice/donations
-  → tool call POST /api/voice/calls/:callId/conversation-completed
-Twilio status callback → POST /api/voice/calls/:callId/status
+Twilio number voice webhook → POST {PUBLIC_BASE_URL}/twilio/voice   (X-Twilio-Signature validated against PUBLIC_BASE_URL)
+  → identify caller by authorized phone number (account_phones, E.164)
+  → TwiML <Connect><ConversationRelay url="wss://…/twilio/relay?token=…">   (token: HMAC, CallSid, flow, expiry)
+  → CallSession (server/voice/agent/CallSession.ts): turn loop, interruptions, silence, max duration and turns
+  → flow by caller:
+      restaurant      → restaurant_intake: update_donation_draft, read_back_summary, submit_donation, get_matching_status, end_call
+      organization    → org_claim: greeting and end_call only (claim tools are spec 6.1 to 6.3)
+      unknown caller  → refused, or demo_router with sandbox accounts when DEMO_PUBLIC_MODE=true (cleaned up after SANDBOX_RETENTION_HOURS)
+  → tools call voiceOps in-process (the same functions as /api/voice/*), with eventId = rr:{CallSid}:…
 ```
+The server writes the read-back summary, and the caller must confirm before `submit_donation` creates anything.
+After submission the agent speaks live matching updates. Today those updates come from simulated organization
+calls (`VOICE_SIMULATION_STEP_MS` apart).
 
-**Outbound offers, repeated until `available` is 0 or no organizations remain**
-```
-GET  /api/voice/donations/:id/eligible-organizations
-POST /api/voice/calls/outbound          → TwilioVoiceService.requestOutboundCall places the call
-status callbacks                        → POST /api/voice/calls/:callId/status
-agent offers food; organization answers → POST /api/voice/responses   (on 409 INSUFFICIENT_AVAILABLE, offer details.available)
-POST /api/voice/calls/:callId/summary
-```
+**Local development:** `npm run dev:voice` starts the app with a Cloudflare quick tunnel and prints the webhook URL.
+`-- --set-webhook` also points your Twilio number at it. `npm run relay:chat` is a text-only Conversation Relay
+client for testing flows without a phone.
 
-**After acceptance:** restaurant confirmation (`/pickups/confirm`), then the collector link (`/pickups/link`), then your SMS. The dashboard updates live over server-sent events; you don't need to notify the UI.
+**Outbound calls (to build).** Implement `TwilioVoiceService.requestOutboundCall`, which `requestOutboundCall` in
+`voiceOps` already calls:
+- dial with `client.calls.create`, only to numbers in `OUTBOUND_ALLOWLIST` while `OUTBOUND_MODE=live`;
+- store the `CallSid` as `externalCallId`;
+- point the call at an outbound TwiML route that opens Conversation Relay with an offer flow;
+- map status callbacks to `updateCallStatus` (table in 3.5).
 
-**LLM tool design.** Expose one tool per operation, using the zod schemas as the JSON schema. Generate `eventId` in the adapter, not in the model. Rules for the agent prompt:
+A call that ends with no recorded response counts as not answered, so matching moves to the next organization.
+
+**LLM tool rules** (already applied in the restaurant flow; keep them for the new flows):
+- Generate `eventId` in the adapter, not in the model.
 - Never guess food details. Unknown stays unknown.
-- Always get the explicit handling confirmation before an accept.
+- Get explicit handling confirmation before an accept.
 - Quote quantities and deadlines back to the caller.
 - Never promise a time beyond `estimatedPickupAt`.
-- Never claim food is "safe". A match is not a safety approval.
-- On any 4xx, read the error message to decide what to do next. Don't retry blindly.
+- Never call food "safe".
+- On any 4xx, read the error message before deciding what to do. Don't retry blindly.
+- Tools accept no free-form ids, phone numbers or URLs from the model.
 
-**Automatic simulation:** `SimulationDriver` (`server/voice/SimulationDriver.ts`) plays this same sequence against the mock today. It is a working reference implementation of the call loop.
+**Reference implementation of the outbound loop:** `SimulationDriver` (`server/voice/SimulationDriver.ts`) plays
+the full sequence against the mock today.
 
 ## 5. SMS (pickup links)
 - **Send only:** to the pickup contact the organization gave (`pickupContact`, or a phone field you add), and only after consent.
@@ -265,35 +357,48 @@ POST /api/voice/calls/:callId/summary
 - **Logging:** never log the link; log the `sessionId` instead.
 - **Follow-ups:** for a resend, request a new link, which revokes the old one, and send that.
 
-## 6. Deployment checklist
+## 6. Deployment requirements
+
 | Item | Setting |
 |---|---|
 | `NODE_ENV` | `production`. This disables the simulator and the demo user switcher, and makes the voice API require a token |
-| `VOICE_API_TOKEN` | A long random secret, shared only with your webhook adapter or agent service |
-| `DEMO_MODE` | Leave unset. `true` re-enables the demo user switcher, which lets anyone act as an administrator. Use it only for a closed, temporary demo URL |
-| `ENABLE_SIMULATOR` | Leave unset in production |
-| `DATABASE_PATH` | A file on persistent storage. Back it up; migrations run automatically on start and are forward-only |
-| `PORT` | Your platform's port |
+| `DATABASE_URL`, `DIRECT_URL` | PostgreSQL with `?schema=rescuerelay`. All tables are `rescuerelay_*`, so a shared database is fine. Apply migrations with `npm run db:deploy` before starting a new version. Migrations are forward-only, so back up first. `DATABASE_CA_CERT_PATH` enables verified TLS to a hosted database |
+| `VOICE_API_TOKEN` | A long random secret. Without it every `/api/voice` route returns 503 in production |
+| `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_PHONE_NUMBER`, `PUBLIC_BASE_URL` | All four are needed for the phone line. `PUBLIC_BASE_URL` must be the exact public https origin, because signatures are validated against it |
+| `OPENAI_API_KEY`, `OPENAI_MODEL` | For the voice agent. Set a spending limit |
+| `OUTBOUND_MODE`, `OUTBOUND_ALLOWLIST` | Keep `simulated` until `TwilioVoiceService` exists and consent is settled |
+| `DEMO_PUBLIC_MODE` | `true` lets unregistered callers use sandbox accounts (public demo line) |
+| `DEMO_MODE` | Leave unset. `true` re-enables the demo user switcher, which lets anyone act as an administrator |
+| `ENABLE_SIMULATOR` | Leave unset |
+| `TRUST_PROXY` | `1` behind one proxy hop, so per-address rate limits see real client IPs |
 | Google | See [GOOGLE_MAPS_SETUP.md](GOOGLE_MAPS_SETUP.md). `VITE_GOOGLE_MAPS_API_KEY` is read at build time; `GOOGLE_ROUTES_API_KEY` at runtime on the server |
-| Twilio | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_PHONE_NUMBER` (names already in `.env.example`), in the platform's secret store |
-| HTTPS | Required: geolocation on phones needs a secure context, and Twilio webhooks need HTTPS |
-| Instances | Run one instance. Rate limits, SSE event buses, stream tickets and the route cache are in memory, and SQLite is a single file |
+| HTTPS and WebSocket | Required. Twilio webhooks need https, Conversation Relay needs `wss` on the same host, and phone geolocation needs a secure context. The proxy must pass WebSocket upgrades on `/twilio/relay` |
+| Instances | One. Rate limits, SSE buses, stream tickets, route caches and in-flight outbound calls are in memory |
+| Health | There is no `/healthz` yet (spec 8.3). `GET /api/public/stats` works as a liveness probe meanwhile |
 | Before committing | `npm run check:secrets`. `.env` and `.env.*` (except `.env.example`) are git-ignored |
 
-Build and run: `npm ci && npm run build && npm start`. The server serves the API and the built client on `PORT`.
+Build and run: `npm ci && npm run db:deploy && npm run build && npm start`. The server serves the API, the
+WebSocket and the built client on `PORT`.
 
 ## 7. Verifying your work
-- `npm run typecheck`, `npm test`, `npm run build`: all must stay green.
-- `npm run demo:run`: the whole donation flow through the voice operations.
-- `npm run check:secrets`: no credentials in tracked files.
-- `scripts/verify-live-tracking.mjs`, `scripts/verify-map-routing.mjs`, `scripts/audit-pages.mjs`, `scripts/audit-interactions.mjs`: browser checks. Run them against an isolated database; each script's header has the exact commands.
+
+- `npm run typecheck`, `npm test`, `npm run build` and `npm run check:secrets` must all stay green.
+- `npm run bench` runs RescueBench (11 scenarios on fictional data) and writes `docs/rescuebench/RESULTS.md`. Use it as a regression baseline, not as impact evidence.
+- To run `npm run demo:run` (the whole donation flow through the voice operations), `npm run audit:pages` (desktop, tablet and mobile) and `npm run audit:interactions` without touching your data:
+  1. Run `node scripts/isolated-db.mjs create rescuerelay_verify` and note the database URL it prints.
+  2. Start a server against it: `DATABASE_URL=<that url> PORT=3079 npx tsx server/index.ts`.
+  3. Set `BASE=http://localhost:3079` for each script.
+  4. Drop the database afterwards with `node scripts/isolated-db.mjs drop rescuerelay_verify`.
+- `npm run demo:reset -- --dry-run` (then `--yes`) removes only demo-created records. A remote database also needs `ALLOW_REMOTE_RESET=true`.
 
 ## 8. Not verified yet
+
 | Area | Status |
 |---|---|
-| Twilio calls and SMS, the LLM agent | Not implemented. Only the mock exists |
-| Real authentication | Not implemented. The demo switcher only |
-| Google Photorealistic 3D rendering | Integration code is tested against a stub. Real rendering, van orientation and scale not seen (no key) |
-| Google Routes API | Request and response handling tested against Google's documented shapes. No live call made (no key) |
-| GPS on physical phones, locked-phone behaviour | Not tested. Emulated browser GPS only |
-| Load and concurrency beyond one process | Not tested; a single instance is assumed |
+| Outbound Twilio calls, organization claim by phone, SMS | Not implemented |
+| Inbound voice line | Real calls reach the agent in development. Not done yet: a full intake by phone (spec 5.9), a listen-through of 10+ calls (7.7), the prompt-injection pass (7.5) and the edge-call set (7.8) |
+| Real authentication | Not implemented. Demo switcher only |
+| Production hosting | Not deployed. No Dockerfile, health route or restart test yet |
+| Google Photorealistic 3D rendering, Google Routes API | Tested against stubs and documented response shapes. No live key used |
+| GPS on physical phones, locked-phone behaviour | Emulated browser GPS only |
+| Load beyond one process | Single instance assumed. RescueBench measures single-process behavior only |

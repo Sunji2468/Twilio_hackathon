@@ -97,8 +97,8 @@ Reviewed during the final audit. Each area says what protects the **hackathon de
 - **Production needs:** store Twilio, Google, `VOICE_API_TOKEN` and LLM keys in the platform's secret store. See [GOOGLE_MAPS_SETUP.md](GOOGLE_MAPS_SETUP.md).
 
 ### Database migrations
-- **Demo today:** forward-only, numbered migrations in `server/db/migrations.ts`. Each runs in a transaction on startup and is recorded in `schema_migrations`. There are no down migrations.
-- **Production needs:** back up the SQLite file before deploying a version with new migrations. Never edit an applied migration; add a new one.
+- **Demo today:** PostgreSQL through Prisma. Forward-only migrations live in `prisma/migrations/` and are applied with `npm run db:deploy` (`prisma migrate deploy` behind a guard). All tables are in the `rescuerelay` schema with a `rescuerelay_` prefix. There are no down migrations.
+- **Production needs:** back up the database before deploying a version with new migrations. Never edit an applied migration; add a new one. Resets (`seed -- --reset`, `demo:reset --yes`) refuse non-local databases unless `ALLOW_REMOTE_RESET=true`.
 
 ### Demo tooling
 - **Demo today:** `/api/simulator` can reset data and drive the clock without authentication. It is mounted only when `NODE_ENV !== 'production'` or `ENABLE_SIMULATOR=true`. In development the server listens on all interfaces, so anyone on your network can reach it.
@@ -108,4 +108,4 @@ Reviewed during the final audit. Each area says what protects the **hackathon de
 - A Content-Security-Policy. Google Maps needs specific allowances, so set it at deployment.
 - Dependency vulnerability scanning (`npm audit`). Run it in CI.
 - Penetration testing.
-- Twilio webhook signature validation. That code doesn't exist yet; your teammate must add it.
+- Twilio webhooks: `/twilio/*` validates `X-Twilio-Signature` against `PUBLIC_BASE_URL`, and the Conversation Relay WebSocket needs a short-lived HMAC token issued by the validated webhook. The planned outbound and status webhooks must use the same check. Rate limiting per caller (spec task 7.1) is not built yet.
