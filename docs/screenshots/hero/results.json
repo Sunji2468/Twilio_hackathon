@@ -1,0 +1,41 @@
+{
+ "ranAt": "2026-12-24T19:25:13.518Z",
+ "sizes": {
+  "desktop": {
+   "play-1s": "0.7",
+   "play-5s": "4.6",
+   "play-12s": "9.8",
+   "play-end": "16.0",
+   "mode": "3d",
+   "headlineMs": 2174,
+   "sceneMs": 11247,
+   "horizontalOverflowPx": 0,
+   "googleMapsRequests": 0,
+   "errors": []
+  },
+  "tablet": {
+   "play-1s": "0.7",
+   "play-5s": "4.6",
+   "play-12s": "10.3",
+   "play-end": "16.7",
+   "mode": "3d",
+   "headlineMs": 383,
+   "sceneMs": 6174,
+   "horizontalOverflowPx": 0,
+   "googleMapsRequests": 0,
+   "errors": []
+  },
+  "mobile": {
+   "play-1s": "0.6",
+   "play-5s": "2.7",
+   "play-12s": "6.5",
+   "play-end": "11.5",
+   "mode": "3d",
+   "headlineMs": 338,
+   "sceneMs": 6065,
+   "horizontalOverflowPx": 0,
+   "googleMapsRequests": 0,
+   "errors": []
+  }
+ }
+}
