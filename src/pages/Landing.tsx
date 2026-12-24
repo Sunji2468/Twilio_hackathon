@@ -47,6 +47,7 @@ export default function Landing() {
             <div className="mt-8 flex flex-wrap gap-3">
               <button onClick={() => enter('restaurant')} className="btn bg-ember-500 px-6 py-3 text-base text-white hover:bg-ember-600"><Utensils className="h-4 w-4" />I'm a restaurant</button>
               <button onClick={() => enter('organization')} className="btn bg-cream-50 px-6 py-3 text-base text-forest-900 hover:bg-white"><HeartHandshake className="h-4 w-4" />I'm a recipient organization</button>
+              <Link to="/register" className="btn border border-cream-50/40 px-5 py-3 text-base text-cream-50 hover:bg-white/10">Register your account</Link>
               <Link to="/app/directory" className="btn px-4 py-3 text-base text-cream-50 hover:bg-white/10">Browse organizations<ArrowRight className="h-4 w-4" /></Link>
             </div>
             <p className="mt-6 text-xs text-cream-100/70">Development build: all organizations, calls and numbers are fictional. No real calls or messages are sent.</p>

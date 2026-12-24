@@ -3,6 +3,7 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 import { AppShell } from './components/Layout';
 import { useSession } from './context/Session';
 import Landing from './pages/Landing';
+import Register from './pages/Register';
 import RestaurantDashboard from './pages/RestaurantDashboard';
 import NewDonation from './pages/NewDonation';
 import DonationsList from './pages/DonationsList';
@@ -25,6 +26,7 @@ export default function App() {
   return (
     <Routes>
       <Route path="/" element={<Landing />} />
+      <Route path="/register" element={<Register />} />
       {/* Collector pickup page: authorised only by the pickup link token, no demo user. */}
       <Route path="/collect" element={<Suspense fallback={<p className="p-6 text-sm">Loading pickup…</p>}><Collect /></Suspense>} />
       <Route path="/app" element={<AppShell />}>

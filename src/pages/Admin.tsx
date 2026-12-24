@@ -8,9 +8,10 @@ import { useSession } from '../context/Session';
 import { callLabel, callTone, donationLabel, donationTone, fmtDateTime, fmtTime } from '../lib/format';
 import { Button, Card, CardHeader, EmptyState, ErrorNote, PageHeader, Pill, SimBadge, Spinner, Stat, useAction } from '../components/ui';
 import ActivityFeed from '../components/ActivityFeed';
+import AccountApprovals from '../components/AccountApprovals';
 import type { AnalyticsData } from './Analytics';
 
-const TABS = [['active', 'Active donations'], ['review', 'Review queue'], ['outcomes', 'Matches & expiries'], ['calls', 'Agent call log'], ['orgs', 'Verification']] as const;
+const TABS = [['active', 'Active donations'], ['review', 'Review queue'], ['outcomes', 'Matches & expiries'], ['calls', 'Agent call log'], ['orgs', 'Verification'], ['accounts', 'Account approvals']] as const;
 
 export default function Admin() {
   const { user } = useSession();
@@ -89,6 +90,7 @@ export default function Admin() {
                 <td className="td text-xs">{c.acceptedQuantity != null ? `Accepted ${c.acceptedQuantity} · ETA ${fmtTime(c.estimatedPickupAt)}` : c.failureReason ?? '—'}</td><td className="td max-w-xs text-xs text-forest-800/80">{c.summary ?? '—'}</td></tr>)}</tbody></table></div></Card>
       )}
 
+      {tab === 'accounts' && <AccountApprovals />}
       {tab === 'orgs' && (
         <Card><CardHeader title="Organization verification" subtitle="Only verified organizations are matched." />
           <ul className="divide-y divide-sage-100">{(orgs.data?.organizations ?? []).map((o) => (
