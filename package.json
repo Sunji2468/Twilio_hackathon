@@ -26,7 +26,8 @@
     "audit:pages": "node scripts/audit-pages.mjs",
     "audit:interactions": "node scripts/audit-interactions.mjs",
     "demo:reset": "tsx server/db/reset-demo-cli.ts",
-    "demo:run": "node scripts/demo-run.mjs"
+    "demo:run": "node scripts/demo-run.mjs",
+    "bench": "node scripts/rescuebench.mjs"
   },
   "dependencies": {
     "@googlemaps/js-api-loader": "^2.1.3",
