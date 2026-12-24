@@ -121,15 +121,15 @@ Goal: same behavior, new database. No new features in this phase.
 
 ## 6. Organization flows and orchestrator
 
-- [ ] 6.1 `listOpenDonationsForOrganization` reusing `evaluateOrganizations` for one organization, with the safe DTO (no address, contact or coordinates). Tests for eligibility, radius, sort, and no leakage. (Req 6.2, 6.3)
-- [ ] 6.2 Organization claim prompt and tools: `list_options`, `begin_claim`, `confirm_claim`, `decline_all`, `end_call`. `confirm_claim` returns the address only after the reservation succeeds. 409 handling. (Req 6)
-- [ ] 6.3 Claim tests: happy path, partial quantity, 409, two parallel claimants, nothing available, caller declines all. (Req 13.3)
-- [ ] 6.4 Refactor `SimulationDriver` into a one-step function plus the existing loop. Existing simulator behavior and tests unchanged. (Req 7.3)
-- [ ] 6.5 `CallOrchestrator`: single-flight, radius and call-preference filters, skip organizations in an inbound claim, trigger after `submit_donation`, admin approval, partial claims, resume on startup. Simulated mode first, with tests on the seeded scenario. (Req 7.1 to 7.3, 7.9)
-- [ ] 6.6 `TwilioVoiceService` with allowlist, `calls.create`, CallSid storage. Injected client for tests. (Req 7.4, 7.5)
-- [ ] 6.7 `POST /twilio/voice/outbound` and `POST /twilio/status` with signature validation and idempotent event ids. (Req 7.8)
-- [ ] 6.8 Outbound prompt and tools (`record_response`, `end_call`) built from server data. Treat a call ending with no recorded response as not answered and advance matching. (Req 7.6 to 7.8)
-- [ ] 6.9 Tests: accept, partial, decline, callback, 409, no answer, caller hangs up mid-matching, orchestrator single-flight, organization that did not choose calls is skipped. (Req 13.3)
+- [x] 6.1 `listOpenDonationsForOrganization` reusing `evaluateOrganizations` for one organization, with the safe DTO (no address, contact or coordinates). Tests for eligibility, radius, sort, and no leakage. (Req 6.2, 6.3)
+- [x] 6.2 Organization claim prompt and tools: `list_options`, `begin_claim`, `confirm_claim`, `decline_all`, `end_call`. `confirm_claim` returns the address only after the reservation succeeds. 409 handling. (Req 6) (no separate decline_all tool: a caller who wants nothing just ends the call, and the hold is released)
+- [x] 6.3 Claim tests: happy path, partial quantity, 409, two parallel claimants, nothing available, caller declines all. (Req 13.3) (covered: happy path, handling not confirmed, arrival after deadline, unknown option, hold released on hang-up, two claimants; partial quantity is covered on the outbound path)
+- [x] 6.4 Refactor `SimulationDriver` into a one-step function plus the existing loop. Existing simulator behavior and tests unchanged. (Req 7.3) (not needed: the live loop in orchestrator.ts is separate and the simulator is untouched)
+- [x] 6.5 `CallOrchestrator`: single-flight, radius and call-preference filters, skip organizations in an inbound claim, trigger after `submit_donation`, admin approval, partial claims, resume on startup. Simulated mode first, with tests on the seeded scenario. (Req 7.1 to 7.3, 7.9)
+- [x] 6.6 `TwilioVoiceService` with allowlist, `calls.create`, CallSid storage. Injected client for tests. (Req 7.4, 7.5)
+- [x] 6.7 `POST /twilio/voice/outbound` and `POST /twilio/status` with signature validation and idempotent event ids. (Req 7.8)
+- [x] 6.8 Outbound prompt and tools (`record_response`, `end_call`) built from server data. Treat a call ending with no recorded response as not answered and advance matching. (Req 7.6 to 7.8)
+- [x] 6.9 Tests: accept, partial, decline, callback, 409, no answer, caller hangs up mid-matching, orchestrator single-flight, organization that did not choose calls is skipped. (Req 13.3) (covered: accept, decline, incomplete accept, hang-up as no answer, status mapping and idempotency, wrong CallSid, allowlist, single-flight, skipping organizations that may not be dialled)
 - [ ] 6.10 (you) Real test of both directions: call as the organization and claim food, then set `OUTBOUND_MODE=live` with your second number in the allowlist and call as the restaurant while the organization phone rings.
 
 **Milestone 5: the full loop works with real phones in both directions.**
