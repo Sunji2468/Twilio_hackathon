@@ -3,10 +3,17 @@ import { getDb } from '../../db/connection';
 import { now } from '../../services/clock';
 import type { FlowName, RelayClaims } from '../twilio/signature';
 import { demoRouterPrompt, orgClaimPrompt, restaurantPrompt } from './prompts';
+import { restaurantTools } from './restaurantTools';
 
 /** What a tool can do to the live call. */
 export interface ToolContext {
   claims: RelayClaims;
+  /** The caller's own number (E.164), from Twilio. Never supplied by the model. */
+  callerPhone: string | null;
+  /** Starts relaying updates about this donation to the caller while they stay on the line. */
+  watchDonation(donationId: number): void;
+  /** Gives the model a note to pass on to the caller, even if they have said nothing. */
+  notify(note: string): void;
   /** Ends the call after the agent has finished speaking. The summary is stored on the call record. */
   requestEnd(summary: string): void;
 }
@@ -50,12 +57,12 @@ export const endCallTool: ToolSpec<z.infer<typeof EndCallArgs>> = {
 export async function loadFlow(claims: RelayClaims): Promise<FlowRuntime> {
   const at = now();
   if (claims.flow === 'restaurant_intake' && claims.accountId) {
-    const r = await getDb().prepare('SELECT name, contact_name, address FROM rescuerelay_restaurants WHERE id = ?').get(claims.accountId);
+    const r = await getDb().prepare('SELECT name, contact_name, address, phone FROM rescuerelay_restaurants WHERE id = ?').get(claims.accountId);
     if (!r) throw new Error('Restaurant not found');
     return {
       flow: claims.flow, accountName: r.name, greeting: greetingFor(claims.flow, { name: r.name, contactName: r.contact_name }),
-      systemPrompt: restaurantPrompt({ restaurantName: r.name, contactName: r.contact_name, address: r.address, canSubmit: false }, at),
-      tools: [endCallTool as ToolSpec<never>],
+      systemPrompt: restaurantPrompt({ restaurantName: r.name, contactName: r.contact_name, address: r.address, canSubmit: true }, at),
+      tools: [...restaurantTools({ restaurantId: claims.accountId, defaults: { contactName: /\p{L}/u.test(r.contact_name) ? r.contact_name : '', pickupAddress: r.address }, fallbackPhone: r.phone }), endCallTool as ToolSpec<never>],
     };
   }
   if (claims.flow === 'org_claim' && claims.accountId) {

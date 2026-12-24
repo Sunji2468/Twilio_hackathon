@@ -23,6 +23,10 @@ describe('local time', () => {
     const now = new Date('2027-01-16T00:30:00Z'); // 7:30 PM on Jan 15 in New York
     it('picks tonight when the time is still ahead', () => { expect(resolveLocalTime('21:00', undefined, now, NY)).toBe('2027-01-16T02:00:00.000Z'); });
     it('rolls over to tomorrow when the time has passed', () => { expect(resolveLocalTime('01:00', undefined, now, NY)).toBe('2027-01-16T06:00:00.000Z'); expect(resolveLocalTime('19:00', undefined, now, NY)).toBe('2027-01-17T00:00:00.000Z'); });
+    it('finds the most recent time for something that already happened', () => {
+      expect(resolveLocalTime('17:00', undefined, now, NY, 'previous')).toBe('2027-01-15T22:00:00.000Z'); // 5 PM today, 2.5 hours ago
+      expect(resolveLocalTime('21:00', undefined, now, NY, 'previous')).toBe('2027-01-15T02:00:00.000Z'); // 9 PM is still ahead, so yesterday's
+    });
     it('uses an explicit date', () => { expect(resolveLocalTime('9:15', '2027-02-01', now, NY)).toBe('2027-02-01T14:15:00.000Z'); });
     it('rejects invalid input', () => {
       for (const bad of ['25:00', '9pm', '', '12:60', 'noon']) expect(resolveLocalTime(bad, undefined, now, NY)).toBeNull();
