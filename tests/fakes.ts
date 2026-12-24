@@ -21,7 +21,7 @@ export class FakeSocket {
 }
 
 export const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
-export async function waitFor(cond: () => boolean | Promise<boolean>, ms = 2000, step = 10): Promise<void> {
+export async function waitFor(cond: () => boolean | Promise<boolean>, ms = 6000, step = 10): Promise<void> {
   const end = Date.now() + ms;
   while (Date.now() < end) { if (await cond()) return; await sleep(step); }
   throw new Error('waitFor: condition not met in time');

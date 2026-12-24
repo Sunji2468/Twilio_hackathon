@@ -5,6 +5,7 @@ import { getDb } from '../server/db/connection';
 import { AppError } from '../server/domain/errors';
 import type { ToolSpec } from '../server/voice/agent/flows';
 import { UnavailableLlm } from '../server/voice/agent/llm';
+import { LeakFilter, endsWithFarewell } from '../server/voice/agent/textFilter';
 import { CallSession, type SessionSocket } from '../server/voice/agent/CallSession';
 import { FakeSocket, callsTool, fails, hangs, newCallRow, says, sleep, startSession, testFlow, waitFor } from './fakes';
 import { freshDb } from './helpers';
@@ -12,7 +13,7 @@ import { freshDb } from './helpers';
 const saved = { ...config.voiceAgent };
 beforeEach(async () => {
   await freshDb();
-  Object.assign(config.voiceAgent, saved, { speakingCharsPerSecond: 1_000_000, hangupGraceMs: 0, fillerMs: 40, silenceSeconds: 0.15, silenceGraceSeconds: 0.15 });
+  Object.assign(config.voiceAgent, saved, { speakingCharsPerSecond: 1_000_000, hangupGraceMs: 0, fillerMs: 40, silenceSeconds: 0.15, silenceGraceSeconds: 0.15, farewellMs: 80 });
 });
 afterEach(() => { Object.assign(config.voiceAgent, saved); });
 
@@ -285,5 +286,77 @@ describe('setup', () => {
     const h = await startSession([]);
     h.ws.receive('{{{'); h.ws.receive({ type: 'mystery' }); h.ws.receive({ type: 'prompt' }); await sleep(30);
     expect(h.ws.closed).toBeNull();
+  });
+});
+
+describe('function names typed into a reply', () => {
+  const run = (pieces: string[]) => { const f = new LeakFilter(); let out = ''; for (const p of pieces) out += f.push(p); out += f.end(); return { out, leaked: f.leaked }; };
+  it('removes a function name even when it arrives split across tokens, and drops what follows', () => {
+    expect(run(['Goodbye! en', 'd_', 'call'])).toEqual({ out: 'Goodbye! ', leaked: true });
+    expect(run(['Take care. `end_call', '(summary="done")`'])).toEqual({ out: 'Take care. ', leaked: true });
+    expect(run(['Bye now ', 'end_call', ' and more text'])).toEqual({ out: 'Bye now ', leaked: true });
+  });
+  it('lets ordinary speech through untouched, however it is split', () => {
+    const text = 'We can pick that up tonight. We will call the pantry and then call you back about the end of the shift.';
+    for (const size of [1, 2, 5, 17, 200]) expect(run(text.match(new RegExp(`.{1,${size}}`, 'gs'))!)).toEqual({ out: text, leaked: false });
+    expect(run(['pretend_call', ' is fine'])).toEqual({ out: 'pretend_call is fine', leaked: false });
+  });
+  it('recognizes goodbyes', () => {
+    for (const t of ['Okay, goodbye!', 'Thanks for calling RescueRelay.', 'Have a great night.', 'Take care.']) expect(endsWithFarewell(t)).toBe(true);
+    for (const t of ['How many meals do you have?', 'Goodbye is not what I need yet, but how is the food stored and when was it made, and who should they ask for when they arrive?']) expect(endsWithFarewell(t)).toBe(false);
+  });
+  it('never speaks the function name, and still hangs up', async () => {
+    const h = await startSession([says('Goodbye, have a great day! end_call')]);
+    await h.prompt('that is all, thanks');
+    await waitFor(() => h.ws.frames().some((f) => f.type === 'end'));
+    expect(h.ws.spoken()).toBe('Goodbye, have a great day! ');
+    await waitFor(async () => (await h.status()) === 'completed');
+    expect(await getDb().prepare('SELECT summary FROM rescuerelay_voice_calls WHERE id = ?').get(h.claims.callId)).toMatchObject({ summary: 'The conversation finished.' });
+  });
+});
+
+describe('hang-up variants', () => {
+  it('speaks a goodbye itself when the model ends the call without saying anything', async () => {
+    const h = await startSession([callsTool('end_call', { summary: 'Nothing to donate.' })]);
+    await h.prompt('no thanks, bye');
+    await waitFor(() => h.ws.frames().some((f) => f.type === 'end'));
+    expect(h.ws.spoken()).toBe('Thank you for calling RescueRelay. Goodbye.');
+  });
+  it('removes hang-up arguments typed as JSON, and still ends the call', async () => {
+    const h = await startSession([says('Alright, goodbye! { "summary": "Caller has nothing today." }')]);
+    await h.prompt('nothing today, bye');
+    await waitFor(() => h.ws.frames().some((f) => f.type === 'end'));
+    expect(h.ws.spoken()).toBe('Alright, goodbye! ');
+  });
+  it('removes other typed JSON without ending the call', async () => {
+    const h = await startSession([says('Sure, how many meals? { "quantity": 5 }')]);
+    await h.prompt('we have food');
+    await sleep(60);
+    expect(h.ws.spoken()).toBe('Sure, how many meals? ');
+    expect(h.ws.frames().some((f) => f.type === 'end')).toBe(false);
+  });
+});
+
+describe('goodbye without a hang-up', () => {
+  it('ends the call shortly after a goodbye if the caller says nothing, without asking if they are still there', async () => {
+    const h = await startSession([says('Thank you, goodbye!')]);
+    await h.prompt('that is all');
+    await waitFor(() => h.ws.frames().some((f) => f.type === 'end'));
+    expect(h.ws.spoken()).toBe('Thank you, goodbye!');
+  });
+  it('does not end the call when the agent is simply asking a question', async () => {
+    const h = await startSession([says('How many meals do you have?')]);
+    await h.prompt('we have food');
+    await sleep(120);
+    expect(h.ws.frames().some((f) => f.type === 'end')).toBe(false);
+  });
+  it('keeps the call open if the caller answers after the goodbye', async () => {
+    config.voiceAgent.farewellMs = 150;
+    const h = await startSession([says('Okay, goodbye!'), says('Of course, go ahead.')]);
+    await h.prompt('that is all'); await waitFor(() => h.ws.spoken().includes('goodbye'));
+    await sleep(40); await h.prompt('wait, one more thing');
+    await waitFor(() => h.ws.spoken().includes('go ahead'));
+    await sleep(80);
+    expect(h.ws.frames().some((f) => f.type === 'end')).toBe(false);
   });
 });

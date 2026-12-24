@@ -71,7 +71,7 @@ export const config = {
   },
   openai: {
     apiKey: (process.env.OPENAI_API_KEY ?? '').trim(),
-    model: (process.env.OPENAI_MODEL ?? 'gpt-4o-mini').trim(),
+    model: (process.env.OPENAI_MODEL ?? 'gpt-4.1-mini').trim(),
   },
   voiceAgent: {
     /** simulated: organizations answer from seeded behavior. live: real calls, only to OUTBOUND_ALLOWLIST numbers. */
@@ -90,6 +90,8 @@ export const config = {
     fillerMs: 1500,
     /** Extra wait after the last words before the call is ended. */
     hangupGraceMs: 1200,
+    /** After a goodbye with no hang-up call, how long to wait for the caller before ending the call. */
+    farewellMs: 3000,
     inboundPerCallerPerHour: Number(process.env.VOICE_CALLS_PER_CALLER_HOUR ?? 5),
     inboundPerDay: Number(process.env.VOICE_CALLS_PER_DAY ?? 100),
     /** Conversation Relay speech settings. Empty means Twilio's default. */

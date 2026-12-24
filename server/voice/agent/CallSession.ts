@@ -9,6 +9,7 @@ import type { RelayClaims } from '../twilio/signature';
 import type { SessionDeps } from './deps';
 import type { FlowRuntime, ToolContext, ToolSpec } from './flows';
 import { toolParameters, type ChatMessage, type ToolCall } from './llm';
+import { LeakFilter, endsWithFarewell } from './textFilter';
 
 /** The subset of a WebSocket the session needs, so tests can drive it without a network. */
 export type SessionSocket = Pick<WebSocket, 'send' | 'close' | 'on' | 'readyState'>;
@@ -181,7 +182,7 @@ export class CallSession {
     let failures = 0;
     try {
       for (let round = 0; round <= config.voiceAgent.maxToolRounds; round++) {
-        let result: { text: string; calls: ToolCall[] | null };
+        let result: { text: string; calls: ToolCall[] | null; leaked: boolean };
         try {
           result = await this.modelRound(abort.signal, () => vlog('first_token', { callSid: this.claims.cs, turn: this.turns, ms: Date.now() - startedAt }));
         } catch (e) {
@@ -202,6 +203,8 @@ export class CallSession {
         }
         if (!result.calls) {
           if (result.text) { this.messages.push({ role: 'assistant', content: result.text }); this.lastAssistant = this.messages.length - 1; }
+          // The model typed the hang-up function into its reply instead of calling it: honor the intent.
+          if (result.leaked && this.endRequested === null) { vlog('end_call.leaked', { callSid: this.claims.cs }); this.endRequested = 'The conversation finished.'; }
           break;
         }
         // The model asked for tools. Record the request, run them (always to completion), record the results.
@@ -218,35 +221,54 @@ export class CallSession {
     } finally {
       if (this.active === abort) { this.active = null; this.heard = null; }
     }
-    if (this.endRequested !== null) { await this.hangUp(undefined, { summary: this.endRequested, alsoSpoken: this.turnTranscript }); return; }
-    if (!abort.signal.aborted) this.armSilence(this.turnTranscript);
+    if (this.endRequested !== null) {
+      // Some models end the call without saying anything. Never hang up in silence.
+      const goodbye = this.turnTranscript.trim() ? undefined : 'Thank you for calling RescueRelay. Goodbye.';
+      await this.hangUp(goodbye, { summary: this.endRequested, alsoSpoken: this.turnTranscript });
+      return;
+    }
+    if (abort.signal.aborted) return;
+    // Backstop: a goodbye with no hang-up call. Wait for the caller; if they stay quiet, end the call (no "are you still there?").
+    if (endsWithFarewell(this.turnTranscript)) this.armFarewell(this.turnTranscript);
+    else this.armSilence(this.turnTranscript);
   }
 
-  /** One model call. Streams text to the caller as it arrives, holding back one token so the last one can carry `last: true`. */
-  private async modelRound(signal: AbortSignal, onFirstToken: () => void): Promise<{ text: string; calls: ToolCall[] | null }> {
+  /**
+   * One model call. Streams text to the caller as it arrives, holding back one piece so the last one can carry `last: true`.
+   * Text passes through a filter that removes function names the model typed instead of calling (see textFilter.ts).
+   */
+  private async modelRound(signal: AbortSignal, onFirstToken: () => void): Promise<{ text: string; calls: ToolCall[] | null; leaked: boolean }> {
     let held = '';
     let sent = '';
     let calls: ToolCall[] | null = null;
     let first = true;
+    const filter = new LeakFilter();
     const send = (token: string, last: boolean) => { if (this.open) this.ws.send(textMessage(token, last)); };
+    const release = (chunk: string) => {
+      if (!chunk) return;
+      if (held) { send(held, false); sent += held; }
+      held = chunk;
+      this.turnSpoke = true;
+    };
+    const result = () => ({ text: sent, calls, leaked: filter.leaked });
     try {
       for await (const ev of this.deps.llm.stream({ messages: this.messages, tools: this.toolDefs(), signal, maxTokens: 300 })) {
         if (signal.aborted) break;
         if (ev.type === 'text') {
           if (first) { first = false; onFirstToken(); }
-          if (held) { send(held, false); sent += held; }
-          held = ev.delta;
-          this.turnSpoke = true;
+          release(filter.push(ev.delta));
         } else calls = ev.calls;
       }
+      if (!signal.aborted) release(filter.end());
     } catch (e) {
-      if (signal.aborted) return { text: sent, calls: null };
-      if (sent || held) { send(held, true); sent += held; held = ''; return { text: sent, calls: null }; } // partial reply: close it, do not repeat it
+      if (signal.aborted) return { ...result(), calls: null };
+      release(filter.end());
+      if (sent || held) { send(held, true); sent += held; held = ''; return { ...result(), calls: null }; } // partial reply: close it, do not repeat it
       throw e;
     }
-    if (signal.aborted) return { text: sent, calls: null };
-    if (held) { send(held, true); sent += held; }
-    return { text: sent, calls };
+    if (signal.aborted) return { ...result(), calls: null };
+    if (held) { send(held, true); sent += held; held = ''; }
+    return result();
   }
 
   private async runTool(call: ToolCall): Promise<string> {
@@ -282,6 +304,12 @@ export class CallSession {
     if (this.ending || this.closed) return;
     const allowance = (this.silenceStage === 0 ? config.voiceAgent.silenceSeconds : config.voiceAgent.silenceGraceSeconds) * 1000;
     this.silenceTimer = setTimeout(() => { void this.onSilence(); }, this.speakMs(spoken) + allowance);
+  }
+
+  private armFarewell(spoken: string): void {
+    this.clearSilence();
+    if (this.ending || this.closed) return;
+    this.silenceTimer = setTimeout(() => { void this.hangUp(undefined, { summary: 'The conversation finished with a goodbye.' }); }, this.speakMs(spoken) + config.voiceAgent.farewellMs);
   }
 
   private async onSilence(): Promise<void> {
