@@ -55,6 +55,10 @@ export const callsTool = (name: string, args: unknown, before = ''): Step => asy
   if (before) yield { type: 'text', delta: before };
   yield { type: 'tool_calls', calls: [{ id: `call_${name}_${Math.random().toString(16).slice(2, 8)}`, name, arguments: typeof args === 'string' ? args : JSON.stringify(args) }] };
 };
+/** Asks for several tools in one answer. */
+export const callsTools = (calls: { name: string; args: unknown }[]): Step => async function* () {
+  yield { type: 'tool_calls', calls: calls.map((c, i) => ({ id: `call_${i}_${Math.random().toString(16).slice(2, 8)}`, name: c.name, arguments: JSON.stringify(c.args) })) };
+};
 // eslint-disable-next-line require-yield
 export const fails = (message = 'model unavailable'): Step => async function* () { throw new Error(message); };
 /** Never answers until aborted. */

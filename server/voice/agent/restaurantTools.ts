@@ -28,7 +28,7 @@ export function restaurantTools(opts: { restaurantId: number; defaults: IntakeDe
       if (patch.items?.some((i) => i.allergenStatus === 'listed' && !i.allergens.length)) throw badRequest('ALLERGENS_MISSING', 'allergenStatus is "listed" but no allergens were given. Use "unknown" if the caller did not say.');
       draft.apply(patch, now(), tz());
       const missing = draft.missing();
-      return { saved: true, stillNeeded: missing, readyForReadBack: missing.length === 0 };
+      return { saved: true, stillNeeded: missing, readyForReadBack: missing.length === 0, ...(draft.warnings.length ? { checkWithCaller: draft.warnings } : {}) };
     },
   };
 

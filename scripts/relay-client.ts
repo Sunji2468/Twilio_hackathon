@@ -11,6 +11,7 @@
  *
  * Scripted mode (no typing): pass one or more --say "..." options. Each line is sent after the agent finished answering
  * the previous one, then the call ends:  npm run relay:chat -- --say "we have forty meals of rice" --say "yes, that is right"
+ * Add --linger 20 to stay on the line for 20 more seconds after the last answer, to hear donation updates.
  */
 import readline from 'node:readline';
 import { PassThrough } from 'node:stream';
@@ -22,6 +23,7 @@ import { expectedTwilioSignature } from '../server/voice/twilio/signature';
 
 const arg = (name: string, fallback: string) => { const i = process.argv.indexOf(`--${name}`); return i > 0 ? process.argv[i + 1] : fallback; };
 const from = arg('from', '+17045550111');
+const lingerMs = Number(arg('linger', '0.3')) * 1000;
 const scripted = process.argv.flatMap((a, i, all) => (a === '--say' && all[i + 1] ? [all[i + 1]] : []));
 const port = config.port;
 const base = config.twilio.publicBaseUrl || `http://localhost:${port}`;
@@ -49,11 +51,12 @@ const rl = readline.createInterface({ input: scripted.length ? new PassThrough()
 const say = (t: string) => { console.log(`\nYOU: ${t}`); ws.send(JSON.stringify({ type: 'prompt', voicePrompt: t, lang: 'en-US', last: true })); };
 const script = [...scripted];
 let spoken = '';
+let lingering = false;
 ws.on('message', (d) => {
   const m = JSON.parse(String(d)) as { type: string; token?: string; last?: boolean };
   if (m.type === 'text') { spoken += m.token ?? ''; if (m.last) {
       console.log(`\nAGENT: ${spoken.trim()}`); spoken = '';
-      if (scripted.length) { const next = script.shift(); if (next) say(next); else setTimeout(() => ws.close(), 300); } else rl.prompt();
+      if (scripted.length) { const next = script.shift(); if (next) say(next); else if (!lingering) { lingering = true; setTimeout(() => ws.close(), lingerMs); } } else rl.prompt();
     } }
   else if (m.type === 'end') { console.log('\n(the agent ended the call)'); process.exit(0); }
 });

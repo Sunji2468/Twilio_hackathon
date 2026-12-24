@@ -30,7 +30,7 @@ export type DraftItemInput = z.infer<typeof DraftItem>;
 const letters = (v: string) => /\p{L}/u.test(v);
 export const DraftPatch = z.object({
   items: z.array(DraftItem).max(20).optional().describe('The COMPLETE list of food items so far. It replaces the previous list, so always include every item.'),
-  earliestPickup: LocalTime.nullable().optional().describe('When collection can start. null means right now.'),
+  earliestPickup: LocalTime.nullable().optional().describe('When collection can start. Use null when it is ready right now. Do not pass the current time.'),
   deadline: LocalTime.optional().describe('The latest time organizations can collect. Required.'),
   contactName: z.string().trim().min(1).max(100).refine(letters, 'must be a name').optional().describe("Who organizations should ask for, if different from the registered contact."),
   pickupAddress: z.string().trim().min(3).max(200).optional().describe('Only if different from the registered address.'),
@@ -42,6 +42,20 @@ export type DraftPatchInput = z.infer<typeof DraftPatch>;
 
 type StoredItem = Omit<DraftItemInput, 'preparedAt'> & { preparedAtIso: string | null };
 export interface IntakeDefaults { contactName: string; pickupAddress: string }
+
+/** True when a local time is within ten minutes of now, which a caller means as "right away". */
+function nearNow(t: { time: string; date?: string }, now: Date, tz: string): boolean {
+  if (t.date) return false;
+  const m = /^(\d{1,2}):(\d{2})$/.exec(t.time.trim());
+  if (!m) return false;
+  const n = localDateParts(now, tz);
+  const diff = Math.abs((Number(m[1]) * 60 + Number(m[2])) - (n.hour * 60 + n.minute));
+  return Math.min(diff, 1440 - diff) <= 10;
+}
+function sameLocalDay(iso: string, now: Date, tz: string): boolean {
+  const a = localDateParts(new Date(iso), tz), b = localDateParts(now, tz);
+  return a.year === b.year && a.month === b.month && a.day === b.day;
+}
 
 const UNIT_WORDS: Record<string, string> = { meals: 'meals', servings: 'servings', portions: 'portions', lbs: 'pounds', kg: 'kilograms', trays: 'trays', boxes: 'boxes', items: 'items' };
 const STORAGE_WORDS: Record<string, string> = { hot_held: 'kept hot', refrigerated: 'refrigerated', frozen: 'frozen', room_temperature: 'at room temperature', unknown: 'storage not known' };
@@ -64,7 +78,11 @@ export class IntakeDraft {
     this.pickupAddress = defaults.pickupAddress;
   }
 
+  /** Things the caller should be asked to confirm, produced by the last `apply`. */
+  warnings: string[] = [];
+
   apply(p: DraftPatchInput, now: Date, tz: string): void {
+    this.warnings = [];
     const time = (t: { time: string; date?: string }, dir: 'next' | 'previous', what: string): string => {
       const iso = resolveLocalTime(t.time, t.date, now, tz, dir);
       if (!iso) throw badRequest('INVALID_TIME', `"${t.time}"${t.date ? ` on "${t.date}"` : ''} is not a valid ${what}. Use 24-hour HH:MM and, only if needed, YYYY-MM-DD.`);
@@ -72,9 +90,12 @@ export class IntakeDraft {
     };
     const next = {
       items: p.items ? p.items.map(({ preparedAt, ...rest }) => ({ ...rest, preparedAtIso: preparedAt ? time(preparedAt, 'previous', 'preparation time') : null })) : this.items,
-      earliestIso: p.earliestPickup === undefined ? this.earliestIso : p.earliestPickup === null ? null : time(p.earliestPickup, 'next', 'start time'),
+      earliestIso: p.earliestPickup === undefined ? this.earliestIso : p.earliestPickup === null || nearNow(p.earliestPickup, now, tz) ? null : time(p.earliestPickup, 'next', 'start time'),
       deadlineIso: p.deadline ? time(p.deadline, 'next', 'deadline') : this.deadlineIso,
     };
+    if (p.deadline && !p.deadline.date && next.deadlineIso && sameLocalDay(next.deadlineIso, now, tz) === false) {
+      this.warnings.push(`That time has already passed today, so the deadline was set for ${speakLocalTime(next.deadlineIso, tz)} tomorrow. Check with the caller that tomorrow is what they mean.`);
+    }
     if (next.earliestIso && next.deadlineIso && new Date(next.earliestIso) >= new Date(next.deadlineIso)) {
       throw badRequest('INVALID_WINDOW', 'The earliest collection time must be before the deadline. Ask the caller to confirm both times.');
     }

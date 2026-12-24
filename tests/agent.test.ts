@@ -7,7 +7,7 @@ import type { ToolSpec } from '../server/voice/agent/flows';
 import { UnavailableLlm } from '../server/voice/agent/llm';
 import { LeakFilter, endsWithFarewell } from '../server/voice/agent/textFilter';
 import { CallSession, type SessionSocket } from '../server/voice/agent/CallSession';
-import { FakeSocket, callsTool, fails, hangs, newCallRow, says, sleep, startSession, testFlow, waitFor } from './fakes';
+import { FakeSocket, callsTool, callsTools, fails, hangs, newCallRow, says, sleep, startSession, testFlow, waitFor } from './fakes';
 import { freshDb } from './helpers';
 
 const saved = { ...config.voiceAgent };
@@ -136,6 +136,20 @@ describe('tools', () => {
     const tools = h.llm.requests[2].messages.filter((m) => m.role === 'tool');
     expect(JSON.parse(tools[0].content as string)).toMatchObject({ error: 'Invalid arguments.' });
     expect(JSON.parse(tools[1].content as string)).toMatchObject({ error: 'Unknown tool "nope".' });
+  });
+
+  it('runs several tools asked for in one answer, in order, and answers each of them', async () => {
+    const order: string[] = [];
+    const a: ToolSpec<{ n: number }> = { name: 'first', description: 'x', schema: z.object({ n: z.number() }), run: async ({ n }) => { await sleep(30); order.push(`first${n}`); return { n }; } };
+    const b: ToolSpec<{ n: number }> = { name: 'second', description: 'x', schema: z.object({ n: z.number() }), run: async ({ n }) => { order.push(`second${n}`); return { n }; } };
+    const h = await startSession([callsTools([{ name: 'first', args: { n: 1 } }, { name: 'second', args: { n: 2 } }, { name: 'first', args: { n: 'bad' } }]), says('Done.')], { flow: testFlow({}, [a as ToolSpec<never>, b as ToolSpec<never>]) });
+    await h.prompt('go');
+    await waitFor(() => h.ws.spoken().includes('Done'));
+    expect(order).toEqual(['first1', 'second2']);
+    const msgs = h.llm.requests[1].messages;
+    const tools = msgs.filter((m) => m.role === 'tool');
+    expect(tools).toHaveLength(3); // every tool request is answered, which the model API requires
+    expect(JSON.parse(tools[2].content as string)).toMatchObject({ error: 'Invalid arguments.' });
   });
 
   it('reports a business rule error to the model with its code and details', async () => {

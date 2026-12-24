@@ -27,6 +27,20 @@ describe('IntakeDraft', () => {
     const text = d.readBack(NOW, TZ);
     for (const part of ['40 meals of Roasted chicken with rice', 'kept hot', 'made around 5:00 PM', 'no allergens', 'from 11:30 PM', 'until 11:50 PM', '412 Maple St', 'Dana Whitfield']) expect(text).toContain(part);
   });
+  it('treats a start time within ten minutes of now as "right away" instead of pushing it to tomorrow', () => {
+    const d = new IntakeDraft(defaults);
+    d.apply(patch({ items: [chicken], earliestPickup: { time: '23:00' }, deadline: { time: '23:50' } }), NOW, TZ); // it is 11:02 PM
+    expect(d.earliestIso).toBeNull();
+    d.apply(patch({ earliestPickup: { time: '23:30' } }), NOW, TZ);
+    expect(d.earliestIso).toBe('2025-01-15T04:30:00.000Z');
+  });
+  it('warns when a deadline had already passed today and was moved to tomorrow', () => {
+    const d = new IntakeDraft(defaults);
+    d.apply(patch({ items: [chicken], deadline: { time: '21:00' } }), NOW, TZ); // 9 PM, but it is already 11:02 PM
+    expect(d.warnings[0]).toMatch(/already passed today.*9:00 PM tomorrow/);
+    d.apply(patch({ deadline: { time: '23:50' } }), NOW, TZ);
+    expect(d.warnings).toEqual([]);
+  });
   it('mentions the day when a time is not today', () => {
     const d = new IntakeDraft(defaults);
     d.apply(patch({ items: [chicken], deadline: { time: '01:00' } }), NOW, TZ); // after midnight
