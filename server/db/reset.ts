@@ -8,7 +8,7 @@ const TABLES = ['tracking_positions', 'tracking_sessions', 'notifications', 'act
 
 /** Deletes all application data (identities restart at 1) without reseeding. */
 export async function clearDatabase(): Promise<void> {
-  await getDb().exec(`TRUNCATE ${TABLES.map((t) => `"rescuerelay_${t}"`).join(', ')} RESTART IDENTITY CASCADE`);
+  await getDb().exec(`TRUNCATE ${TABLES.map((t) => `rescuerelay_${t}`).join(', ')} RESTART IDENTITY CASCADE`);
   resetClockMemory();
 }
 

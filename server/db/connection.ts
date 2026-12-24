@@ -18,7 +18,9 @@ import { PrismaClient } from '../generated/prisma/client';
  *   awaited inside `fn` (AsyncLocalStorage). Nested `tx()` calls join the outer transaction. Top-level write
  *   transactions are serialized with a Postgres advisory lock, which preserves the single-writer behavior the
  *   logic was designed around.
- * - Shared database: every table lives in the `rescuerelay` schema (search_path) and has the `rescuerelay_` prefix.
+ * - Shared database: every table lives in the `rescuerelay` schema and has the `rescuerelay_` prefix. Raw SQL is written with
+ *   the bare prefixed name (`rescuerelay_users`); `qualify()` turns it into `"<schema>".rescuerelay_users`, so nothing depends
+ *   on connection state such as search_path (which does not survive transaction-mode poolers).
  */
 export type Row = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -51,6 +53,12 @@ const LOCK_KEY = 727001; // arbitrary constant for the global write lock
 const store = new AsyncLocalStorage<PrismaClient>();
 let root: PrismaClient | null = null;
 let pool: pg.Pool | null = null;
+let currentSchema = 'rescuerelay';
+
+/** Prefixes every `rescuerelay_*` table name with the active schema. */
+export function qualify(sql: string, schema = currentSchema): string {
+  return sql.replace(/(?<![\w".])rescuerelay_[a-z_]+\b/g, (m) => `"${schema}".${m}`);
+}
 
 /** Rewrites `?` placeholders to `$n`, skipping single-quoted string literals. */
 export function toPgSql(sql: string): string {
@@ -90,7 +98,7 @@ const client = (): Client => {
 
 const executor: Executor = {
   prepare(sql: string): Statement {
-    const text = toPgSql(sql);
+    const text = toPgSql(qualify(sql));
     return {
       get: async (...args) => {
         const rows = (await client().$queryRawUnsafe(text, ...clean(args))) as Row[];
@@ -108,7 +116,7 @@ const executor: Executor = {
     return executor.prepare(sql).insert(...args);
   },
   async exec(sql: string): Promise<void> {
-    await client().$executeRawUnsafe(sql);
+    await client().$executeRawUnsafe(qualify(sql));
   },
 };
 
@@ -123,15 +131,14 @@ export function buildPool(opts: ConnectOptions): pg.Pool {
     ssl = { rejectUnauthorized: false };
     console.warn('DATABASE_CA_CERT_PATH is not set: the database connection is encrypted but the server certificate is not verified.');
   }
-  const p = new pg.Pool({ connectionString: u.toString(), ssl, max: opts.maxConnections ?? 10 });
   if (!/^[a-z_][a-z0-9_]*$/i.test(schema)) throw new Error(`Invalid schema name "${schema}"`);
-  p.on('connect', (c) => { c.query(`SET search_path TO "${schema}"`).catch((e) => console.error('search_path failed', e)); });
-  return p;
+  return new pg.Pool({ connectionString: u.toString(), ssl, max: opts.maxConnections ?? 10 });
 }
 
 /** Connects Prisma. Safe to call once at startup (and once per test file). */
 export async function connectDb(opts: ConnectOptions): Promise<PrismaClient> {
   if (root) await disconnectDb();
+  currentSchema = opts.schema ?? new URL(opts.url).searchParams.get('schema') ?? 'rescuerelay';
   pool = buildPool(opts);
   root = new PrismaClient({ adapter: new PrismaPg(pool, { schema: opts.schema ?? new URL(opts.url).searchParams.get('schema') ?? 'rescuerelay' }) });
   await root.$connect();
@@ -165,7 +172,7 @@ export async function tx<T>(fn: () => Promise<T>): Promise<T> {
   if (store.getStore()) return fn();
   if (!root) throw new Error('Database not connected. Call connectDb() first.');
   return root.$transaction(async (t) => {
-    await t.$executeRawUnsafe(`SELECT pg_advisory_xact_lock(${LOCK_KEY}, hashtext(current_schema()))`);
+    await t.$executeRawUnsafe(`SELECT pg_advisory_xact_lock(${LOCK_KEY}, hashtext('${currentSchema}'))`);
     return store.run(t as unknown as PrismaClient, fn);
   }, { timeout: 20_000, maxWait: 15_000 });
 }
