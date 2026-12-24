@@ -4,6 +4,7 @@ import { AppShell } from './components/Layout';
 import { useSession } from './context/Session';
 import Landing from './pages/Landing';
 import Register from './pages/Register';
+import AdminSignIn from './pages/AdminSignIn';
 import RestaurantDashboard from './pages/RestaurantDashboard';
 import NewDonation from './pages/NewDonation';
 import DonationsList from './pages/DonationsList';
@@ -29,6 +30,7 @@ export default function App() {
     <Routes>
       <Route path="/" element={<Landing />} />
       <Route path="/register" element={<Register />} />
+      <Route path="/admin/sign-in" element={<AdminSignIn />} />
       {/* Collector pickup page: authorised only by the pickup link token, no demo user. */}
       <Route path="/collect" element={<Suspense fallback={<p className="p-6 text-sm">Loading pickup…</p>}><Collect /></Suspense>} />
       <Route path="/app" element={<AppShell />}>

@@ -1,0 +1,38 @@
+# Production stack: the app plus Caddy, which gets and renews the HTTPS certificate by itself.
+# Usage on the server:  cp .env.production.example .env   (fill in), put certs/supabase-ca.crt next to this file, then
+#   DOMAIN=rescue.example.com docker compose -f docker-compose.prod.yml up -d --build
+# Only ports 80 and 443 are published. The app itself is reachable only through Caddy.
+services:
+  app:
+    build:
+      context: .
+      args:
+        VITE_GOOGLE_MAPS_API_KEY: ${VITE_GOOGLE_MAPS_API_KEY:-}
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      NODE_ENV: production
+      PORT: "3001"
+      TRUST_PROXY: "1"
+      PUBLIC_BASE_URL: https://${DOMAIN:?set DOMAIN to your site name}
+    volumes:
+      - ./certs:/app/certs:ro
+    expose:
+      - "3001"
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on:
+      - app
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+volumes:
+  caddy_data:
+  caddy_config:

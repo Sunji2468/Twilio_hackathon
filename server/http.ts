@@ -4,6 +4,7 @@ import { getDb } from './db/connection';
 import { AppError, forbidden } from './domain/errors';
 import type { Actor, Row } from './services/types';
 import type { Viewer } from './services/queries';
+import { isAdminSession } from './adminAuth';
 
 export const wrap = (fn: (req: Request, res: Response) => unknown | Promise<unknown>): RequestHandler =>
   (req, res, next) => { Promise.resolve().then(() => fn(req, res)).catch(next); };
@@ -35,7 +36,10 @@ declare module 'express-serve-static-core' {
 export const demoUsersEnabled = () => process.env.NODE_ENV !== 'production' || process.env.DEMO_MODE === 'true';
 export async function demoUser(req: Request, _res: Response, next: NextFunction) {
   if (!demoUsersEnabled()) {
-    req.demoUser = null; req.viewer = { role: 'public' }; req.actor = { role: 'system', label: 'Anonymous' };
+    req.demoUser = null;
+    // Production: only a valid administrator cookie (see adminAuth.ts) lifts a visitor above anonymous.
+    if (isAdminSession(req)) { req.viewer = { role: 'admin' }; req.actor = { role: 'admin', label: 'Administrator' }; }
+    else { req.viewer = { role: 'public' }; req.actor = { role: 'system', label: 'Anonymous' }; }
     return next();
   }
   const fromQuery = req.method === 'GET' && req.path === '/events' && typeof req.query.demoUser === 'string' ? req.query.demoUser : undefined;

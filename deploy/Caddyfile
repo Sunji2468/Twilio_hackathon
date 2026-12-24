@@ -1,0 +1,7 @@
+# Caddy proxies everything to the app. WebSocket upgrades (the Twilio relay at /twilio/relay) pass through unchanged.
+{$DOMAIN} {
+encode zstd gzip
+reverse_proxy app:3001 {
+flush_interval -1
+}
+}

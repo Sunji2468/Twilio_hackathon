@@ -6,6 +6,8 @@ import type { RescueEvent } from '../../shared/events';
 
 interface Session {
   users: DemoUser[]; user: DemoUser | null; switchUser: (id: number | null) => void;
+  /** False on the deployed site, where the demo user list is off and the administrator signs in with a passcode. */
+  demoMode: boolean; adminSignedIn: boolean; signOut: () => Promise<void>;
   clock: ClockState | null; refreshClock: () => void; demoNow: () => Date;
   /** Increments whenever the server emits an event. Data hooks reload on change. */
   version: number; lastEvents: RescueEvent[]; connected: boolean; ready: boolean;
@@ -22,6 +24,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [lastEvents, setLastEvents] = useState<RescueEvent[]>([]);
   const [connected, setConnected] = useState(false);
   const [ready, setReady] = useState(false);
+  const [demoMode, setDemoMode] = useState(true);
+  const [adminSignedIn, setAdminSignedIn] = useState(false);
   const clockRef = useRef<ClockState | null>(null);
 
   const refreshClock = useCallback(() => {
@@ -32,7 +36,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     api<{ timezone: string }>('/config').then((c) => setTimeZone(c.timezone)).catch(() => undefined);
-    api<{ users: DemoUser[] }>('/session/users').then((r) => { setUsers(r.users); setReady(true); }).catch(() => setReady(true));
+    api<{ users: DemoUser[]; demoMode?: boolean; adminSignedIn?: boolean }>('/session/users').then((r) => {
+      setUsers(r.users); setDemoMode(r.demoMode !== false); setAdminSignedIn(!!r.adminSignedIn);
+      if (r.adminSignedIn) { setDemoUserId(-1); setUserId(-1); }
+      setReady(true);
+    }).catch(() => setReady(true));
     refreshClock();
     const i = setInterval(refreshClock, 30_000);
     return () => clearInterval(i);
@@ -54,13 +62,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const user = useMemo(() => users.find((u) => u.id === userId) ?? null, [users, userId]);
   const switchUser = useCallback((id: number | null) => { setDemoUserId(id); setUserId(id); setVersion((v) => v + 1); }, []);
+  const signOut = useCallback(async () => { await api('/auth/logout', { method: 'POST', body: {} }).catch(() => undefined); setDemoUserId(null); window.location.assign('/'); }, []);
   const demoNow = useCallback(() => {
     const c = clockRef.current;
     return c?.mode === 'demo' && c.frozen ? new Date(c.now) : new Date(Date.now() + offset);
   }, [offset]);
 
-  const value = useMemo(() => ({ users, user, switchUser, clock, refreshClock, demoNow, version, lastEvents, connected, ready }),
-    [users, user, switchUser, clock, refreshClock, demoNow, version, lastEvents, connected, ready]);
+  const value = useMemo(() => ({ users, user, switchUser, demoMode, adminSignedIn, signOut, clock, refreshClock, demoNow, version, lastEvents, connected, ready }),
+    [users, user, switchUser, demoMode, adminSignedIn, signOut, clock, refreshClock, demoNow, version, lastEvents, connected, ready]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

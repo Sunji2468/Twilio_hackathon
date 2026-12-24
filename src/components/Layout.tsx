@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { BarChart3, Bell, Building2, ClipboardList, FlaskConical, Home, Leaf, LayoutDashboard, Menu, PackageCheck, PlusCircle, Settings, ShieldCheck, Truck, Utensils, X } from 'lucide-react';
 import { useSession } from '../context/Session';
 import { api } from '../lib/api';
@@ -32,9 +32,12 @@ export function useNavItems() {
 }
 
 function DemoSwitcher() {
-  const { users, user, switchUser } = useSession();
+  const { users, user, switchUser, demoMode, signOut } = useSession();
   const nav = useNavigate();
   const home = (role?: string) => role === 'restaurant' ? '/app/restaurant' : role === 'organization' ? '/app/organization' : '/app/admin';
+  if (!demoMode) return (
+    <div className="flex items-center gap-2 text-xs"><Pill tone="neutral" className="uppercase">Administrator</Pill><button className="btn-secondary py-1.5" onClick={() => void signOut()}>Sign out</button></div>
+  );
   return (
     <label className="flex min-w-0 items-center gap-2 text-xs">
       <Pill tone="amber" className="shrink-0 uppercase">Demo user</Pill>
@@ -72,12 +75,12 @@ function Bell_() {
 }
 
 export function AppShell() {
-  const { user, clock, connected, ready } = useSession();
+  const { user, clock, connected, ready, demoMode } = useSession();
   const items = useNavItems();
   const [open, setOpen] = useState(false);
   const loc = useLocation();
   useEffect(() => setOpen(false), [loc.pathname]);
-  if (ready && !user) return <RolePicker />;
+  if (ready && !user) return demoMode ? <RolePicker /> : <Navigate to="/admin/sign-in" replace />;
   return (
     <div className="min-h-screen lg:grid lg:grid-cols-[15rem_1fr]">
       <aside className={`fixed inset-y-0 left-0 z-40 w-64 transform bg-forest-900 p-5 text-cream-100 transition-[transform,visibility] lg:visible lg:static lg:w-auto lg:translate-x-0 ${open ? 'visible translate-x-0' : 'invisible -translate-x-full'}`}>
