@@ -69,7 +69,7 @@ export type OrgResponseInput = z.infer<typeof OrgResponseSchema>;
 const phoneList = z.array(z.string().trim().min(7).max(30)).min(1, 'Add at least one phone number').max(10);
 const accountBase = {
   name: z.string().trim().min(2).max(120),
-  contactName: z.string().trim().min(1).max(100),
+  contactName: z.string().trim().min(1).max(100).refine((v) => /\p{L}/u.test(v), 'Enter a person\'s name (it is used to greet callers), not a phone number.'),
   email: z.string().trim().email().max(120),
   address: z.string().trim().min(8).max(200),
   phones: phoneList,

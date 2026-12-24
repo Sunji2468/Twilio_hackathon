@@ -124,6 +124,12 @@ describe('POST /twilio/voice', () => {
     const call = (await getDb().prepare('SELECT * FROM rescuerelay_voice_calls WHERE id = ?').get(claims.callId))!;
     expect(call).toMatchObject({ direction: 'inbound', party_type: 'restaurant', provider: 'twilio', is_simulated: 0, external_call_id: 'CAtest00000000000000000000000001', caller_e164: '+17045550111', status: 'initiated' });
   });
+  it('does not read out a contact "name" that is really a phone number', async () => {
+    await getDb().prepare(`UPDATE rescuerelay_restaurants SET contact_name = '7045550111' WHERE id = 1`).run();
+    const r = await callWebhook(params('+17045550111', 'CAtest00000000000000000000000004')).expect(200);
+    expect(r.text).toContain('Hi, this is the RescueRelay assistant for Maple Street Kitchen');
+    expect(r.text).not.toContain('7045550111');
+  });
   it('treats a repeated delivery of the same call as one call', async () => {
     const a = await callWebhook(params('+17045550111')).expect(200);
     const b = await callWebhook(params('+17045550111')).expect(200);

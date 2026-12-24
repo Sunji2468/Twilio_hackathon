@@ -86,9 +86,9 @@ Goal: same behavior, new database. No new features in this phase.
 - [x] 3.8 `CallSession` skeleton: close the call row once, fixed greeting reply without a model. (Req 12)
 - [x] 3.9 `scripts/relay-client.ts` text-only fake client, and session tests with it. (Req 13.2)
 - [x] 3.10 `npm run dev:voice`: server plus `cloudflared` quick tunnel, print webhook URLs. (Req 11.3)
-- [ ] 3.11 (you) Set the Twilio number's voice webhook to `POST <tunnel>/twilio/voice`. Call from your registered phone and confirm you hear a greeting with your account name.
+- [x] 3.11 (you) Set the Twilio number's voice webhook to `POST <tunnel>/twilio/voice`. Call from your registered phone and confirm you hear a greeting with your account name.
 
-**Milestone 2: the phone answers and knows who you are.**
+**Milestone 2: the phone answers and knows who you are.** Reached: a real call from the registered phone was answered, greeted and echoed.
 
 ## 4. Conversation engine
 

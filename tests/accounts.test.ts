@@ -84,6 +84,11 @@ describe('registration', () => {
     await expect(registerOrganization(OrganizationRegistrationSchema.parse(orgReg({ phones: ['704-555-0902', '(704) 555-0201'] })))).rejects.toMatchObject({ code: 'PHONE_IN_USE' });
     expect((await getDb().prepare(`SELECT COUNT(*) c FROM rescuerelay_organizations WHERE name = 'Riverside Pantry'`).get() as { c: number }).c).toBe(0); // nothing half-saved
   });
+  it('requires a person\'s name as the contact, not a phone number', () => {
+    expect(RestaurantRegistrationSchema.safeParse(restaurantReg({ contactName: '(704) 555-0901' })).success).toBe(false);
+    expect(RestaurantRegistrationSchema.safeParse(restaurantReg({ contactName: '7045550901' })).success).toBe(false);
+    expect(RestaurantRegistrationSchema.safeParse(restaurantReg({ contactName: 'Amaru' })).success).toBe(true);
+  });
   it('rejects invalid phone numbers', async () => {
     await expect(registerRestaurant(RestaurantRegistrationSchema.parse(restaurantReg({ phones: ['1234567'] })))).rejects.toMatchObject({ code: 'INVALID_PHONE' });
   });

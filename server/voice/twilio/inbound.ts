@@ -70,7 +70,9 @@ export async function answerInboundCall(p: { callSid: string; from: string | und
   let partyType: 'restaurant' | 'organization' = 'restaurant', partyName = 'Unrecognized caller';
   if (caller.kind === 'restaurant') {
     flow = 'restaurant_intake'; accountType = 'restaurant'; accountId = caller.restaurantId; partyName = caller.name;
-    greeting = `Hi ${caller.contactName.split(' ')[0]}, this is the RescueRelay assistant for ${caller.name}. What food do you have left over today?`;
+    const first = caller.contactName.split(/\s+/)[0] ?? '';
+    const who = /\p{L}/u.test(first) ? `Hi ${first}, this is` : 'Hi, this is';
+    greeting = `${who} the RescueRelay assistant for ${caller.name}. What food do you have left over today?`;
   } else if (caller.kind === 'organization') {
     flow = 'org_claim'; accountType = 'organization'; accountId = caller.organizationId; partyType = 'organization'; partyName = caller.name;
     greeting = `Hello, this is RescueRelay. You are calling for ${caller.name}. Let me see what food is available near you.`;
