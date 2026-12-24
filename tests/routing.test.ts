@@ -203,20 +203,20 @@ describe('routes through the tracking API', () => {
   const app = createApp();
   let now = Date.parse('2025-01-15T04:05:00.000Z');
   const realNow = trackingClock.now;
-  const admin = () => String((getDb().prepare(`SELECT id FROM rescuerelay_users WHERE role='admin'`).get() as Row).id);
-  const orgUser = (id: number) => String((getDb().prepare('SELECT id FROM rescuerelay_users WHERE organization_id = ?').get(id) as Row).id);
-  beforeEach(() => { freshDb(); now = Date.parse('2025-01-15T04:05:00.000Z'); trackingClock.now = () => now; resetCollectLimits(); setRoutingProvider(new MockRoutingProvider()); });
+  const admin = async () => String((await getDb().prepare(`SELECT id FROM rescuerelay_users WHERE role='admin'`).get() as Row).id);
+  const orgUser = async (id: number) => String((await getDb().prepare('SELECT id FROM rescuerelay_users WHERE organization_id = ?').get(id) as Row).id);
+  beforeEach(async () => { await freshDb(); now = Date.parse('2025-01-15T04:05:00.000Z'); trackingClock.now = () => now; resetCollectLimits(); setRoutingProvider(new MockRoutingProvider()); });
   afterEach(() => { trackingClock.now = realNow; });
   async function startedPickup(org: string, qty: number, donationId?: number) {
-    const id = donationId ?? createDonation(donationInput(), { source: 'manual', actorLabel: 't' });
-    const r = recordOrganizationResponse({ eventId: `rt-${Math.random()}`, donationId: id, organizationId: orgId(org), outcome: 'accepted', quantity: qty, handlingConfirmed: true, estimatedPickupAt: minutesAfter(LATE_NIGHT, 30), channel: 'dashboard' } as never);
-    confirmPickup(r.result.pickupId!, SYSTEM);
-    const l = (await request(app).post(`/api/pickups/${r.result.pickupId}/tracking-link`).set('x-demo-user', orgUser(orgId(org))).expect(201)).body;
+    const id = donationId ?? await createDonation(await donationInput(), { source: 'manual', actorLabel: 't' });
+    const r = await recordOrganizationResponse({ eventId: `rt-${Math.random()}`, donationId: id, organizationId: await orgId(org), outcome: 'accepted', quantity: qty, handlingConfirmed: true, estimatedPickupAt: minutesAfter(LATE_NIGHT, 30), channel: 'dashboard' } as never);
+    await confirmPickup(r.result.pickupId!, SYSTEM);
+    const l = (await request(app).post(`/api/pickups/${r.result.pickupId}/tracking-link`).set('x-demo-user', await orgUser(await orgId(org))).expect(201)).body;
     const c = (p: string, body: object = {}) => request(app).post(`/api/collect${p}`).set('authorization', `Bearer ${l.token}`).send(body);
     await c('/start', { consent: true }).expect(200);
     return { donationId: id, pickupId: r.result.pickupId as number, code: r.result.confirmationCode as string, c };
   }
-  const track = async (pickupId: number) => (await request(app).get(`/api/pickups/${pickupId}/tracking`).set('x-demo-user', admin())).body.track;
+  const track = async (pickupId: number) => (await request(app).get(`/api/pickups/${pickupId}/tracking`).set('x-demo-user', await admin())).body.track;
   it('returns a simulated mock route separate from the stated ETA and straight-line distance', async () => {
     const a = await startedPickup('Night Outreach', 25);
     expect((await track(a.pickupId)).routeStatus.state).toBe('waiting');
@@ -235,7 +235,7 @@ describe('routes through the tracking API', () => {
     await a.c('/positions', { lat: 35.25, lon: -80.82, accuracy: 9, timestamp: now }).expect(202);
     await b.c('/positions', { lat: 35.19, lon: -80.88, accuracy: 9, timestamp: now }).expect(202);
     await routingService.idle();
-    const tracks = (await request(app).get(`/api/donations/${a.donationId}/tracking`).set('x-demo-user', admin())).body.tracks;
+    const tracks = (await request(app).get(`/api/donations/${a.donationId}/tracking`).set('x-demo-user', await admin())).body.tracks;
     expect(tracks).toHaveLength(2);
     expect(tracks[0].route.geometry[0]).not.toEqual(tracks[1].route.geometry[0]);
     await a.c('/arrived').expect(200);

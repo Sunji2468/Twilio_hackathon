@@ -3,7 +3,7 @@
 ## Layers
 
 ```
-React UI  ->  /api (Express routes)  ->  services  ->  domain (pure)  ->  SQLite
+React UI  ->  /api (Express routes)  ->  services  ->  domain (pure)  ->  PostgreSQL (Prisma)
                          ^                    |
  voice agent (mock/Twilio) -> /api/voice -> voiceOps (idempotent) -> same services
                                               |
@@ -24,7 +24,7 @@ All business logic reads time from `services/clock.ts`: real time, running demo 
 
 ## Database schema
 
-SQLite, foreign keys on, WAL mode, migrations in `server/db/migrations.ts` (tracked in `schema_migrations`).
+PostgreSQL through Prisma. Schema in `prisma/schema.prisma`, migrations in `prisma/migrations`. Tables are named `rescuerelay_*` in the `rescuerelay` schema (the database is shared). Services use the raw-SQL executor in `server/db/connection.ts` (`getDb().prepare(sql).get/all/run/insert`, `tx()` for transactions); new code uses the typed Prisma client.
 
 | Table | Purpose |
 |---|---|

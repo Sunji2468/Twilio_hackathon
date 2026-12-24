@@ -21,29 +21,29 @@ voiceRouter.use((req, _res, next) => {
 const out = (res: import('express').Response, r: { duplicate: boolean; result: unknown }, created = false) =>
   res.status(r.duplicate ? 200 : created ? 201 : 200).json({ duplicate: r.duplicate, ...(r.result as object) });
 
-voiceRouter.post('/incoming-call', wrap((req, res) => out(res, ops.receiveIncomingCall(parse(schemas.IncomingCallSchema, req.body)), true)));
-voiceRouter.post('/calls/:id/conversation-completed', wrap((req, res) => out(res, ops.completeConversation(idParam(req), parse(schemas.CallConversationSchema, req.body)))));
-voiceRouter.post('/donations', wrap((req, res) => out(res, ops.createDonationFromCall(parse(schemas.VoiceDonationSchema, req.body)), true)));
-voiceRouter.get('/donations/:id', wrap((req, res) => res.json(ops.getDonationStatus(idParam(req)))));
-voiceRouter.get('/donations/:id/eligible-organizations', wrap((req, res) => res.json({ organizations: ops.listEligibleOrganizations(idParam(req)) })));
-voiceRouter.get('/organizations/:id/contact', wrap((req, res) => res.json(ops.getOrganizationContact(idParam(req)))));
+voiceRouter.post('/incoming-call', wrap(async (req, res) => out(res, await ops.receiveIncomingCall(parse(schemas.IncomingCallSchema, req.body)), true)));
+voiceRouter.post('/calls/:id/conversation-completed', wrap(async (req, res) => out(res, await ops.completeConversation(idParam(req), parse(schemas.CallConversationSchema, req.body)))));
+voiceRouter.post('/donations', wrap(async (req, res) => out(res, await ops.createDonationFromCall(parse(schemas.VoiceDonationSchema, req.body)), true)));
+voiceRouter.get('/donations/:id', wrap(async (req, res) => res.json(await ops.getDonationStatus(idParam(req)))));
+voiceRouter.get('/donations/:id/eligible-organizations', wrap(async (req, res) => res.json({ organizations: await ops.listEligibleOrganizations(idParam(req)) })));
+voiceRouter.get('/organizations/:id/contact', wrap(async (req, res) => res.json(await ops.getOrganizationContact(idParam(req)))));
 voiceRouter.post('/calls/outbound', wrap(async (req, res) => out(res, await ops.requestOutboundCall(parse(schemas.OutboundCallSchema, req.body)), true)));
-voiceRouter.post('/calls/:id/status', wrap((req, res) => out(res, ops.updateCallStatus(idParam(req), parse(schemas.CallStatusSchema, req.body)))));
-voiceRouter.post('/calls/:id/summary', wrap((req, res) => out(res, ops.addCallSummary(idParam(req), parse(schemas.CallSummarySchema, req.body)))));
-voiceRouter.post('/responses', wrap((req, res) => out(res, ops.recordOrganizationResponse(parse(schemas.OrgResponseSchema, req.body)))));
-voiceRouter.post('/pickups/confirm', wrap((req, res) => out(res, ops.confirmPickupOp(parse(schemas.PickupActionSchema, req.body)))));
-voiceRouter.post('/pickups/cancel', wrap((req, res) => out(res, ops.cancelPickupOp(parse(schemas.CancelPickupSchema, req.body)))));
+voiceRouter.post('/calls/:id/status', wrap(async (req, res) => out(res, await ops.updateCallStatus(idParam(req), parse(schemas.CallStatusSchema, req.body)))));
+voiceRouter.post('/calls/:id/summary', wrap(async (req, res) => out(res, await ops.addCallSummary(idParam(req), parse(schemas.CallSummarySchema, req.body)))));
+voiceRouter.post('/responses', wrap(async (req, res) => out(res, await ops.recordOrganizationResponse(parse(schemas.OrgResponseSchema, req.body)))));
+voiceRouter.post('/pickups/confirm', wrap(async (req, res) => out(res, await ops.confirmPickupOp(parse(schemas.PickupActionSchema, req.body)))));
+voiceRouter.post('/pickups/cancel', wrap(async (req, res) => out(res, await ops.cancelPickupOp(parse(schemas.CancelPickupSchema, req.body)))));
 
 /**
  * After an organization accepts, the voice agent requests the collector's pickup link (later sent by SMS with consent).
  * Idempotent on eventId. The token is returned only on the first call and is never stored; a repeated
  * callback returns the session id with `token: null`. Request a new eventId to issue a fresh link.
  */
-voiceRouter.post('/pickups/link', wrap((req, res) => {
+voiceRouter.post('/pickups/link', wrap(async (req, res) => {
   const b = parse(z.object({ eventId: schemas.eventId, pickupId: z.number().int().positive() }), req.body);
   let issued: { token: string; path: string } | null = null;
-  const r = ops.idempotent(b.eventId, 'pickup_link', () => {
-    const link = issuePickupLink(b.pickupId, 'Voice agent');
+  const r = await ops.idempotent(b.eventId, 'pickup_link', async () => {
+    const link = await issuePickupLink(b.pickupId, 'Voice agent');
     issued = { token: link.token, path: link.path };
     return { sessionId: link.sessionId, expiresAt: link.expiresAt };
   });

@@ -1,4 +1,4 @@
-﻿import { getDb, tx } from './connection';
+import { getDb, tx } from './connection';
 import { resetClockMemory } from '../services/clock';
 import { seedDatabase } from './seed';
 

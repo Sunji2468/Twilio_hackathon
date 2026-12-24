@@ -7,3 +7,4 @@ data/*.db-*
 .env.*.local
 hackathon-rules
 certs
+server/generated

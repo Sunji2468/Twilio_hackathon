@@ -34,7 +34,7 @@ interface OrgSeed {
 
 export async function seedDatabase(): Promise<void> {
   const db = getDb();
-  const exists = db.prepare('SELECT COUNT(*) c FROM rescuerelay_restaurants').get() as { c: number };
+  const exists = await db.prepare('SELECT COUNT(*) c FROM rescuerelay_restaurants').get() as { c: number };
   if (exists.c > 0) return;
   const nowIso = new Date().toISOString();
 
@@ -104,14 +104,14 @@ export async function seedDatabase(): Promise<void> {
         response_minutes, sim_behavior, sim_accept_quantity, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,?,?,?,?)`).insert(
         o.name, o.type, o.address, o.at.lat, o.at.lon, o.contact, o.phone, o.email, o.verification ?? 'verified', o.afterHours ? 1 : 0, o.autoCall === false ? 0 : 1, o.contactConsent ? 1 : 0,
         o.capacity, o.need, o.radius, o.transport, o.fridge ? 1 : 0, o.freezer ? 1 : 0, o.hot ? 1 : 0, o.dry === false ? 0 : 1, o.allergenInfo ? 1 : 0, o.responseMin ?? 15, o.sim, o.simQty ?? 20, nowIso);
-      for (const c of o.categories) db.prepare('INSERT INTO rescuerelay_organization_food_preferences (organization_id, category) VALUES (?,?)').run(id, c);
-      for (const h of o.hours) for (const day of h.days) db.prepare('INSERT INTO rescuerelay_organization_availability (organization_id, day_of_week, open_minute, close_minute) VALUES (?,?,?,?)').run(id, day, h.open, h.close);
+      for (const c of o.categories) await db.prepare('INSERT INTO rescuerelay_organization_food_preferences (organization_id, category) VALUES (?,?)').run(id, c);
+      for (const h of o.hours) for (const day of h.days) await db.prepare('INSERT INTO rescuerelay_organization_availability (organization_id, day_of_week, open_minute, close_minute) VALUES (?,?,?,?)').run(id, day, h.open, h.close);
       orgIds.push(id);
     }
 
     // ---------- Users (demo switcher; no real authentication) ----------
     const addUser = db.prepare('INSERT INTO rescuerelay_users (name, email, role, restaurant_id, organization_id, created_at) VALUES (?,?,?,?,?,?)');
-    addUser.run('Platform Admin (demo)', 'admin@rescuerelay.example', 'admin', null, null, nowIso);
+    await addUser.run('Platform Admin (demo)', 'admin@rescuerelay.example', 'admin', null, null, nowIso);
     for (const [i, r] of restaurants.entries()) await addUser.run(`${r.contact} · ${r.name}`, `restaurant${i + 1}@rescuerelay.example`, 'restaurant', restIds[i], null, nowIso);
     for (const [i, o] of orgs.entries()) await addUser.run(`${o.contact} · ${o.name}`, `org${i + 1}@rescuerelay.example`, 'organization', null, orgIds[i], nowIso);
 
@@ -141,9 +141,9 @@ export async function seedDatabase(): Promise<void> {
       const id = await insDon.insert(null, restIds[h.rest], r.contact, r.phone, r.address, r.at.lat, r.at.lon, h.status, h.qty, deadline.toISOString(), h.reason ?? null, h.cancel ?? null, 5,
         firstMatch?.toISOString() ?? null, completedAt?.toISOString() ?? null, created.toISOString(), (completedAt ?? created).toISOString(),
         JSON.stringify(h.review ?? []), '[]', 'Use the rear loading door.');
-      db.prepare('UPDATE rescuerelay_donations SET ref = ? WHERE id = ?').run(`RR-${1000 + id}`, id);
-      insItem.run(id, h.item, h.category, h.qty, h.qty, plus(created, -90).toISOString(), h.storage ?? 'hot_held', 'Held per restaurant procedure (seed data)', 'none', '[]');
-      insLog.run(id, 'donation.created', 'Seed data', `Donation information collected: ${h.qty} meals registered.`, '{"seed":true}', created.toISOString());
+      await db.prepare('UPDATE rescuerelay_donations SET ref = ? WHERE id = ?').run(`RR-${1000 + id}`, id);
+      await insItem.run(id, h.item, h.category, h.qty, h.qty, plus(created, -90).toISOString(), h.storage ?? 'hot_held', 'Held per restaurant procedure (seed data)', 'none', '[]');
+      await insLog.run(id, 'donation.created', 'Seed data', `Donation information collected: ${h.qty} meals registered.`, '{"seed":true}', created.toISOString());
       const matchesToMake = h.unitsMatched ?? (h.org !== undefined ? [{ org: h.org, qty: h.collected ?? h.qty }] : []);
       for (const [idx, m] of matchesToMake.entries()) {
         const oid = orgIds[m.org];
@@ -151,43 +151,43 @@ export async function seedDatabase(): Promise<void> {
         const status = h.reservedStatus ?? (finished ? 'collected' : 'confirmed');
         const resId = await insRes.insert(id, oid, m.qty, finished ? m.qty : null, status, status === 'reserved' ? plus(new Date(), 25).toISOString() : null, plus(created, 4 + idx).toISOString(), (completedAt ?? plus(created, 8)).toISOString());
         const pstatus = finished ? 'completed' : status === 'reserved' ? 'awaiting_confirmation' : 'confirmed';
-        insPick.run(resId, id, oid, pstatus, `SEED${String(++codeN).padStart(2, '0')}${String.fromCharCode(65 + (codeN % 20))}${String.fromCharCode(66 + (codeN % 18))}`, plus(created, 35).toISOString(), orgs[m.org].contact, finished ? completedAt!.toISOString() : null, plus(created, 4 + idx).toISOString(), (completedAt ?? plus(created, 8)).toISOString());
-        insMatch.run(id, oid, idx + 1, 80 - idx * 5, 2.5 + idx, status === 'reserved' ? 'accepted' : 'accepted', m.qty, plus(created, 3).toISOString(), plus(created, 4).toISOString());
-        insLog.run(id, 'reservation.created', 'Seed data', `${orgs[m.org].name} reserved ${m.qty} unit(s).`, '{"seed":true}', plus(created, 4 + idx).toISOString());
-        if (finished) insLog.run(id, 'pickup.handover_completed', 'Seed data', `Handover completed: ${orgs[m.org].name} collected ${m.qty} unit(s).`, '{"seed":true}', completedAt!.toISOString());
+        await insPick.run(resId, id, oid, pstatus, `SEED${String(++codeN).padStart(2, '0')}${String.fromCharCode(65 + (codeN % 20))}${String.fromCharCode(66 + (codeN % 18))}`, plus(created, 35).toISOString(), orgs[m.org].contact, finished ? completedAt!.toISOString() : null, plus(created, 4 + idx).toISOString(), (completedAt ?? plus(created, 8)).toISOString());
+        await insMatch.run(id, oid, idx + 1, 80 - idx * 5, 2.5 + idx, status === 'reserved' ? 'accepted' : 'accepted', m.qty, plus(created, 3).toISOString(), plus(created, 4).toISOString());
+        await insLog.run(id, 'reservation.created', 'Seed data', `${orgs[m.org].name} reserved ${m.qty} unit(s).`, '{"seed":true}', plus(created, 4 + idx).toISOString());
+        if (finished) await insLog.run(id, 'pickup.handover_completed', 'Seed data', `Handover completed: ${orgs[m.org].name} collected ${m.qty} unit(s).`, '{"seed":true}', completedAt!.toISOString());
       }
       if (['expired', 'unmatched', 'cancelled'].includes(h.status)) {
         const type = h.status === 'expired' ? 'donation.expired' : h.status === 'cancelled' ? 'donation.cancelled' : 'matching.unmatched';
-        insLog.run(id, type, 'Seed data', `Donation ${h.status}. ${h.reason ?? h.cancel ?? ''}`, '{"seed":true}', plus(created, 30).toISOString());
+        await insLog.run(id, type, 'Seed data', `Donation ${h.status}. ${h.reason ?? h.cancel ?? ''}`, '{"seed":true}', plus(created, 30).toISOString());
       }
       return id;
     };
 
     // Completed rescues in the past two weeks, mostly evenings.
-    addHist({ rest: 0, status: 'completed', created: localInstant(1, 22, 40), qty: 38, category: 'prepared_meals', item: 'Braised short rib & polenta', org: 3 });
-    addHist({ rest: 3, status: 'completed', created: localInstant(2, 21, 15), qty: 30, category: 'prepared_meals', item: 'Chicken tinga tacos (family trays)', org: 4 });
-    addHist({ rest: 1, status: 'completed', created: localInstant(2, 19, 5), qty: 55, category: 'bakery', item: 'Assorted breads & rolls', org: 1, storage: 'room_temperature' });
-    addHist({ rest: 4, status: 'completed', created: localInstant(3, 23, 10), qty: 24, category: 'prepared_meals', item: 'Vegetable dumplings', org: 3 });
-    addHist({ rest: 5, status: 'completed', created: localInstant(4, 20, 30), qty: 42, category: 'prepared_meals', item: 'Harvest grain bowls', org: 8, storage: 'refrigerated' });
-    addHist({ rest: 2, status: 'completed', created: localInstant(5, 22, 5), qty: 28, category: 'prepared_meals', item: 'Sesame noodles', org: 2 });
-    addHist({ rest: 6, status: 'completed', created: localInstant(6, 21, 50), qty: 60, category: 'meat_protein', item: 'Smoked pulled pork', org: 8 });
-    addHist({ rest: 0, status: 'completed', created: localInstant(8, 23, 20), qty: 36, category: 'prepared_meals', item: 'Roasted vegetable lasagna', org: 4 });
-    addHist({ rest: 1, status: 'completed', created: localInstant(9, 18, 40), qty: 70, category: 'bakery', item: 'Day-old pastries', org: 6, storage: 'room_temperature' });
-    addHist({ rest: 5, status: 'completed', created: localInstant(11, 20, 15), qty: 33, category: 'produce', item: 'Prepped salad greens', org: 1, storage: 'refrigerated' });
+    await addHist({ rest: 0, status: 'completed', created: localInstant(1, 22, 40), qty: 38, category: 'prepared_meals', item: 'Braised short rib & polenta', org: 3 });
+    await addHist({ rest: 3, status: 'completed', created: localInstant(2, 21, 15), qty: 30, category: 'prepared_meals', item: 'Chicken tinga tacos (family trays)', org: 4 });
+    await addHist({ rest: 1, status: 'completed', created: localInstant(2, 19, 5), qty: 55, category: 'bakery', item: 'Assorted breads & rolls', org: 1, storage: 'room_temperature' });
+    await addHist({ rest: 4, status: 'completed', created: localInstant(3, 23, 10), qty: 24, category: 'prepared_meals', item: 'Vegetable dumplings', org: 3 });
+    await addHist({ rest: 5, status: 'completed', created: localInstant(4, 20, 30), qty: 42, category: 'prepared_meals', item: 'Harvest grain bowls', org: 8, storage: 'refrigerated' });
+    await addHist({ rest: 2, status: 'completed', created: localInstant(5, 22, 5), qty: 28, category: 'prepared_meals', item: 'Sesame noodles', org: 2 });
+    await addHist({ rest: 6, status: 'completed', created: localInstant(6, 21, 50), qty: 60, category: 'meat_protein', item: 'Smoked pulled pork', org: 8 });
+    await addHist({ rest: 0, status: 'completed', created: localInstant(8, 23, 20), qty: 36, category: 'prepared_meals', item: 'Roasted vegetable lasagna', org: 4 });
+    await addHist({ rest: 1, status: 'completed', created: localInstant(9, 18, 40), qty: 70, category: 'bakery', item: 'Day-old pastries', org: 6, storage: 'room_temperature' });
+    await addHist({ rest: 5, status: 'completed', created: localInstant(11, 20, 15), qty: 33, category: 'produce', item: 'Prepped salad greens', org: 1, storage: 'refrigerated' });
     // Partially completed: only part collected before the deadline.
-    const pc = addHist({ rest: 3, status: 'partially_completed', created: localInstant(7, 22, 0), qty: 50, category: 'prepared_meals', item: 'Rice & beans', unitsMatched: [{ org: 3, qty: 30 }] });
-    db.prepare(`UPDATE rescuerelay_donations SET unmatched_reason = 'Pickup deadline passed before all food was collected' WHERE id = ?`).run(pc);
+    const pc = await addHist({ rest: 3, status: 'partially_completed', created: localInstant(7, 22, 0), qty: 50, category: 'prepared_meals', item: 'Rice & beans', unitsMatched: [{ org: 3, qty: 30 }] });
+    await db.prepare(`UPDATE rescuerelay_donations SET unmatched_reason = 'Pickup deadline passed before all food was collected' WHERE id = ?`).run(pc);
     // Expired / unmatched / cancelled.
-    addHist({ rest: 6, status: 'expired', created: localInstant(3, 23, 45), qty: 40, category: 'prepared_meals', item: 'BBQ chicken plates', deadlineMin: 45, reason: 'No eligible organizations within 15 miles at the time (closed or lacking hot storage)' });
-    addHist({ rest: 2, status: 'expired', created: localInstant(10, 22, 30), qty: 20, category: 'prepared_meals', item: 'Pad see ew', deadlineMin: 40, reason: 'Pickup deadline passed without a confirmed match' });
-    addHist({ rest: 4, status: 'cancelled', created: localInstant(1, 21, 0), qty: 18, category: 'prepared_meals', item: 'Pork buns', cancel: 'Restaurant sold remaining stock' });
+    await addHist({ rest: 6, status: 'expired', created: localInstant(3, 23, 45), qty: 40, category: 'prepared_meals', item: 'BBQ chicken plates', deadlineMin: 45, reason: 'No eligible organizations within 15 miles at the time (closed or lacking hot storage)' });
+    await addHist({ rest: 2, status: 'expired', created: localInstant(10, 22, 30), qty: 20, category: 'prepared_meals', item: 'Pad see ew', deadlineMin: 40, reason: 'Pickup deadline passed without a confirmed match' });
+    await addHist({ rest: 4, status: 'cancelled', created: localInstant(1, 21, 0), qty: 18, category: 'prepared_meals', item: 'Pork buns', cancel: 'Restaurant sold remaining stock' });
 
     // Active records relative to real time (they expire naturally if the app is left running).
     const t0 = new Date();
-    addHist({ rest: 4, status: 'partially_matched', created: plus(t0, -20), qty: 36, category: 'prepared_meals', item: 'Dumpling platters', deadlineMin: 200, unitsMatched: [{ org: 8, qty: 14 }] });
-    addHist({ rest: 1, status: 'needs_review', created: plus(t0, -10), qty: 30, category: 'bakery', item: 'Mixed pastries (storage not recorded)', deadlineMin: 240, storage: 'unknown',
+    await addHist({ rest: 4, status: 'partially_matched', created: plus(t0, -20), qty: 36, category: 'prepared_meals', item: 'Dumpling platters', deadlineMin: 200, unitsMatched: [{ org: 8, qty: 14 }] });
+    await addHist({ rest: 1, status: 'needs_review', created: plus(t0, -10), qty: 30, category: 'bakery', item: 'Mixed pastries (storage not recorded)', deadlineMin: 240, storage: 'unknown',
       review: ['Storage method unknown for "Mixed pastries (storage not recorded)". An operator must review before recipients are contacted.'] });
-    addHist({ rest: 6, status: 'unmatched', created: plus(t0, -30), qty: 25, category: 'meat_protein', item: 'Brisket trays', deadlineMin: 150,
+    await addHist({ rest: 6, status: 'unmatched', created: plus(t0, -30), qty: 25, category: 'meat_protein', item: 'Brisket trays', deadlineMin: 150,
       reason: 'No eligible organizations within 15 miles. Main exclusion reasons: closed (4), no capacity (1), no transport (1).' });
   });
 }

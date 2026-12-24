@@ -6,9 +6,9 @@ import { getDb } from '../server/db/connection';
 
 const app = createApp();
 const uid = () => crypto.randomUUID();
-const userId = (email: string) => (getDb().prepare('SELECT id FROM rescuerelay_users WHERE email = ?').get(email) as { id: number }).id;
+const userId = async (email: string) => (await getDb().prepare('SELECT id FROM rescuerelay_users WHERE email = ?').get(email) as { id: number }).id;
 
-beforeEach(() => { freshDb(null); });
+beforeEach(async () => { await freshDb(null); });
 
 describe('HTTP API', () => {
   it('returns consistent validation errors', async () => {
@@ -36,10 +36,10 @@ describe('HTTP API', () => {
     expect(run.body.status.quantities).toMatchObject({ offered: 45, reserved: 0, confirmed: 45, available: 0, collected: 0 });
 
     // Restaurant sees details with confirmation codes; organizations only their own.
-    const asRestaurant = await request(app).get(`/api/donations/${id}`).set('x-demo-user', String(userId('restaurant1@rescuerelay.example'))).expect(200);
+    const asRestaurant = await request(app).get(`/api/donations/${id}`).set('x-demo-user', String(await userId('restaurant1@rescuerelay.example'))).expect(200);
     expect(asRestaurant.body.reservations.length).toBe(2);
     expect(asRestaurant.body.reservations.every((r: { confirmationCode: string }) => r.confirmationCode)).toBe(true);
-    const asOtherRestaurant = await request(app).get(`/api/donations/${id}`).set('x-demo-user', String(userId('restaurant2@rescuerelay.example')));
+    const asOtherRestaurant = await request(app).get(`/api/donations/${id}`).set('x-demo-user', String(await userId('restaurant2@rescuerelay.example')));
     expect(asOtherRestaurant.status).toBe(403);
 
     await request(app).post(`/api/simulator/donations/${id}/complete-pickups`).expect(200);
@@ -55,9 +55,9 @@ describe('HTTP API', () => {
     expect(b.body.duplicate).toBe(true);
     expect(b.body.callId).toBe(a.body.callId);
 
-    const consent = getDb().prepare('SELECT id FROM rescuerelay_organizations WHERE auto_call_consent = 0').get() as { id: number };
+    const consent = await getDb().prepare('SELECT id FROM rescuerelay_organizations WHERE auto_call_consent = 0').get() as { id: number };
     expect((await request(app).get(`/api/voice/organizations/${consent.id}/contact`)).status).toBe(409);
-    const ok = getDb().prepare(`SELECT id FROM rescuerelay_organizations WHERE auto_call_consent = 1 AND verification_status = 'verified' LIMIT 1`).get() as { id: number };
+    const ok = await getDb().prepare(`SELECT id FROM rescuerelay_organizations WHERE auto_call_consent = 1 AND verification_status = 'verified' LIMIT 1`).get() as { id: number };
     expect((await request(app).get(`/api/voice/organizations/${ok.id}/contact`)).body.phone).toMatch(/555/);
   });
 

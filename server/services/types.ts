@@ -1,4 +1,4 @@
-// Loose row type for SQLite results. Public API shapes are defined in shared/ and the zod schemas.
+// Loose row type for database results. Public API shapes are defined in shared/ and the zod schemas.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type Row = Record<string, any>;
 

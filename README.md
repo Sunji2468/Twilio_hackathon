@@ -8,14 +8,20 @@ RescueRelay coordinates urgent food donations. A restaurant with unexpected left
 
 ## Quick start
 
-Requires Node 20+ (tested on 22).
+Requires Node 20+ (tested on 22 and 24) and a PostgreSQL database.
 
 ```bash
-npm install
-npm run dev          # API on :3001, web app on http://localhost:5173
+cp .env.example .env   # then set DATABASE_URL, DIRECT_URL and TEST_DATABASE_URL (see Database below)
+npm install            # also generates the Prisma client
+npm run db:deploy      # applies the migrations to DIRECT_URL (or DATABASE_URL)
+npm run dev            # API on :3001, web app on http://localhost:5173
 ```
 
-The SQLite database (`data/rescuerelay.db`) is created, migrated and seeded on first start. It persists across restarts. No API keys are needed. Copy `.env.example` to `.env` only if you want to change defaults.
+The database is seeded with fictional demo data on first start. The simulator needs no Twilio or AI keys.
+
+### Database
+
+RescueRelay uses PostgreSQL through Prisma. All tables live in the `rescuerelay` schema and are prefixed `rescuerelay_`, so the database can be shared with other projects. Put `?schema=rescuerelay` in `DATABASE_URL` and `DIRECT_URL`. Only `prisma migrate deploy` is run against hosted databases (`npm run db:deploy`). Migrations are authored against a local database with `npm run db:dev -- migrate dev --name <name>`, which refuses anything but localhost. `npm test` needs a local PostgreSQL in `TEST_DATABASE_URL` and refuses anything else. Each test file runs in its own temporary schema.
 
 | Command | Purpose |
 |---|---|
@@ -34,7 +40,7 @@ The SQLite database (`data/rescuerelay.db`) is created, migrated and seeded on f
 
 ## Technology
 
-React + TypeScript + Vite, Tailwind CSS, Lucide icons, Recharts, React Router. Node + Express 5, better-sqlite3, zod. Server-Sent Events for live updates. Vitest and supertest.
+React + TypeScript + Vite, Tailwind CSS, Lucide icons, Recharts, React Router. Node + Express 5, PostgreSQL with Prisma, zod. Server-Sent Events for live updates. Vitest and supertest.
 
 ## Project structure
 

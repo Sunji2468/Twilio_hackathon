@@ -1,4 +1,4 @@
-﻿import './env'; // must stay first: loads .env before config is read
+import './env'; // must stay first: loads .env before config is read
 import { config } from './config';
 import { connectDb } from './db/connection';
 import { seedDatabase } from './db/seed';

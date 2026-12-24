@@ -1,4 +1,4 @@
-﻿import '../env';
+import '../env';
 import { config } from '../config';
 import { connectDb, disconnectDb } from './connection';
 import { resetDatabase } from './reset';

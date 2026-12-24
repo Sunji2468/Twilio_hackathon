@@ -7,7 +7,7 @@ export class MockVoiceService implements VoiceService {
   readonly simulated = true;
 
   async requestOutboundCall(req: OutboundCallRequest): Promise<OutboundCallResult> {
-    const callId = createCall({
+    const callId = await createCall({
       donationId: req.donationId, direction: 'outbound', partyType: 'organization', organizationId: req.organizationId,
       partyName: req.organizationName, status: 'initiated', simulated: true, provider: this.provider, externalCallId: `SIM-${req.requestId}`,
     });
@@ -15,6 +15,6 @@ export class MockVoiceService implements VoiceService {
   }
 
   async cancelCall(callId: number): Promise<void> {
-    updateCall(callId, { status: 'failed', failureReason: 'Cancelled by operator' }, { type: 'mock.cancelled' });
+    await updateCall(callId, { status: 'failed', failureReason: 'Cancelled by operator' }, { type: 'mock.cancelled' });
   }
 }

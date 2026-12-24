@@ -101,6 +101,16 @@ export const tx = <T>(fn: () => Promise<T>) =>
 
 Nested `tx()` calls join the outer transaction, matching how today's synchronous `tx()` behaves. `idempotent()` uses `tx()` as it does now.
 
+### As built (phase 1)
+
+- **Raw-SQL executor over Prisma.** To migrate about 3,300 lines of working logic without behavior changes, `getDb().prepare(sql).get/all/run/insert(...)` keeps its shape but is asynchronous and runs through `$queryRawUnsafe` on the active transaction. `?` placeholders become `$n`, bigint and decimal results become numbers. New code (accounts, caller identification, voice) uses the typed Prisma client from `prisma()`. Legacy services can move to typed Prisma queries later.
+- **Legacy column types kept.** The migrated tables keep ISO-text timestamps, 0/1 integer flags and JSON text, so SQL and tests behave identically. New tables (`account_phones`, `voice_rate`) use native types. This replaces the earlier plan to convert everything to `DateTime`, `Boolean` and `Json` in the migration.
+- **Writers are serialized** by a Postgres advisory lock per schema (same single-writer behavior as SQLite), taken at the start of every top-level `tx()`. Outbound provider calls happen outside transactions.
+- **Clock in memory.** `now()` stays synchronous; the clock state is cached in memory and written through to `settings` (`loadClock()` at startup).
+- **Event bus awaits listeners** (`emitAsync`), so tracking cleanup still runs inside the transaction that logged the event.
+- **Guarded CLI.** `scripts/prisma-safe.mjs` is the only way to run Prisma migrations: `local` (TEST_DATABASE_URL, localhost only) or `hosted` (`migrate deploy`/`status` only). Every target must use `schema=rescuerelay`.
+- **Tests** create a private schema per test file in the local test database and apply the committed migrations to it.
+
 ### Conversion order
 
 Convert leaf modules first so each step can be tested: `clock` and `settings`, `activity`, `callService`, `quantities`, `donationService`, `matchingService`, `reservationService`, `pickupService`, `voiceOps`, `trackingService`, `orgService`, `queries`, `analytics`, `maintenance`, routes, seed, simulation driver. Every function becomes `async`. The converted code is tested by the existing test files, adapted to `await`.

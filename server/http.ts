@@ -25,9 +25,9 @@ declare module 'express-serve-static-core' {
 }
 
 /** Demo user switcher: `X-Demo-User: <users.id>`. Replace with real auth before public deployment. */
-export function demoUser(req: Request, _res: Response, next: NextFunction) {
+export async function demoUser(req: Request, _res: Response, next: NextFunction) {
   const id = Number(req.header('x-demo-user'));
-  const u = id ? (getDb().prepare('SELECT * FROM rescuerelay_users WHERE id = ?').get(id) as Row | undefined) : undefined;
+  const u = id ? (await getDb().prepare('SELECT * FROM rescuerelay_users WHERE id = ?').get(id) as Row | undefined) : undefined;
   req.demoUser = u ?? null;
   req.viewer = u ? { role: u.role, restaurantId: u.restaurant_id, organizationId: u.organization_id } : { role: 'public' };
   req.actor = u ? { role: u.role, label: u.name.split(' · ')[1] ?? u.name, restaurantId: u.restaurant_id, organizationId: u.organization_id } : { role: 'system', label: 'Anonymous' };

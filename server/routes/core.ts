@@ -24,8 +24,8 @@ export const coreRouter = Router();
 const eid = () => crypto.randomUUID();
 
 // ---- Session / clock ----
-coreRouter.get('/session/users', wrap((_req, res) => {
-  const users = getDb().prepare('SELECT id, name, role, restaurant_id, organization_id FROM rescuerelay_users ORDER BY role, id').all() as Row[];
+coreRouter.get('/session/users', wrap(async (_req, res) => {
+  const users = await getDb().prepare('SELECT id, name, role, restaurant_id, organization_id FROM rescuerelay_users ORDER BY role, id').all() as Row[];
   res.json({ users: users.map((u) => ({ id: u.id, name: u.name, role: u.role, restaurantId: u.restaurant_id, organizationId: u.organization_id })) });
 }));
 coreRouter.get('/clock', wrap((_req, res) => res.json(getClock())));
@@ -36,8 +36,8 @@ coreRouter.get('/config', wrap((_req, res) => res.json({
 })));
 
 // ---- Public landing data (aggregate, no private data) ----
-coreRouter.get('/public/stats', wrap((_req, res) => {
-  const a = computeAnalytics();
+coreRouter.get('/public/stats', wrap(async (_req, res) => {
+  const a = await computeAnalytics();
   res.json({ demonstrationData: true, totalDonations: a.totalDonations, completedRescues: a.completedRescues, mealsRecorded: a.recorded.mealsCollected,
     activeRestaurants: a.activeRestaurants, activeOrganizations: a.activeOrganizations, successRate: a.successRate, phone: config.placeholderPhoneNumber });
 }));
@@ -54,77 +54,77 @@ coreRouter.get('/events', (req, res) => {
 });
 
 // ---- Donations ----
-coreRouter.get('/donations', wrap((req, res) => {
-  sweep();
+coreRouter.get('/donations', wrap(async (req, res) => {
+  await sweep();
   const status = typeof req.query.status === 'string' ? req.query.status : undefined;
-  res.json({ donations: q.listDonations(req.viewer, { status }) });
+  res.json({ donations: await q.listDonations(req.viewer, { status }) });
 }));
 
-function assertCanViewDonation(req: import('express').Request, id: number) {
-  const d = getDb().prepare('SELECT restaurant_id FROM rescuerelay_donations WHERE id = ?').get(id) as Row | undefined;
+async function assertCanViewDonation(req: import('express').Request, id: number) {
+  const d = await getDb().prepare('SELECT restaurant_id FROM rescuerelay_donations WHERE id = ?').get(id) as Row | undefined;
   if (!d) throw notFound('Donation');
   const v = req.viewer;
   if (v.role === 'restaurant' && v.restaurantId !== d.restaurant_id) throw forbidden('This donation belongs to another restaurant.');
-  if (v.role === 'organization' && !getDb().prepare('SELECT 1 FROM rescuerelay_donation_matches WHERE donation_id = ? AND organization_id = ?').get(id, v.organizationId)) throw forbidden('This donation was not offered to your organization.');
+  if (v.role === 'organization' && !await getDb().prepare('SELECT 1 FROM rescuerelay_donation_matches WHERE donation_id = ? AND organization_id = ?').get(id, v.organizationId)) throw forbidden('This donation was not offered to your organization.');
   if (v.role === 'public') throw forbidden('Choose a demo user to view donations.');
 }
 
-coreRouter.get('/donations/:id', wrap((req, res) => {
-  sweep();
+coreRouter.get('/donations/:id', wrap(async (req, res) => {
+  await sweep();
   const id = idParam(req);
-  assertCanViewDonation(req, id);
-  res.json(q.donationDetail(id, req.viewer));
+  await assertCanViewDonation(req, id);
+  res.json(await q.donationDetail(id, req.viewer));
 }));
 
-coreRouter.post('/donations', wrap((req, res) => {
+coreRouter.post('/donations', wrap(async (req, res) => {
   requireRole(req, 'restaurant', 'admin');
   const input = parse(DonationSchema, req.body);
   if (req.viewer.role === 'restaurant' && input.restaurantId !== req.viewer.restaurantId) throw forbidden('You can only create donations for your own restaurant.');
-  const id = createDonation(input, { source: 'manual', actorLabel: req.actor.label, simulated: true });
-  res.status(201).json(q.donationDetail(id, req.viewer));
+  const id = await createDonation(input, { source: 'manual', actorLabel: req.actor.label, simulated: true });
+  res.status(201).json(await q.donationDetail(id, req.viewer));
 }));
 
-coreRouter.post('/donations/:id/approve-review', wrap((req, res) => {
+coreRouter.post('/donations/:id/approve-review', wrap(async (req, res) => {
   requireRole(req, 'admin');
-  approveReview(idParam(req), req.actor.label, parse(z.object({ note: z.string().max(300).optional() }), req.body ?? {}).note);
-  res.json(q.donationDetail(idParam(req), req.viewer));
+  await approveReview(idParam(req), req.actor.label, parse(z.object({ note: z.string().max(300).optional() }), req.body ?? {}).note);
+  res.json(await q.donationDetail(idParam(req), req.viewer));
 }));
-coreRouter.post('/donations/:id/cancel', wrap((req, res) => {
+coreRouter.post('/donations/:id/cancel', wrap(async (req, res) => {
   requireRole(req, 'restaurant', 'admin');
   const id = idParam(req);
-  assertCanViewDonation(req, id);
-  cancelDonation(id, parse(z.object({ reason: z.string().trim().min(1).max(300) }), req.body).reason, req.actor.label);
-  res.json(q.donationDetail(id, req.viewer));
+  await assertCanViewDonation(req, id);
+  await cancelDonation(id, parse(z.object({ reason: z.string().trim().min(1).max(300) }), req.body).reason, req.actor.label);
+  res.json(await q.donationDetail(id, req.viewer));
 }));
-coreRouter.post('/donations/:id/rematch', wrap((req, res) => {
+coreRouter.post('/donations/:id/rematch', wrap(async (req, res) => {
   requireRole(req, 'admin');
   const id = idParam(req);
-  const r = rematchDonation(id, req.actor.label, parse(z.object({ expand: z.boolean().default(true) }), req.body ?? {}).expand);
-  res.json({ summary: r, donation: q.donationDetail(id, req.viewer) });
+  const r = await rematchDonation(id, req.actor.label, parse(z.object({ expand: z.boolean().default(true) }), req.body ?? {}).expand);
+  res.json({ summary: r, donation: await q.donationDetail(id, req.viewer) });
 }));
 coreRouter.post('/donations/:id/contact-next', wrap(async (req, res) => {
   requireRole(req, 'admin');
   const id = idParam(req);
-  const next = getDb().prepare(`SELECT organization_id FROM rescuerelay_donation_matches WHERE donation_id = ? AND eligible = 1 AND call_status = 'not_called' ORDER BY rank LIMIT 1`).get(id) as Row | undefined;
+  const next = await getDb().prepare(`SELECT organization_id FROM rescuerelay_donation_matches WHERE donation_id = ? AND eligible = 1 AND call_status = 'not_called' ORDER BY rank LIMIT 1`).get(id) as Row | undefined;
   if (!next) throw new AppError(409, 'NO_CONTACTABLE_ORGANIZATION', 'There are no eligible organizations left to contact.');
   const r = await requestOutboundCall({ eventId: eid(), donationId: id, organizationId: next.organization_id });
   res.status(201).json(r.result);
 }));
-coreRouter.post('/donations/:id/respond', wrap((req, res) => {
+coreRouter.post('/donations/:id/respond', wrap(async (req, res) => {
   requireRole(req, 'organization', 'admin');
   const id = idParam(req);
   const input = parse(OrgResponseSchema, { ...req.body, donationId: id, channel: 'dashboard', organizationId: req.viewer.role === 'organization' ? req.viewer.organizationId : req.body?.organizationId });
-  const org = getDb().prepare('SELECT name FROM rescuerelay_organizations WHERE id = ?').get(input.organizationId) as Row | undefined;
+  const org = await getDb().prepare('SELECT name FROM rescuerelay_organizations WHERE id = ?').get(input.organizationId) as Row | undefined;
   if (!org) throw notFound('Organization');
-  const r = recordOrganizationResponse(input, org.name);
+  const r = await recordOrganizationResponse(input, org.name);
   res.status(r.duplicate ? 200 : 201).json({ duplicate: r.duplicate, ...r.result });
 }));
 
 // ---- Pickups ----
-coreRouter.get('/pickups', wrap((req, res) => {
-  sweep();
+coreRouter.get('/pickups', wrap(async (req, res) => {
+  await sweep();
   const v = req.viewer;
-  const rows = listPickups({ organizationId: v.role === 'organization' ? v.organizationId ?? undefined : undefined, restaurantId: v.role === 'restaurant' ? v.restaurantId ?? undefined : undefined,
+  const rows = await listPickups({ organizationId: v.role === 'organization' ? v.organizationId ?? undefined : undefined, restaurantId: v.role === 'restaurant' ? v.restaurantId ?? undefined : undefined,
     donationId: req.query.donationId ? Number(req.query.donationId) : undefined });
   res.json({ pickups: rows.map((p) => {
     const orgHidden = v.role === 'organization' && ['awaiting_confirmation', 'cancelled'].includes(p.status);
@@ -137,26 +137,26 @@ coreRouter.get('/pickups', wrap((req, res) => {
   }) });
 }));
 const pickupOut = (p: Row) => ({ id: p.id, status: p.status, donationId: p.donation_id });
-coreRouter.post('/pickups/:id/confirm', wrap((req, res) => res.json(pickupOut(confirmPickup(idParam(req), req.actor)))));
-coreRouter.post('/pickups/:id/status', wrap((req, res) => {
+coreRouter.post('/pickups/:id/confirm', wrap(async (req, res) => res.json(pickupOut(await confirmPickup(idParam(req), req.actor)))));
+coreRouter.post('/pickups/:id/status', wrap(async (req, res) => {
   const { status } = parse(z.object({ status: z.enum(['preparing', 'en_route', 'arrived', 'food_collected']) }), req.body);
-  res.json(pickupOut(updatePickupStatus(idParam(req), status, req.actor)));
+  res.json(pickupOut(await updatePickupStatus(idParam(req), status, req.actor)));
 }));
-coreRouter.post('/pickups/:id/handover', wrap((req, res) => {
+coreRouter.post('/pickups/:id/handover', wrap(async (req, res) => {
   const b = parse(z.object({ code: z.string().max(20).optional(), collectedQuantity: z.number().int().positive().optional() }), req.body ?? {});
-  res.json(pickupOut(confirmHandover(idParam(req), b, req.actor)));
+  res.json(pickupOut(await confirmHandover(idParam(req), b, req.actor)));
 }));
-coreRouter.post('/pickups/:id/cancel', wrap((req, res) => res.json(pickupOut(cancelPickup(idParam(req), parse(z.object({ reason: z.string().trim().min(1).max(300) }), req.body).reason, req.actor)))));
-coreRouter.post('/pickups/:id/contact', wrap((req, res) => res.json(simulateContactRecipient(idParam(req), req.actor))));
+coreRouter.post('/pickups/:id/cancel', wrap(async (req, res) => res.json(pickupOut(await cancelPickup(idParam(req), parse(z.object({ reason: z.string().trim().min(1).max(300) }), req.body).reason, req.actor)))));
+coreRouter.post('/pickups/:id/contact', wrap(async (req, res) => res.json(await simulateContactRecipient(idParam(req), req.actor))));
 
 // ---- Organizations ----
-coreRouter.get('/organizations', wrap((req, res) => {
+coreRouter.get('/organizations', wrap(async (req, res) => {
   const v = req.viewer;
-  res.json({ organizations: listOrganizations({ q: typeof req.query.q === 'string' ? req.query.q : undefined, includeContactFor: v.role === 'admin' ? 'all' : v.role === 'organization' ? v.organizationId ?? undefined : undefined }) });
+  res.json({ organizations: await listOrganizations({ q: typeof req.query.q === 'string' ? req.query.q : undefined, includeContactFor: v.role === 'admin' ? 'all' : v.role === 'organization' ? v.organizationId ?? undefined : undefined }) });
 }));
-coreRouter.get('/organizations/:id', wrap((req, res) => {
+coreRouter.get('/organizations/:id', wrap(async (req, res) => {
   const id = idParam(req); const v = req.viewer;
-  res.json(getOrganization(id, v.role === 'admin' || (v.role === 'organization' && v.organizationId === id)));
+  res.json(await getOrganization(id, v.role === 'admin' || (v.role === 'organization' && v.organizationId === id)));
 }));
 const SettingsSchema = z.object({
   afterHours: z.boolean().optional(), autoCallConsent: z.boolean().optional(), contactConsent: z.boolean().optional(),
@@ -167,42 +167,42 @@ const SettingsSchema = z.object({
   hours: z.array(z.object({ dayOfWeek: z.number().int().min(0).max(6), openMinute: z.number().int().min(0).max(1439), closeMinute: z.number().int().min(0).max(1440) })).max(21).optional(),
   contactName: z.string().max(100).optional(), phone: z.string().max(30).optional(), email: z.string().max(120).optional(),
 }).strict();
-coreRouter.patch('/organizations/:id', wrap((req, res) => {
+coreRouter.patch('/organizations/:id', wrap(async (req, res) => {
   requireRole(req, 'organization', 'admin');
   const id = idParam(req);
   if (req.viewer.role === 'organization' && req.viewer.organizationId !== id) throw forbidden('You can only edit your own organization.');
-  updateOrganization(id, parse(SettingsSchema, req.body));
-  res.json(getOrganization(id, true));
+  await updateOrganization(id, parse(SettingsSchema, req.body));
+  res.json(await getOrganization(id, true));
 }));
-coreRouter.post('/organizations/:id/verification', wrap((req, res) => {
+coreRouter.post('/organizations/:id/verification', wrap(async (req, res) => {
   requireRole(req, 'admin');
-  setVerification(idParam(req), parse(z.object({ status: z.enum(VERIFICATION_STATUSES) }), req.body).status, req.actor.label);
-  res.json(getOrganization(idParam(req), true));
+  await setVerification(idParam(req), parse(z.object({ status: z.enum(VERIFICATION_STATUSES) }), req.body).status, req.actor.label);
+  res.json(await getOrganization(idParam(req), true));
 }));
-coreRouter.get('/organizations/:id/dashboard', wrap((req, res) => {
-  sweep();
+coreRouter.get('/organizations/:id/dashboard', wrap(async (req, res) => {
+  await sweep();
   const id = idParam(req);
   if (req.viewer.role === 'organization' && req.viewer.organizationId !== id) throw forbidden();
   if (!['organization', 'admin'].includes(req.viewer.role)) throw forbidden();
-  res.json({ organization: getOrganization(id, true), ...q.organizationDashboard(id) });
+  res.json({ organization: await getOrganization(id, true), ...await q.organizationDashboard(id) });
 }));
 
 // ---- Restaurants, calls, activity, analytics, notifications ----
-coreRouter.get('/restaurants', wrap((_req, res) => res.json({ restaurants: q.restaurantsList() })));
-coreRouter.get('/restaurants/:id', wrap((req, res) => {
+coreRouter.get('/restaurants', wrap(async (_req, res) => res.json({ restaurants: await q.restaurantsList() })));
+coreRouter.get('/restaurants/:id', wrap(async (req, res) => {
   const id = idParam(req);
   if (req.viewer.role === 'restaurant' && req.viewer.restaurantId !== id) throw forbidden();
-  res.json(q.restaurantFull(id));
+  res.json(await q.restaurantFull(id));
 }));
-coreRouter.get('/calls', wrap((req, res) => res.json({ calls: q.listCalls(req.viewer, { donationId: req.query.donationId ? Number(req.query.donationId) : undefined }) })));
-coreRouter.get('/activity', wrap((req, res) => res.json({ activity: q.listActivity(req.viewer, {
+coreRouter.get('/calls', wrap(async (req, res) => res.json({ calls: await q.listCalls(req.viewer, { donationId: req.query.donationId ? Number(req.query.donationId) : undefined }) })));
+coreRouter.get('/activity', wrap(async (req, res) => res.json({ activity: await q.listActivity(req.viewer, {
   donationId: req.query.donationId ? Number(req.query.donationId) : undefined, limit: req.query.limit ? Math.min(200, Number(req.query.limit)) : 50 }) })));
-coreRouter.get('/analytics', wrap((req, res) => {
-  sweep();
+coreRouter.get('/analytics', wrap(async (req, res) => {
+  await sweep();
   const v = req.viewer;
   const rid = v.role === 'restaurant' ? v.restaurantId ?? undefined : req.query.restaurantId ? Number(req.query.restaurantId) : undefined;
   if (v.role === 'organization') throw forbidden('Platform analytics are available to restaurants (own data) and administrators.');
-  res.json(computeAnalytics(rid));
+  res.json(await computeAnalytics(rid));
 }));
-coreRouter.get('/notifications', wrap((req, res) => res.json({ notifications: q.listNotifications(req.viewer) })));
+coreRouter.get('/notifications', wrap(async (req, res) => res.json({ notifications: await q.listNotifications(req.viewer) })));
 void ORG_TYPES; void rowToEvent;

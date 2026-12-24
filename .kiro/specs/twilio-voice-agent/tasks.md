@@ -25,11 +25,11 @@ Promo codes are not fulfilled Dec 23 to Jan 4 and the request form closes Jan 22
 
 ## 0. Prerequisites (you)
 
-- [ ] 0.1 Install the Cloudflare tunnel: `winget install Cloudflare.cloudflared`, then confirm `cloudflared --version`. (Req 11.3)
+- [x] 0.1 Install the Cloudflare tunnel: `winget install Cloudflare.cloudflared`, then confirm `cloudflared --version`. (Req 11.3)
 - [ ] 0.2 Create `.env` (git-ignored) with `DATABASE_URL` (Supabase pooler, add `?schema=rescuerelay&pgbouncer=true`), `DIRECT_URL` (direct or session-mode connection, `?schema=rescuerelay`), `TEST_DATABASE_URL` (local Postgres), `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_PHONE_NUMBER`, `OPENAI_API_KEY`. URL-encode special characters in passwords. Do not paste values into chat. (Req 1.9, 10.2)
-- [ ] 0.2b Download the Supabase CA certificate (Project Settings, Database, SSL Configuration) to `certs/supabase-ca.crt` and set `DATABASE_CA_CERT_PATH`. (Req 1.9)
+- [x] 0.2b Download the Supabase CA certificate (Project Settings, Database, SSL Configuration) to `certs/supabase-ca.crt` and set `DATABASE_CA_CERT_PATH`. (Req 1.9)
 - [ ] 0.3 In the Twilio Console confirm: the account is upgraded (not "Trial"), the number has Voice enabled, and your personal number is a verified caller ID. (Req 11)
-- [ ] 0.4 Confirm Docker Desktop runs (it is installed) or that local PostgreSQL 18 accepts connections. (Req 1.6, 11.6)
+- [x] 0.4 Confirm Docker Desktop runs (it is installed) or that local PostgreSQL 18 accepts connections. (Req 1.6, 11.6)
 - [ ] 0.5 Decide D1 to D5 (see requirements). Defaults apply if you do not.
 - [ ] 0.6 Check AWS credit balance and expiry against Feb 19, 2027. (Req 14.5)
 - [ ] 0.7 Pick a domain name for the production host (needed for HTTPS and `wss`). (Req 14.1)
@@ -39,24 +39,24 @@ Promo codes are not fulfilled Dec 23 to Jan 4 and the request form closes Jan 22
 
 Goal: same behavior, new database. No new features in this phase.
 
-- [ ] 1.1 Add `docker-compose.yml` (PostgreSQL) and the `DATABASE_URL` setting to `.env.example`. (Req 1.9, 11.6)
-- [ ] 1.2 Add `prisma` and `@prisma/client`. Verify the Prisma version works with the repo's TypeScript and `tsx`. (Design 15)
-- [ ] 1.2b Add the shared-database guard (`scripts/guard-db.ts`), `certs/` to `.gitignore`, and npm scripts that wrap Prisma commands with the guard. Local development and tests use local PostgreSQL. (Req 1.10 to 1.12)
-- [ ] 1.3 Write `prisma/schema.prisma` for every existing table using the mapping rules in design section 1, keeping snake_case with `@map`, the `rescuerelay` schema and the `rescuerelay_` table prefix. Add the new tables and columns (`account_phones`, `voice_rate`, `verification_status` on restaurants, `pickup_window_start`, `caller_e164`, `account_type`, `account_id`, `is_sandbox`, `geocode_status`). (Req 1.2)
-- [ ] 1.4 Create the first migration and a data-copy step that moves each `phone` into `account_phones`. (Req 1.8, 2.4)
-- [ ] 1.5 Add `server/db/client.ts`: Prisma singleton, `db()`, `tx()` with `AsyncLocalStorage`, `lockDonation()`. Unit test that nested `tx()` joins and that errors roll back. (Req 1.4)
-- [ ] 1.6 Convert `clock` and `settings`, `activity`, `callService`, `quantities`. Convert the matching tests as each module lands. (Req 1.6)
-- [ ] 1.7 Convert `donationService`, `matchingService`, `domain/matching` callers. (Req 1.6)
-- [ ] 1.8 Convert `reservationService`, `pickupService` with the row lock. Add the concurrency test: two claims for the last units in parallel. (Req 1.4, 13.3)
-- [ ] 1.9 Convert `voiceOps` and `idempotent()`. Check duplicate handling tests. (Req 1.5)
-- [ ] 1.10 Convert `trackingService`, `orgService`, `queries`, `analytics`, `maintenance`, routing services. Use `$queryRaw` for the complex analytics queries. (Req 1.2)
-- [ ] 1.11 Convert routes (`core`, `voice`, `simulator`, `collect`, `tracking`) and `http.ts` (`demoUser`). Keep the HTTP response shapes identical. (Req 1.3)
-- [ ] 1.12 Convert `server/db/seed.ts`, `seed-cli.ts`, `reset.ts` and `SimulationDriver`. (Req 1.7)
-- [ ] 1.13 Convert test helpers: one schema per test file, migrate once, truncate between tests. Update `vitest.config.ts`. (Req 1.6)
-- [ ] 1.14 Remove `better-sqlite3` and `@types/better-sqlite3`, delete the SQLite code, update `.gitignore` and README quick start. (Req 1.1)
-- [ ] 1.15 Run `npm run typecheck`, `npm test`, `npm run build`, and a manual run of the simulator scenario and the tracking pages. (Req 1.6)
+- [x] 1.1 Add `docker-compose.yml` (PostgreSQL) and the `DATABASE_URL` setting to `.env.example`. (Req 1.9, 11.6)
+- [x] 1.2 Add `prisma` and `@prisma/client`. Verify the Prisma version works with the repo's TypeScript and `tsx`. (Design 15)
+- [x] 1.2b Add the shared-database guard (`scripts/guard-db.ts`), `certs/` to `.gitignore`, and npm scripts that wrap Prisma commands with the guard. Local development and tests use local PostgreSQL. (Req 1.10 to 1.12)
+- [x] 1.3 Write `prisma/schema.prisma` for every existing table using the mapping rules in design section 1, keeping snake_case with `@map`, the `rescuerelay` schema and the `rescuerelay_` table prefix. Add the new tables and columns (`account_phones`, `voice_rate`, `verification_status` on restaurants, `pickup_window_start`, `caller_e164`, `account_type`, `account_id`, `is_sandbox`, `geocode_status`). (Req 1.2)
+- [x] 1.4 Create the first migration and a data-copy step that moves each `phone` into `account_phones`. (Req 1.8, 2.4)
+- [x] 1.5 Add `server/db/client.ts`: Prisma singleton, `db()`, `tx()` with `AsyncLocalStorage`, `lockDonation()`. Unit test that nested `tx()` joins and that errors roll back. (Req 1.4)
+- [x] 1.6 Convert `clock` and `settings`, `activity`, `callService`, `quantities`. Convert the matching tests as each module lands. (Req 1.6)
+- [x] 1.7 Convert `donationService`, `matchingService`, `domain/matching` callers. (Req 1.6)
+- [x] 1.8 Convert `reservationService`, `pickupService` with the row lock. Add the concurrency test: two claims for the last units in parallel. (Req 1.4, 13.3)
+- [x] 1.9 Convert `voiceOps` and `idempotent()`. Check duplicate handling tests. (Req 1.5)
+- [x] 1.10 Convert `trackingService`, `orgService`, `queries`, `analytics`, `maintenance`, routing services. Use `$queryRaw` for the complex analytics queries. (Req 1.2)
+- [x] 1.11 Convert routes (`core`, `voice`, `simulator`, `collect`, `tracking`) and `http.ts` (`demoUser`). Keep the HTTP response shapes identical. (Req 1.3)
+- [x] 1.12 Convert `server/db/seed.ts`, `seed-cli.ts`, `reset.ts` and `SimulationDriver`. (Req 1.7)
+- [x] 1.13 Convert test helpers: one schema per test file, migrate once, truncate between tests. Update `vitest.config.ts`. (Req 1.6)
+- [x] 1.14 Remove `better-sqlite3` and `@types/better-sqlite3`, delete the SQLite code, update `.gitignore` and README quick start. (Req 1.1)
+- [x] 1.15 Run `npm run typecheck`, `npm test`, `npm run build`, and a manual run of the simulator scenario and the tracking pages. (Req 1.6)
 
-**Milestone 0: all existing tests and the simulator demo pass on PostgreSQL.**
+**Milestone 0: all existing tests and the simulator demo pass on PostgreSQL.** Reached (185 of 185 tests, typecheck and client build pass). Notes: legacy tables keep their SQLite column types (ISO text timestamps, 0/1 integers) on purpose; services use a raw-SQL executor over Prisma (design section 1); `docker-compose.yml` was skipped because a local PostgreSQL is installed; the first Supabase `npm run db:deploy` is still to be run by you.
 
 ## 2. Accounts, geocoding and caller identification
 

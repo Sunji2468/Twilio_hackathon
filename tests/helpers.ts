@@ -14,12 +14,12 @@ export async function freshDb(clock: string | null = LATE_NIGHT) {
   if (clock) await setClock({ mode: 'demo', time: clock, frozen: true });
   return getDb();
 }
-export const restaurantId = (name = 'Maple Street Kitchen') => (getDb().prepare('SELECT id FROM rescuerelay_restaurants WHERE name = ?').get(name) as Row).id as number;
-export const orgId = (name: string) => (getDb().prepare('SELECT id FROM rescuerelay_organizations WHERE name LIKE ?').get(`%${name}%`) as Row).id as number;
+export const restaurantId = async (name = 'Maple Street Kitchen') => (await getDb().prepare('SELECT id FROM rescuerelay_restaurants WHERE name = ?').get(name) as Row).id as number;
+export const orgId = async (name: string) => (await getDb().prepare('SELECT id FROM rescuerelay_organizations WHERE name LIKE ?').get(`%${name}%`) as Row).id as number;
 export const minutesAfter = (iso: string, m: number) => new Date(new Date(iso).getTime() + m * 60_000).toISOString();
 
-export function donationInput(over: Partial<DonationInput> = {}, itemOver: Record<string, unknown> = {}): DonationInput {
-  const rid = over.restaurantId ?? restaurantId();
+export async function donationInput(over: Partial<DonationInput> = {}, itemOver: Record<string, unknown> = {}): Promise<DonationInput> {
+  const rid = over.restaurantId ?? await restaurantId();
   return {
     restaurantId: rid, contactName: 'Dana Whitfield', contactPhone: '(704) 555-0111', pickupAddress: '412 Maple St (fictional)',
     pickupDeadline: minutesAfter(LATE_NIGHT, 58),
