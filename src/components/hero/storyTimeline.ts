@@ -6,17 +6,18 @@ import { ACCEPTED_MEALS, BOX_COUNT, BOX_VAN, ROUTES, TOTAL_MEALS, lerp3, routeSa
  * About 19 seconds, in five stages. "45 meals rescued" only becomes visible after both handovers are complete.
  */
 export const STORY_DURATION = 19;
-export interface Stage { id: 1 | 2 | 3 | 4 | 5; key: string; label: string; title: string; start: number; end: number; inspectAt: number; caption: string }
+/** `clock` is the illustrative time shown in the scene's header. It is a storytelling aid, not a real time or an estimate. */
+export interface Stage { id: 1 | 2 | 3 | 4 | 5; key: string; label: string; title: string; clock: string; start: number; end: number; inspectAt: number; caption: string }
 export const STAGES: readonly Stage[] = [
-  { id: 1, key: 'closing', label: 'Closing time', title: 'Closing time, 11:42 PM', start: 0, end: 3.2, inspectAt: 2.8,
+  { id: 1, key: 'closing', label: 'Closing time', title: 'Closing time', clock: '11:42 PM', start: 0, end: 3.2, inspectAt: 2.8,
     caption: 'Closing time, 11:42 PM. Maple Street Kitchen has 45 meals left over, boxed and ready.' },
-  { id: 2, key: 'call', label: 'The call', title: 'The kitchen calls RescueRelay', start: 3.2, end: 7.0, inspectAt: 6.8,
+  { id: 2, key: 'call', label: 'The call', title: 'The kitchen calls RescueRelay', clock: '11:44 PM', start: 3.2, end: 7.0, inspectAt: 6.8,
     caption: 'The kitchen calls RescueRelay, which reaches out to nearby organizations.' },
-  { id: 3, key: 'accept', label: 'Accepted', title: 'Two organizations accept', start: 7.0, end: 10.2, inspectAt: 9.9,
+  { id: 3, key: 'accept', label: 'Accepted', title: 'Two organizations accept', clock: '11:47 PM', start: 7.0, end: 10.2, inspectAt: 9.9,
     caption: 'Two organizations accept: 25 meals and 20 meals.' },
-  { id: 4, key: 'pickup', label: 'Pickup', title: 'Vans head to the restaurant', start: 10.2, end: 14.8, inspectAt: 13.0,
+  { id: 4, key: 'pickup', label: 'Pickup', title: 'Vans head to the restaurant', clock: '11:52 PM', start: 10.2, end: 14.8, inspectAt: 13.0,
     caption: 'Pickup routes light up and a van leaves each organization for the restaurant.' },
-  { id: 5, key: 'handover', label: 'Handover', title: 'Arrival and handover', start: 14.8, end: STORY_DURATION, inspectAt: 18.9,
+  { id: 5, key: 'handover', label: 'Handover', title: 'Arrival and handover', clock: '12:04 AM', start: 14.8, end: STORY_DURATION, inspectAt: 18.9,
     caption: 'The vans arrive and the boxes are handed over.' },
 ];
 export const RESCUED_CAPTION = 'Handover complete. 45 meals rescued.';

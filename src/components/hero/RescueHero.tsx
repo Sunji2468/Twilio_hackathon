@@ -30,8 +30,11 @@ class SceneBoundary extends Component<{ onError: () => void; children: ReactNode
   componentDidCatch() { this.props.onError(); }
   render() { return this.state.failed ? null : this.props.children; }
 }
-/** Dissolves the scene's outer edges into the hero background, so it reads as part of the page and not as a picture in a card. */
-const FADE_MASK = 'linear-gradient(to right, transparent 0, #000 9%, #000 91%, transparent 100%), linear-gradient(to bottom, transparent 0, #000 8%, #000 90%, transparent 100%)';
+/**
+ * Dissolves the scene's outer edges into the hero background (and the street plan and glows behind it), so the city
+ * reads as part of the page and not as a picture in a card. The feather is wider at the sides than top and bottom.
+ */
+const FADE_MASK = 'linear-gradient(to right, transparent 0, rgba(0,0,0,.55) 5%, #000 15%, #000 85%, rgba(0,0,0,.55) 95%, transparent 100%), linear-gradient(to bottom, transparent 0, rgba(0,0,0,.6) 5%, #000 13%, #000 84%, rgba(0,0,0,.5) 94%, transparent 100%)';
 const MASK_STYLE = { WebkitMaskImage: FADE_MASK, maskImage: FADE_MASK, WebkitMaskComposite: 'source-in', maskComposite: 'intersect' } as const;
 const FOCUS = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime-300';
 
@@ -55,6 +58,8 @@ export default function RescueHero({ exploreSignal = 0 }: { exploreSignal?: numb
   const [saveData] = useState(() => typeof navigator !== 'undefined' && !!(navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData);
   const [compact, setCompact] = useState(false);
   const [aspect, setAspect] = useState(1.15);
+  /** Room kept clear at the top of the scene for the header: one row when the scene is wide, two when narrow. */
+  const [topInset, setTopInset] = useState(44);
   const stageBox = useRef<HTMLDivElement>(null);
   const labelEls = useRef(new Map<string, HTMLElement>());
   const registerLabel = useCallback((id: string, el: HTMLElement | null) => { if (el) labelEls.current.set(id, el); else labelEls.current.delete(id); }, []);
@@ -68,7 +73,10 @@ export default function RescueHero({ exploreSignal = 0 }: { exploreSignal?: numb
   useEffect(() => { setWebgl(webglAvailable()); }, []);
   useEffect(() => {
     const el = stageBox.current; if (!el) return;
-    const ro = new ResizeObserver(([e]) => { const a = e.contentRect.width / Math.max(1, e.contentRect.height); setAspect(a); setCompact(e.contentRect.width < 520 || a < 1.15); });
+    const ro = new ResizeObserver(([e]) => {
+      const { width, height } = e.contentRect, a = width / Math.max(1, height);
+      setAspect(a); setCompact(width < 520 || a < 1.15); setTopInset(width < 640 ? 70 : 44);
+    });
     ro.observe(el); return () => ro.disconnect();
   }, []);
   // Reduced motion: no autoplay, start on a settled stage the visitor can step from.
@@ -134,67 +142,77 @@ export default function RescueHero({ exploreSignal = 0 }: { exploreSignal?: numb
     else if (e.key === 'r' || e.key === 'R') { e.preventDefault(); clock.replay(); }
   };
   const mode = fallbackOnly ? 'fallback' : ready ? '3d' : 'poster';
+  const ended = clock.ended && !playing;
+  const transport = playing ? 'Pause the story' : ended ? 'Replay the story' : 'Play the story';
 
   return (
     <div ref={root} tabIndex={0} onKeyDown={onKey} role="group" aria-roledescription="interactive illustration"
       aria-label="Illustrated rescue story. Space plays or pauses, left and right arrows change stage, R replays."
       data-hero-mode={mode} data-story-stage={stage.id} data-story-time={t.toFixed(1)} data-playing={playing}
       className={`relative w-full rounded-3xl ${FOCUS}`}>
-      <div ref={stageBox} className="relative h-[24rem] w-full sm:h-[29rem] lg:h-[34rem] xl:h-[37rem]">
+      {/* The stage bleeds a little past its column on wide screens, so the feathered edge melts into the page. */}
+      <div ref={stageBox} className="relative h-[24rem] w-full sm:h-[29rem] lg:-mx-4 lg:h-[clamp(22rem,calc(100svh_-_17rem),37rem)] lg:w-[calc(100%+2rem)]">
         <div className="absolute inset-0" style={MASK_STYLE}>
           <StoryboardFallback t={t} aspect={aspect} className={`absolute inset-0 h-full w-full transition-opacity duration-700 ${ready && !fallbackOnly ? 'opacity-0' : 'opacity-100'}`} />
           {want3d && !fallbackOnly && (
             <div className={`absolute inset-0 transition-opacity duration-700 ${ready ? 'opacity-100' : 'opacity-0'}`}>
               <SceneBoundary onError={onError}>
-                <Suspense fallback={null}><Scene clock={clock} onReady={onReady} onContextLost={onError} labelEls={labelEls} /></Suspense>
+                <Suspense fallback={null}><Scene clock={clock} onReady={onReady} onContextLost={onError} labelEls={labelEls} topInset={topInset} /></Suspense>
               </SceneBoundary>
             </div>
           )}
         </div>
         <div className={`absolute inset-0 transition-opacity duration-700 ${ready && !fallbackOnly ? 'opacity-100' : 'opacity-0'}`}><HeroLabelLayer compact={compact} register={registerLabel} /></div>
-        <p className="pointer-events-none absolute left-0 top-0 inline-flex items-center gap-2 rounded-full bg-forest-950/70 px-3 py-1 text-[11px] font-semibold uppercase tracking-widest text-lime-300 ring-1 ring-white/15 backdrop-blur-sm">
-          <span className="h-1.5 w-1.5 rounded-full bg-lime-300" aria-hidden />Illustrative story · not live data
-        </p>
+        {/* One header for the scene: that it is illustrative, the story time, and where in the story we are. */}
+        <div className="pointer-events-none absolute left-4 right-4 top-0 flex flex-wrap items-center gap-x-2 gap-y-1.5 lg:left-6">
+          <p className="inline-flex items-center gap-2 rounded-full bg-forest-950/75 px-3 py-1 text-[11px] font-semibold uppercase tracking-widest text-lime-300 ring-1 ring-white/15 backdrop-blur-sm">
+            <span className="h-1.5 w-1.5 rounded-full bg-lime-300" aria-hidden />Illustrative · not live data
+          </p>
+          <p className="inline-flex items-center gap-2 rounded-full bg-forest-950/60 px-3 py-1 text-[11px] font-medium text-cream-50 ring-1 ring-white/10 backdrop-blur-sm" aria-hidden>
+            <span className="font-semibold tabular-nums text-lime-300">{stage.clock}</span>
+            <span className="text-cream-100/50">·</span>
+            <span>{stage.id} of {STAGES.length}</span>
+            <span className="text-cream-100/50">·</span>
+            <span className="font-semibold">{stage.title}</span>
+          </p>
+        </div>
         {saveData && live3d && !want3d && (
           <button onClick={() => setWant3d(true)} className={`btn absolute bottom-3 left-1/2 -translate-x-1/2 bg-cream-50 text-forest-900 hover:bg-white ${FOCUS}`}>Load the interactive 3D scene</button>
         )}
       </div>
 
-      <div className="mt-3 space-y-3">
-        <p className="min-h-[2.75rem] text-sm leading-snug text-cream-50 sm:min-h-[2.5rem] sm:text-base" aria-live="polite" role="status">
-          <span className="mr-2 font-semibold text-lime-300">{stage.id}/{STAGES.length}</span>{caption}
-        </p>
-        <div className="flex items-stretch gap-2">
-          <ol className="grid min-w-0 flex-1 grid-cols-5 gap-1.5" aria-label="Rescue stages">
-            {STAGES.map((s, i) => {
-              const on = i === index;
-              return <li key={s.id} className="min-w-0">
-                <button type="button" onClick={() => clock.inspect(i)} aria-current={on ? 'step' : undefined} aria-label={`Stage ${s.id}: ${s.title}`}
-                  className={`relative flex h-full w-full flex-col items-center justify-center gap-0.5 overflow-hidden rounded-lg px-1 py-2 text-[11px] font-semibold leading-tight transition-colors ${FOCUS} ${on ? 'bg-lime-300 text-forest-950' : 'bg-white/10 text-cream-100 hover:bg-white/20'}`}>
-                  <span className="text-xs">{s.id}</span>
-                  <span className="hidden w-full truncate text-center sm:block">{s.label}</span>
-                  {on && <i className="absolute bottom-0 left-0 h-0.5 bg-forest-900/60" style={{ width: `${stageProgress(t, s) * 100}%` }} aria-hidden />}
-                </button>
-              </li>;
-            })}
-          </ol>
-          <div className="flex shrink-0 items-stretch gap-1.5">
-            <button type="button" onClick={() => (clock.ended ? clock.replay() : toggle())} aria-label={playing ? 'Pause the story' : clock.ended ? 'Replay the story' : 'Play the story'}
-              className={`inline-flex w-11 items-center justify-center rounded-lg bg-cream-50 text-forest-900 hover:bg-white ${FOCUS}`}>
-              {playing ? <Pause className="h-4 w-4" aria-hidden /> : <Play className="h-4 w-4" aria-hidden />}
-            </button>
-            <button type="button" onClick={() => clock.replay()} aria-label="Replay from the start"
-              className={`inline-flex w-11 items-center justify-center rounded-lg bg-white/10 text-cream-50 hover:bg-white/20 ${FOCUS}`}>
-              <RotateCcw className="h-4 w-4" aria-hidden />
-            </button>
-          </div>
-        </div>
-        <p className="text-xs leading-snug text-cream-100/70">
-          Fictional scenario, compressed to about 20 seconds. Nothing here is a real call, pickup or GPS reading.
-          {reduced && ' Animation is paused because your device prefers reduced motion. Use the stage buttons to step through it.'}
-          {fallbackOnly && ' 3D is unavailable on this device, so this is the flat version.'}
-        </p>
+      {/* The full sentence for screen readers; the visible header and the labels in the scene carry the same story. */}
+      <p className="sr-only" aria-live="polite" role="status">Stage {stage.id} of {STAGES.length}, {stage.clock}. {caption}</p>
+
+      {/* One timeline: a transport button and five stages, each a progress segment. */}
+      <div className="mt-2 flex items-end gap-3">
+        <button type="button" onClick={() => (ended ? clock.replay() : toggle())} aria-label={transport}
+          className={`mb-0.5 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-cream-50 text-forest-900 hover:bg-white ${FOCUS}`}>
+          {playing ? <Pause className="h-4 w-4" aria-hidden /> : ended ? <RotateCcw className="h-4 w-4" aria-hidden /> : <Play className="ml-0.5 h-4 w-4" aria-hidden />}
+        </button>
+        <ol className="grid min-w-0 flex-1 grid-cols-5 gap-1.5 sm:gap-2" aria-label="Rescue stages">
+          {STAGES.map((s, i) => {
+            const on = i === index, done = i < index || (clock.ended && !playing && i <= index);
+            const fill = done ? 100 : on ? stageProgress(t, s) * 100 : 0;
+            return <li key={s.id} className="min-w-0">
+              <button type="button" onClick={() => clock.inspect(i)} aria-current={on ? 'step' : undefined} aria-label={`Stage ${s.id}: ${s.title}`}
+                className={`group flex w-full flex-col gap-1.5 rounded-md py-2 text-left ${FOCUS}`}>
+                <span className="relative block h-1.5 w-full overflow-hidden rounded-full bg-white/15 transition-colors group-hover:bg-white/25">
+                  <i className="absolute inset-y-0 left-0 rounded-full bg-lime-300" style={{ width: `${fill}%` }} aria-hidden />
+                </span>
+                <span className={`flex items-baseline gap-1.5 text-[11px] leading-none sm:text-xs ${on ? 'font-semibold text-lime-300' : done ? 'text-cream-100/85' : 'text-cream-100/65'}`}>
+                  <span className="tabular-nums">{s.id}</span><span className="hidden truncate sm:inline">{s.label}</span>
+                </span>
+              </button>
+            </li>;
+          })}
+        </ol>
       </div>
+      <p className="mt-1 text-xs leading-snug text-cream-100/70">
+        Fictional scenario, compressed to about 20 seconds. Nothing here is a real call, pickup or GPS reading.
+        {reduced && ' Animation is paused because your device prefers reduced motion. Use the stages to step through it.'}
+        {fallbackOnly && ' 3D is unavailable on this device, so this is the flat version.'}
+      </p>
     </div>
   );
 }

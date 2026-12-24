@@ -14,7 +14,7 @@ import type { StoryClock } from './storyClock';
 // The buildings and the van are the existing miniature-neighborhood models. Fetch them in parallel as soon as this chunk loads.
 for (const name of ['restaurant', 'shelter', 'kitchen', 'van']) useGLTF.preload(`/models/rescue/${name}.glb`);
 
-const Ctx = createContext<{ clock: StoryClock; compact: boolean }>(null!);
+const Ctx = createContext<{ clock: StoryClock; compact: boolean; topInset: number }>(null!);
 const useStory = () => { const { clock } = useContext(Ctx); return () => storyState(clock.t); };
 let glow: CanvasTexture | null = null;
 const getGlow = () => (glow ??= glowTexture());
@@ -206,7 +206,7 @@ function EveningGlow() {
 /** Moves each DOM label to the screen position of its 3D anchor, and hides it when the anchor is out of frame. */
 function LabelProjector({ els }: { els: RefObject<Map<string, HTMLElement>> }) {
   const { camera, size } = useThree();
-  const { clock } = useContext(Ctx);
+  const { clock, topInset } = useContext(Ctx);
   const v = useMemo(() => new Vector3(), []);
   useFrame(() => {
     const map = els.current; if (!map) return;
@@ -226,7 +226,7 @@ function LabelProjector({ els }: { els: RefObject<Map<string, HTMLElement>> }) {
       // An anchor well outside the frame (for example the far organizations in the close-up) simply isn't labeled.
       if (v.z > 1 || ax < -24 || ax > W + 24 || ay < -24 || ay > H + 24) { el.style.opacity = '0'; el.style.visibility = 'hidden'; continue; }
       const w = el.offsetWidth, h = el.offsetHeight, base = def.stack ? placed.get(def.stack) : undefined;
-      const MIN_Y = 40; // keep clear of the "illustrative story" badge
+      const MIN_Y = topInset; // keep clear of the scene header (illustrative badge and story readout)
       const x = Math.min(W - w / 2 - 6, Math.max(w / 2 + 6, base ? base.x : ax));
       let y: number;
       if (base && !base.hidden) { y = base.y - h - 4; if (y < MIN_Y) y = base.y + base.h + 4; } // no room above: sit just below instead
@@ -273,10 +273,10 @@ function Ready({ onReady }: { onReady: () => void }) {
   useEffect(() => { invalidate(); const id = requestAnimationFrame(() => { invalidate(); onReady(); }); return () => cancelAnimationFrame(id); }, [invalidate, onReady]);
   return null;
 }
-function Stage({ clock, onReady, onContextLost, labelEls }: { clock: StoryClock; onReady: () => void; onContextLost: () => void; labelEls: RefObject<Map<string, HTMLElement>> }) {
+function Stage({ clock, onReady, onContextLost, labelEls, topInset }: { clock: StoryClock; onReady: () => void; onContextLost: () => void; labelEls: RefObject<Map<string, HTMLElement>>; topInset: number }) {
   const size = useThree((s) => s.size);
   const compact = isCompact(size.width / Math.max(1, size.height)) || size.width < 520;
-  const value = useMemo(() => ({ clock, compact }), [clock, compact]);
+  const value = useMemo(() => ({ clock, compact, topInset }), [clock, compact, topInset]);
   const gl = useThree((s) => s.gl);
   useEffect(() => { const el = gl.domElement, lost = (e: Event) => { e.preventDefault(); onContextLost(); }; el.addEventListener('webglcontextlost', lost); return () => el.removeEventListener('webglcontextlost', lost); }, [gl, onContextLost]);
   return <Ctx.Provider value={value}>
@@ -296,13 +296,13 @@ function Stage({ clock, onReady, onContextLost, labelEls }: { clock: StoryClock;
     <CameraDirector /><LabelProjector els={labelEls} /><Invalidator />
   </Ctx.Provider>;
 }
-export default function RescueHeroScene({ clock, onReady, onContextLost, labelEls }: { clock: StoryClock; onReady: () => void; onContextLost: () => void; labelEls: RefObject<Map<string, HTMLElement>> }) {
+export default function RescueHeroScene({ clock, onReady, onContextLost, labelEls, topInset }: { clock: StoryClock; onReady: () => void; onContextLost: () => void; labelEls: RefObject<Map<string, HTMLElement>>; topInset: number }) {
   // On a slow GPU the resolution steps down to 1x (shadows and lighting stay); fast GPUs keep up to 1.5x.
   const [dpr, setDpr] = useState<[number, number]>([1, 1.5]);
   return <Canvas shadows="percentage" dpr={dpr} frameloop="demand" camera={{ fov: CAMERA_FOV, near: 1, far: 400, position: [30, 25, 40] }}
     gl={{ antialias: true, alpha: true, powerPreference: 'high-performance', toneMapping: NeutralToneMapping, toneMappingExposure: 0.95 }}
     style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}>
     <PerformanceMonitor ms={250} iterations={4} onDecline={() => setDpr([1, 1])} />
-    <Stage clock={clock} onReady={onReady} onContextLost={onContextLost} labelEls={labelEls} />
+    <Stage clock={clock} onReady={onReady} onContextLost={onContextLost} labelEls={labelEls} topInset={topInset} />
   </Canvas>;
 }

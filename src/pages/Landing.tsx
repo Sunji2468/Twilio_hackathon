@@ -1,10 +1,11 @@
 import { useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowRight, Clock, HeartHandshake, MapPin, Navigation, PhoneCall, Play, ShieldCheck, Truck, Utensils } from 'lucide-react';
+import { ArrowRight, Clock, HeartHandshake, MapPin, PhoneCall, Play, ShieldCheck, Truck, Utensils } from 'lucide-react';
 import { useApi } from '../lib/hooks';
 import { useSession } from '../context/Session';
 import { Logo, PublicNav } from '../components/Layout';
 import RescueHero from '../components/hero/RescueHero';
+import HeroBackdrop from '../components/hero/HeroBackdrop';
 
 const U = (id: string, w = 900) => `https://images.unsplash.com/${id}?auto=format&fit=crop&w=${w}&q=70`;
 const PHOTOS = { veg: U('photo-1488459716781-31db52582fe9'), soup: U('photo-1547592180-85f173990554'), bread: U('photo-1509440159596-0249088772ff'), share: U('photo-1488521787991-ed7bbaae773c') };
@@ -37,28 +38,28 @@ export default function Landing() {
   const s = stats.data;
   return (
     <div className="bg-cream-100">
-      <section className="relative isolate overflow-hidden bg-forest-900 pb-14 pt-28 text-cream-50 sm:pb-20 sm:pt-32">
-        {/* Evening glow behind the scene; the colors are the existing ember and lime accents at low opacity. */}
-        <div aria-hidden className="absolute inset-0 -z-10 bg-[radial-gradient(55%_70%_at_74%_46%,rgba(238,127,45,0.17),transparent_70%),radial-gradient(45%_55%_at_18%_105%,rgba(190,242,100,0.07),transparent_70%)]" />
+      <section className="relative isolate overflow-hidden bg-forest-900 pb-12 pt-24 text-cream-50 sm:pb-16 lg:pt-24">
+        <HeroBackdrop />
         <PublicNav><button onClick={() => nav('/app')} className="btn bg-lime-300 text-forest-900 hover:bg-lime-200">Open dashboard</button></PublicNav>
-        <div className="mx-auto grid max-w-7xl items-center gap-8 px-5 lg:grid-cols-[minmax(0,0.88fr)_minmax(0,1.12fr)] lg:gap-6">
+        <div className="mx-auto grid max-w-7xl gap-8 px-5 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)] lg:items-start lg:gap-6">
           <Reveal>
-            <p className="mb-4 inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold uppercase tracking-widest text-lime-300"><Clock className="h-3.5 w-3.5" />Urgent food rescue, voice first</p>
-            <h1 className="max-w-3xl text-5xl font-semibold leading-[1.05] sm:text-6xl">One call. Less waste. <span className="text-lime-300">More meals.</span></h1>
-            <p className="mt-6 max-w-md text-lg text-cream-100/90">A kitchen calls once at closing time. RescueRelay finds the organizations that can collect the food tonight, and phones them for you.</p>
-            <div className="mt-8 flex flex-wrap gap-3">
-              <button onClick={() => enter('restaurant')} className="btn bg-ember-500 px-6 py-3 text-base text-white hover:bg-ember-600"><Utensils className="h-4 w-4" />I'm a restaurant</button>
-              <button onClick={() => enter('organization')} className="btn bg-cream-50 px-6 py-3 text-base text-forest-900 hover:bg-white"><HeartHandshake className="h-4 w-4" />I'm a recipient organization</button>
+            <div className="lg:pt-8 xl:pt-12">
+              <p className="mb-4 inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold uppercase tracking-widest text-lime-300"><Clock className="h-3.5 w-3.5" />Urgent food rescue, voice first</p>
+              <h1 className="max-w-3xl text-5xl font-semibold leading-[1.05] sm:text-6xl">One call. Less waste. <span className="text-lime-300">More meals.</span></h1>
+              <p className="mt-5 max-w-md text-lg text-cream-100/90">A kitchen calls once at closing time. RescueRelay finds the organizations that can collect the food tonight, and phones them for you.</p>
+              <div className="mt-7 flex flex-wrap gap-3">
+                <button onClick={() => enter('restaurant')} className="btn bg-ember-500 px-6 py-3 text-base text-white hover:bg-ember-600"><Utensils className="h-4 w-4" />I'm a restaurant</button>
+                <button onClick={() => enter('organization')} className="btn bg-cream-50 px-6 py-3 text-base text-forest-900 hover:bg-white"><HeartHandshake className="h-4 w-4" />I'm a recipient organization</button>
+              </div>
+              <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2">
+                <button onClick={() => setExplore((n) => n + 1)} className="btn border border-lime-300/60 px-5 py-2.5 text-base text-lime-300 hover:bg-lime-300/10"><Play className="h-4 w-4" />Explore the simulated rescue</button>
+                <span className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-cream-100/80">
+                  <Link to="/register" className="underline-offset-4 hover:text-cream-50 hover:underline">Register your account</Link>
+                  <Link to="/app/directory" className="inline-flex items-center gap-1 underline-offset-4 hover:text-cream-50 hover:underline">Browse organizations<ArrowRight className="h-3.5 w-3.5" /></Link>
+                </span>
+              </div>
+              <p className="mt-6 max-w-md text-xs text-cream-100/70">Development build: all organizations, calls and numbers are fictional. No real calls or messages are sent.</p>
             </div>
-            <div className="mt-3 flex flex-wrap gap-3">
-              <button onClick={() => setExplore((n) => n + 1)} className="btn border border-lime-300/60 px-5 py-3 text-base text-lime-300 hover:bg-lime-300/10"><Play className="h-4 w-4" />Explore the simulated rescue</button>
-              <button onClick={() => enter('restaurant', '/app/donations')} className="btn px-4 py-3 text-base text-cream-50 hover:bg-white/10"><Navigation className="h-4 w-4" />Open the tracking dashboard</button>
-            </div>
-            <p className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-cream-100/80">
-              <Link to="/register" className="underline-offset-4 hover:text-cream-50 hover:underline">Register your account</Link>
-              <Link to="/app/directory" className="inline-flex items-center gap-1 underline-offset-4 hover:text-cream-50 hover:underline">Browse organizations<ArrowRight className="h-3.5 w-3.5" /></Link>
-            </p>
-            <p className="mt-6 text-xs text-cream-100/70">Development build: all organizations, calls and numbers are fictional. No real calls or messages are sent.</p>
           </Reveal>
           <RescueHero exploreSignal={explore} />
         </div>

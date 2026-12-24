@@ -18,6 +18,11 @@ describe('story timeline', () => {
     expect(STAGES.at(-1)!.end).toBe(STORY_DURATION);
     expect(stageAt(0).id).toBe(1); expect(stageAt(STORY_DURATION).id).toBe(5);
   });
+  it('shows an illustrative scenario time per stage, starting at 11:42 PM and only moving forward', () => {
+    expect(STAGES.map((s) => s.clock)).toEqual(['11:42 PM', '11:44 PM', '11:47 PM', '11:52 PM', '12:04 AM']);
+    const minutes = STAGES.map((s) => { const [, h, m, ap] = /(\d+):(\d+) (AM|PM)/.exec(s.clock)!; return ((Number(h) % 12) + (ap === 'PM' ? 12 : 0)) * 60 + Number(m) + (ap === 'AM' ? 1440 : 0); });
+    minutes.forEach((m, i) => i && expect(m).toBeGreaterThan(minutes[i - 1]));
+  });
   it('each stage is fully shown at its inspection time', () => {
     const at = (i: number) => storyState(STAGES[i].inspectAt);
     expect(at(0).windows.restaurant).toBe(1); expect(at(0).ring).toBe(0); expect(at(0).accept).toEqual([0, 0]);

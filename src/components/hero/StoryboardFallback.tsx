@@ -110,7 +110,7 @@ export default function StoryboardFallback({ t, className = '', aspect = 1.55 }:
     <Tag at={[RESTAURANT[0], 5.3, RESTAURANT[2]]} text={STORY_NAMES.restaurant} opacity={v('name-restaurant')} />
     <Tag at={[SHELTER[0], 6.4, SHELTER[2]]} text="Night Outreach Shelter" opacity={v('name-shelter')} />
     <Tag at={[KITCHEN[0], 5.6, KITCHEN[2]]} text="Westside Community Kitchen" opacity={v('name-kitchen')} />
-    <Tag at={[RESTAURANT[0], 7.6, RESTAURANT[2]]} text={`11:42 PM · Closing · ${TOTAL_MEALS} meals boxed`} tone="ember" opacity={v('stage1')} />
+    <Tag at={[RESTAURANT[0], 7.6, RESTAURANT[2]]} text={`${TOTAL_MEALS} meals boxed and ready`} tone="ember" opacity={v('stage1')} />
     <Tag at={[RESTAURANT[0], 7.6, RESTAURANT[2]]} text="Calling RescueRelay" tone="cream" opacity={v('stage2')} />
     <Tag at={[SHELTER[0], 8.4, SHELTER[2]]} text={`Accepts ${ACCEPTED_MEALS[0]} meals`} tone="lime" opacity={v('accept-shelter')} />
     <Tag at={[KITCHEN[0], 7.6, KITCHEN[2]]} text={`Accepts ${ACCEPTED_MEALS[1]} meals`} tone="lime" opacity={v('accept-kitchen')} />

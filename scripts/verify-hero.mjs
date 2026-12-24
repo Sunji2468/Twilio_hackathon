@@ -67,13 +67,17 @@ const overlap = (a, b) => a && b && a.x < b.r && b.x < a.r && a.y < b.b && b.y <
   await page.getByRole('button', { name: 'Play the story' }).click();
   check('play resumes from the inspected stage', await advancedPast(page, pausedAt));
   await page.getByRole('button', { name: 'Pause the story' }).click();
-  await page.getByRole('button', { name: 'Replay from the start' }).click(); await wait(600);
+  await hero(page).focus(); await page.keyboard.press('r'); await wait(600);
   check('replay restarts at the beginning', (await time(page)) < 3 && (await attr(page, 'data-story-stage')) === '1');
+  check('one transport button and five stage buttons (no duplicate replay or stage controls)', (await page.locator('[data-hero-mode] button').filter({ hasText: /^$/ }).count()) === 1 && (await page.locator('[data-hero-mode] ol[aria-label="Rescue stages"] button').count()) === 5);
+  const header = await page.locator('[data-hero-mode] p.inline-flex').allInnerTexts();
+  check('the scene header shows the illustrative time and stage, plus the not-live label', header.some((h) => /not live data/i.test(h)) && header.some((h) => /11:\d\d PM|12:\d\d AM/.test(h) && /\d of 5/.test(h)), header.join(' | ').replace(/\s+/g, ' '));
   await page.getByRole('button', { name: /^Stage 5:/ }).click();
-  const caption = await page.locator('[role="status"]').first().innerText();
+  const caption = await page.locator('[data-hero-mode] [role="status"]').first().innerText();
   check('"45 meals rescued" appears only in the final stage', /45 meals rescued/.test(caption));
   await page.getByRole('button', { name: /^Stage 4:/ }).click();
-  check('and not before it', !/45 meals rescued/.test(await page.locator('[role="status"]').first().innerText()));
+  check('and not before it', !/45 meals rescued/.test(await page.locator('[data-hero-mode] [role="status"]').first().innerText()));
+  check('the hero does not duplicate the dashboard link that is already in the navigation', (await page.getByRole('button', { name: 'Open the tracking dashboard' }).count()) === 0 && (await page.getByRole('button', { name: 'Open dashboard' }).count()) === 1);
 
   // ---- keyboard
   await hero(page).focus();
@@ -106,12 +110,19 @@ const overlap = (a, b) => a && b && a.x < b.r && b.x < a.r && a.y < b.b && b.y <
   check('and resumes when the tab is visible again', await advancedPast(page, h2));
 
   // ---- resizing: nothing overlaps the text, nothing overflows
-  for (const [w, h] of [[1440, 900], [1100, 800], [900, 1000], [768, 1024], [600, 900], [390, 844], [360, 740], [1440, 900]]) {
+  for (const [w, h] of [[1440, 900], [1366, 768], [1280, 720], [1100, 800], [1024, 768], [900, 1000], [768, 1024], [600, 900], [390, 844], [360, 740], [1440, 900]]) {
     await page.setViewportSize({ width: w, height: h }); await wait(500);
     const [h1r, pr, hr, scene] = await Promise.all([rect(page, 'h1'), rect(page, 'h1 + p'), rect(page, '[data-hero-mode]'), page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)]);
     const btns = await page.evaluate(() => [...document.querySelectorAll('section:first-of-type button, section:first-of-type a')].filter((b) => !b.closest('[data-hero-mode]') && !b.closest('nav, header')).map((b) => { const r = b.getBoundingClientRect(); return { x: r.x, y: r.y, r: r.right, b: r.bottom }; }));
     const clean = !overlap(h1r, hr) && !overlap(pr, hr) && btns.every((b) => !overlap(b, hr)) && scene <= 0;
     check(`${w}x${h}: scene does not overlap text or buttons, no horizontal overflow`, clean, `overflow ${scene}px`);
+    if (w >= 1024) {
+      await page.evaluate(() => window.scrollTo(0, 0));
+      const box = await rect(page, '[data-hero-mode]'), note = await page.evaluate(() => { const r = document.querySelector('[data-hero-mode] > p:last-of-type')?.getBoundingClientRect(); return r ? r.bottom : 0; });
+      check(`${w}x${h}: the whole hero, controls included, fits in the viewport`, note > 0 && note <= h - 8 && box.b <= h, `bottom ${Math.round(note)} of ${h}`);
+      const textTop = await page.evaluate(() => document.querySelector('h1')?.getBoundingClientRect().top ?? 0);
+      check(`${w}x${h}: headline starts high on the screen`, textTop < 200, `h1 top ${Math.round(textTop)}px`);
+    }
     await page.getByRole('button', { name: /^Stage 3:/ }).click();
     const vis = await page.evaluate(() => { const hero = document.querySelector('[data-hero-mode]'); const hr = hero.getBoundingClientRect(); const out = [...hero.querySelectorAll('[aria-hidden="true"] > div')].filter((el) => getComputedStyle(el).visibility === 'visible').filter((el) => { const r = el.getBoundingClientRect(); return r.left < hr.left - 1 || r.right > hr.right + 1 || r.top < hr.top - 1; }).map((el) => el.textContent); return out; });
     check(`${w}x${h}: every visible label stays inside the scene frame`, vis.length === 0, vis.join(', '));
@@ -122,7 +133,8 @@ const overlap = (a, b) => a && b && a.x < b.r && b.x < a.r && a.y < b.b && b.y <
     for (let i = 1; i <= 5; i++) {
       await page.getByRole('button', { name: new RegExp(`^Stage ${i}:`) }).click(); await wait(350);
       const clashes = await page.evaluate(() => {
-        const els = [...document.querySelectorAll('[data-hero-mode] [aria-hidden="true"] > div')].filter((el) => getComputedStyle(el).visibility === 'visible' && Number(getComputedStyle(el).opacity) > 0.3);
+        const labels = [...document.querySelectorAll('[data-hero-mode] [aria-hidden="true"] > div')].filter((el) => getComputedStyle(el).visibility === 'visible' && Number(getComputedStyle(el).opacity) > 0.3);
+        const els = [...labels, ...document.querySelectorAll('[data-hero-mode] .pointer-events-none.absolute > p')]; // labels and the scene header
         const out = [];
         for (let a = 0; a < els.length; a++) for (let b = a + 1; b < els.length; b++) {
           const p = els[a].getBoundingClientRect(), q = els[b].getBoundingClientRect();
@@ -171,9 +183,9 @@ const overlap = (a, b) => a && b && a.x < b.r && b.x < a.r && a.y < b.b && b.y <
 // ---------------------------------------------------------------- 4. entry points
 {
   const { ctx, page } = await open();
-  await page.getByRole('button', { name: 'Open the tracking dashboard' }).click();
-  await page.waitForURL('**/app/donations', { timeout: 15000 }).catch(() => undefined);
-  check('"Open the tracking dashboard" opens the existing donations and tracking pages', /\/app\/donations$/.test(page.url()), page.url().replace(BASE, ''));
+  await page.getByRole('button', { name: 'Open dashboard' }).click();
+  await page.waitForURL(/\/app/, { timeout: 15000 }).catch(() => undefined);
+  check('the navigation "Open dashboard" still reaches the application (role picker, then dashboards and tracking)', /\/app/.test(page.url()) && /Choose a demo role|Dashboard|Operations/.test(await page.locator('body').innerText()), page.url().replace(BASE, ''));
   await page.goto(BASE + '/'); await page.getByRole('button', { name: "I'm a restaurant" }).click(); await page.waitForURL('**/app/restaurant', { timeout: 15000 }).catch(() => undefined);
   check('restaurant entry point still works', /\/app\/restaurant$/.test(page.url()));
   await page.goto(BASE + '/'); await page.getByRole('button', { name: "I'm a recipient organization" }).click(); await page.waitForURL('**/app/organization', { timeout: 15000 }).catch(() => undefined);
