@@ -19,6 +19,9 @@ npm run dev            # API on :3001, web app on http://localhost:5173
 
 The database is seeded with fictional demo data on first start. The simulator needs no Twilio or AI keys.
 
+### Phone numbers and accounts
+Restaurants and organizations register at `/register` with their address and a list of authorized phone numbers, and an administrator approves them (Operations, Account approvals). The system recognizes a caller by the number they call from. **This version does not prove that a registrant owns a number** (no SMS or call-back code), and caller ID can be spoofed, so an organization's exact pickup details are only given out after it claims food.
+
 ### Database
 
 RescueRelay uses PostgreSQL through Prisma. All tables live in the `rescuerelay` schema and are prefixed `rescuerelay_`, so the database can be shared with other projects. Put `?schema=rescuerelay` in `DATABASE_URL` and `DIRECT_URL`. Only `prisma migrate deploy` is run against hosted databases (`npm run db:deploy`). Migrations are authored against a local database with `npm run db:dev -- migrate dev --name <name>`, which refuses anything but localhost. `npm test` needs a local PostgreSQL in `TEST_DATABASE_URL` and refuses anything else. Each test file runs in its own temporary schema.

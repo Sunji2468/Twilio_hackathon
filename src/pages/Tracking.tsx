@@ -56,7 +56,7 @@ export default function Tracking() {
 
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label={`${unit === 'meals' ? 'Meals' : 'Units'} available`} value={q.offered} hint={`${q.available} still unclaimed`} />
-        <Stat tone={active && rem.urgent ? 'ember' : undefined} label="Pickup deadline" value={fmtTime(d.pickupDeadline)} hint={active ? <span className={rem.urgent ? 'font-semibold text-orange-800' : ''}>{rem.text} remaining</span> : 'Closed'} />
+        <Stat tone={active && rem.urgent ? 'ember' : undefined} label="Pickup deadline" value={fmtTime(d.pickupDeadline)} hint={active ? <span className={rem.urgent ? 'font-semibold text-orange-800' : ''}>{rem.text} remaining{d.pickupWindowStart ? ` · opens ${fmtTime(d.pickupWindowStart)}` : ''}</span> : 'Closed'} />
         <div className="card col-span-2 p-4">
           <div className="text-xs font-semibold uppercase tracking-wide text-forest-800/70">{unit === 'meals' ? 'Meals' : 'Units'} matched</div>
           <div className="mt-1 font-display text-3xl font-semibold">{matched}<span className="text-forest-800/50">/{q.offered}</span></div>

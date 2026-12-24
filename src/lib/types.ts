@@ -4,7 +4,7 @@ import type { RescueEvent } from '../../shared/events';
 export interface Quantities { offered: number; reserved: number; confirmed: number; collected: number; available: number; remaining: number }
 export interface DonationSummary {
   id: number; ref: string; restaurantId: number; restaurantName: string; status: DonationStatus; source: string; simulated: boolean; trackingUnit: 'meals' | 'units';
-  quantities: Quantities; pickupDeadline: string; createdAt: string; completedAt: string | null;
+  quantities: Quantities; pickupWindowStart?: string | null; pickupDeadline: string; createdAt: string; completedAt: string | null;
   items: { name: string; category: string; quantity: number; unit: string }[];
   unmatchedReason: string | null; cancelReason: string | null; reviewReasons: string[]; warnings: string[]; organizationsContacted: number;
 }

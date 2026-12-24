@@ -27,6 +27,7 @@ export default function NewDonation() {
   const [restaurantId, setRestaurantId] = useState<number | null>(user?.restaurantId ?? null);
   const [contactName, setContactName] = useState(''); const [contactPhone, setContactPhone] = useState(''); const [address, setAddress] = useState('');
   const [deadlineMin, setDeadlineMin] = useState<number | 'custom'>(60); const [custom, setCustom] = useState('');
+  const [startMin, setStartMin] = useState(0); // minutes from now until organizations may collect; 0 = any time
   const [items, setItems] = useState<Item[]>([blank()]);
   const [handling, setHandling] = useState(''); const [instructions, setInstructions] = useState(''); const [notes, setNotes] = useState('');
   const [step, setStep] = useState<'form' | 'preview'>('form');
@@ -38,6 +39,7 @@ export default function NewDonation() {
   const adminRest = rests.data?.restaurants.find((r) => r.id === restaurantId);
   useEffect(() => { if (user?.role === 'admin' && adminRest) { setContactName(adminRest.contactName); setAddress(adminRest.address); setContactPhone(''); } }, [adminRest?.id]); // eslint-disable-line
 
+  const windowStartIso = useMemo(() => (startMin > 0 ? new Date(now.getTime() + startMin * 60_000).toISOString() : ''), [startMin, now]);
   const deadlineIso = useMemo(() => deadlineMin === 'custom' ? (custom ? new Date(custom).toISOString() : '') : new Date(now.getTime() + deadlineMin * 60_000).toISOString(), [deadlineMin, custom, now]);
   const upd = (i: number, patch: Partial<Item>) => setItems((xs) => xs.map((x, j) => (j === i ? { ...x, ...patch } : x)));
 
@@ -56,6 +58,7 @@ export default function NewDonation() {
     if (!restaurantId) e.restaurant = 'Choose a restaurant';
     if (!contactName.trim()) e.contactName = 'Required'; if (contactPhone.trim().length < 7) e.contactPhone = 'Enter a phone number'; if (address.trim().length < 3) e.address = 'Required';
     if (!deadlineIso || new Date(deadlineIso) <= now) e.deadline = 'Choose a deadline in the future';
+    if (windowStartIso && deadlineIso && new Date(windowStartIso) >= new Date(deadlineIso)) e.windowStart = 'The earliest pickup must be before the deadline';
     items.forEach((it, i) => {
       if (!it.name.trim()) e[`n${i}`] = 'Required';
       if (!(Number(it.quantity) > 0)) e[`q${i}`] = 'Enter a quantity above 0';
@@ -69,7 +72,7 @@ export default function NewDonation() {
   };
 
   const payload = () => ({
-    restaurantId, contactName: contactName.trim(), contactPhone: contactPhone.trim(), pickupAddress: address.trim(), pickupDeadline: deadlineIso,
+    restaurantId, contactName: contactName.trim(), contactPhone: contactPhone.trim(), pickupAddress: address.trim(), pickupWindowStart: windowStartIso || undefined, pickupDeadline: deadlineIso,
     specialHandling: handling.trim() || null, pickupInstructions: instructions.trim() || null, notes: notes.trim() || null,
     items: items.map((it) => ({
       name: it.name.trim(), description: it.description.trim() || null, category: it.category, quantity: Number(it.quantity), unit: it.unit,
@@ -99,7 +102,7 @@ export default function NewDonation() {
           <div className="space-y-4 p-5 text-sm">
             <div className="grid gap-2 sm:grid-cols-2">
               <div><b>Restaurant:</b> {adminRest?.name ?? user?.name.split(' · ')[1]}</div><div><b>Contact:</b> {contactName} · {contactPhone}</div>
-              <div><b>Pickup address:</b> {address}</div><div><b>Pickup deadline:</b> {fmtDateTime(deadlineIso)}</div>
+              <div><b>Pickup address:</b> {address}</div>{windowStartIso && <div><b>Earliest pickup:</b> {fmtDateTime(windowStartIso)}</div>}<div><b>Pickup deadline:</b> {fmtDateTime(deadlineIso)}</div>
             </div>
             {items.map((it, i) => (
               <div key={i} className="rounded-xl border border-sage-200 bg-white p-3">
@@ -140,6 +143,11 @@ export default function NewDonation() {
               <select className="input" value={deadlineMin} onChange={(e) => setDeadlineMin(e.target.value === 'custom' ? 'custom' : Number(e.target.value))}>
                 {DEADLINES.map(([m, l]) => <option key={m} value={m}>Within {l}</option>)}<option value="custom">Custom time…</option></select>
               {deadlineMin === 'custom' && <input className="input mt-2" type="datetime-local" value={custom} onChange={(e) => setCustom(e.target.value)} aria-label="Custom deadline" />}</Field>
+          <Field label="Earliest pickup" error={errors.windowStart} hint="When organizations may start collecting. Leave as Any time if the food is ready now.">
+            <select className="input" value={startMin} onChange={(e) => setStartMin(Number(e.target.value))}>
+              <option value={0}>Any time</option><option value={15}>In 15 minutes</option><option value={30}>In 30 minutes</option><option value={60}>In 1 hour</option><option value={120}>In 2 hours</option>
+            </select>
+          </Field>
           </div>
         </Card>
 

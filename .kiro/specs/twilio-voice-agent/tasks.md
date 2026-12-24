@@ -26,11 +26,11 @@ Promo codes are not fulfilled Dec 23 to Jan 4 and the request form closes Jan 22
 ## 0. Prerequisites (you)
 
 - [x] 0.1 Install the Cloudflare tunnel: `winget install Cloudflare.cloudflared`, then confirm `cloudflared --version`. (Req 11.3)
-- [ ] 0.2 Create `.env` (git-ignored) with `DATABASE_URL` (Supabase pooler, add `?schema=rescuerelay&pgbouncer=true`), `DIRECT_URL` (direct or session-mode connection, `?schema=rescuerelay`), `TEST_DATABASE_URL` (local Postgres), `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_PHONE_NUMBER`, `OPENAI_API_KEY`. URL-encode special characters in passwords. Do not paste values into chat. (Req 1.9, 10.2)
+- [x] 0.2 Create `.env` (git-ignored) with `DATABASE_URL` (Supabase pooler, add `?schema=rescuerelay&pgbouncer=true`), `DIRECT_URL` (direct or session-mode connection, `?schema=rescuerelay`), `TEST_DATABASE_URL` (local Postgres), `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_PHONE_NUMBER`, `OPENAI_API_KEY`. URL-encode special characters in passwords. Do not paste values into chat. (Req 1.9, 10.2)
 - [x] 0.2b Download the Supabase CA certificate (Project Settings, Database, SSL Configuration) to `certs/supabase-ca.crt` and set `DATABASE_CA_CERT_PATH`. (Req 1.9)
-- [ ] 0.3 In the Twilio Console confirm: the account is upgraded (not "Trial"), the number has Voice enabled, and your personal number is a verified caller ID. (Req 11)
+- [~] 0.3 (account is on trial; Conversation Relay works on it; upgrade before recording the video or sharing the number with judges) In the Twilio Console confirm: the account is upgraded (not "Trial"), the number has Voice enabled, and your personal number is a verified caller ID. (Req 11)
 - [x] 0.4 Confirm Docker Desktop runs (it is installed) or that local PostgreSQL 18 accepts connections. (Req 1.6, 11.6)
-- [ ] 0.5 Decide D1 to D5 (see requirements). Defaults apply if you do not.
+- [x] 0.5 Decide D1 to D5 (see requirements). Defaults apply if you do not.
 - [ ] 0.6 Check AWS credit balance and expiry against Feb 19, 2027. (Req 14.5)
 - [ ] 0.7 Pick a domain name for the production host (needed for HTTPS and `wss`). (Req 14.1)
 - [ ] 0.8 Agree with Sai on the Devpost team and the Representative. (Req 15.9)
@@ -60,19 +60,19 @@ Goal: same behavior, new database. No new features in this phase.
 
 ## 2. Accounts, geocoding and caller identification
 
-- [ ] 2.1 Phone helper: normalize to E.164, mask for logs, with tests. (Req 2.4, 10.8)
-- [ ] 2.2 `GeocodingProvider` interface, `CensusGeocoder`, `NominatimGeocoder` (rate limiter, user agent), fake for tests, fallback logic. Read both providers' current usage terms first. (Req 3.1 to 3.4)
-- [ ] 2.3 Registration services and routes: `POST /api/register/restaurant` and `/organization`, zod validation, unique phone check, geocode, create `pending`. Rate limit by client address. (Req 2.1 to 2.4, 2.9)
-- [ ] 2.4 Registration pages for both account types and a confirmation page. Include the organization call preference and radius. (Req 2.1 to 2.3)
-- [ ] 2.5 Admin: list pending accounts, approve or reject, add or remove authorized numbers, set coordinates manually. (Req 2.5, 2.7, 3.3)
-- [ ] 2.6 Enforce that only `verified` restaurants can create donations and only `verified` organizations can claim. (Req 2.5)
-- [ ] 2.7 `identifyCaller(e164)` with all outcomes from design section 3. Tests for restaurant, organization, pending, rejected, unknown, blocked caller ID. (Req 4.1 to 4.5)
-- [ ] 2.8 Add the pickup window start to the donation model, API, forms and display. (Req 5.11)
-- [ ] 2.9 README note that phone ownership is not verified in this version. (Req 2.8)
-- [ ] 2.10 `npm run demo:phones`: attach your numbers to accounts and print the outbound allowlist. (Req 11.4)
+- [x] 2.1 Phone helper: normalize to E.164, mask for logs, with tests. (Req 2.4, 10.8)
+- [x] 2.2 `GeocodingProvider` interface, `CensusGeocoder`, `NominatimGeocoder` (rate limiter, user agent), fake for tests, fallback logic. Read both providers' current usage terms first. (Req 3.1 to 3.4)
+- [x] 2.3 Registration services and routes: `POST /api/register/restaurant` and `/organization`, zod validation, unique phone check, geocode, create `pending`. Rate limit by client address. (Req 2.1 to 2.4, 2.9)
+- [x] 2.4 Registration pages for both account types and a confirmation page. Include the organization call preference and radius. (Req 2.1 to 2.3)
+- [x] 2.5 Admin: list pending accounts, approve or reject, add or remove authorized numbers, set coordinates manually. (Req 2.5, 2.7, 3.3)
+- [x] 2.6 Enforce that only `verified` restaurants can create donations and only `verified` organizations can claim. (Req 2.5)
+- [x] 2.7 `identifyCaller(e164)` with all outcomes from design section 3. Tests for restaurant, organization, pending, rejected, unknown, blocked caller ID. (Req 4.1 to 4.5)
+- [x] 2.8 Add the pickup window start to the donation model, API, forms and display. (Req 5.11)
+- [x] 2.9 README note that phone ownership is not verified in this version. (Req 2.8)
+- [x] 2.10 `npm run demo:phones`: attach your numbers to accounts and print the outbound allowlist. (Req 11.4)
 - [ ] 2.11 (you) Register one test restaurant and one test organization through the website using your phone numbers, then approve them in admin.
 
-**Milestone 1: you can register accounts and the system can tell which account a number belongs to.**
+**Milestone 1: you can register accounts and the system can tell which account a number belongs to.** Server and website parts are done (205 tests pass). Remaining: 2.11, which is yours.
 
 ## 3. Twilio webhook and WebSocket
 
