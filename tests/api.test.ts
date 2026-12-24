@@ -6,7 +6,7 @@ import { getDb } from '../server/db/connection';
 
 const app = createApp();
 const uid = () => crypto.randomUUID();
-const userId = (email: string) => (getDb().prepare('SELECT id FROM users WHERE email = ?').get(email) as { id: number }).id;
+const userId = (email: string) => (getDb().prepare('SELECT id FROM rescuerelay_users WHERE email = ?').get(email) as { id: number }).id;
 
 beforeEach(() => { freshDb(null); });
 
@@ -55,9 +55,9 @@ describe('HTTP API', () => {
     expect(b.body.duplicate).toBe(true);
     expect(b.body.callId).toBe(a.body.callId);
 
-    const consent = getDb().prepare('SELECT id FROM organizations WHERE auto_call_consent = 0').get() as { id: number };
+    const consent = getDb().prepare('SELECT id FROM rescuerelay_organizations WHERE auto_call_consent = 0').get() as { id: number };
     expect((await request(app).get(`/api/voice/organizations/${consent.id}/contact`)).status).toBe(409);
-    const ok = getDb().prepare(`SELECT id FROM organizations WHERE auto_call_consent = 1 AND verification_status = 'verified' LIMIT 1`).get() as { id: number };
+    const ok = getDb().prepare(`SELECT id FROM rescuerelay_organizations WHERE auto_call_consent = 1 AND verification_status = 'verified' LIMIT 1`).get() as { id: number };
     expect((await request(app).get(`/api/voice/organizations/${ok.id}/contact`)).body.phone).toMatch(/555/);
   });
 

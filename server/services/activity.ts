@@ -19,11 +19,11 @@ export interface LogInput {
 export function logActivity(i: LogInput): RescueEvent {
   const at = nowIso();
   const data = i.data ?? {};
-  const res = getDb().prepare(
-    'INSERT INTO activity_logs (donation_id, type, actor, message, data, is_simulated, created_at) VALUES (?,?,?,?,?,?,?)',
-  ).run(i.donationId, i.type, i.actor, i.message, JSON.stringify(data), i.simulated ? 1 : 0, at);
+  const id = getDb().prepare(
+    'INSERT INTO rescuerelay_activity_logs (donation_id, type, actor, message, data, is_simulated, created_at) VALUES (?,?,?,?,?,?,?)',
+  ).insert(i.donationId, i.type, i.actor, i.message, JSON.stringify(data), i.simulated ? 1 : 0, at);
   const ev: RescueEvent = {
-    id: Number(res.lastInsertRowid), type: i.type, donationId: i.donationId, at, actor: i.actor,
+    id, type: i.type, donationId: i.donationId, at, actor: i.actor,
     message: i.message, data, simulated: !!i.simulated,
   };
   eventBus.emit('event', ev);
@@ -35,6 +35,6 @@ export function rowToEvent(r: Record<string, any>): RescueEvent {
 }
 
 export function notify(target: { restaurantId?: number | null; organizationId?: number | null }, donationId: number | null, title: string, body: string) {
-  getDb().prepare('INSERT INTO notifications (restaurant_id, organization_id, donation_id, title, body, read, created_at) VALUES (?,?,?,?,?,0,?)')
+  getDb().prepare('INSERT INTO rescuerelay_notifications (restaurant_id, organization_id, donation_id, title, body, read, created_at) VALUES (?,?,?,?,?,0,?)')
     .run(target.restaurantId ?? null, target.organizationId ?? null, donationId, title, body, nowIso());
 }

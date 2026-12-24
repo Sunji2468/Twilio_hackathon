@@ -49,12 +49,12 @@ export const hashToken = (token: string) => crypto.createHash('sha256').update(t
 function pickupRow(pickupId: number): Row {
   const p = getDb().prepare(`SELECT p.*, r.quantity, d.restaurant_id, d.ref donation_ref, d.pickup_deadline, d.pickup_address, d.pickup_instructions, d.special_handling,
       d.contact_name, d.contact_phone, d.status donation_status, d.is_simulated, d.tracking_unit, rest.name restaurant_name, rest.lat rlat, rest.lon rlon, o.name org_name
-    FROM pickups p JOIN reservations r ON r.id = p.reservation_id JOIN donations d ON d.id = p.donation_id
-    JOIN restaurants rest ON rest.id = d.restaurant_id JOIN organizations o ON o.id = p.organization_id WHERE p.id = ?`).get(pickupId) as Row | undefined;
+    FROM rescuerelay_pickups p JOIN rescuerelay_reservations r ON r.id = p.reservation_id JOIN rescuerelay_donations d ON d.id = p.donation_id
+    JOIN rescuerelay_restaurants rest ON rest.id = d.restaurant_id JOIN rescuerelay_organizations o ON o.id = p.organization_id WHERE p.id = ?`).get(pickupId) as Row | undefined;
   if (!p) throw notFound('Pickup');
   return p;
 }
-const sessionRow = (id: number) => getDb().prepare('SELECT * FROM tracking_sessions WHERE id = ?').get(id) as Row;
+const sessionRow = (id: number) => getDb().prepare('SELECT * FROM rescuerelay_tracking_sessions WHERE id = ?').get(id) as Row;
 
 // ---------------------------------------------------------------- issuing links
 
@@ -66,12 +66,11 @@ export function issuePickupLink(pickupId: number, issuedBy: string, opts: { simu
     const p = pickupRow(pickupId);
     if (!ACTIVE_PICKUP.includes(p.status) && p.status !== 'awaiting_confirmation') throw conflict('PICKUP_NOT_ACTIVE', `Pickup is ${p.status}; no tracking link can be issued.`);
     const db = getDb(), t = iso();
-    db.prepare(`UPDATE tracking_sessions SET status='closed', close_reason='Replaced by a new pickup link', closed_at=?, updated_at=? WHERE pickup_id = ? AND status IN ('created','active','paused','stopped')`).run(t, t, pickupId);
+    db.prepare(`UPDATE rescuerelay_tracking_sessions SET status='closed', close_reason='Replaced by a new pickup link', closed_at=?, updated_at=? WHERE pickup_id = ? AND status IN ('created','active','paused','stopped')`).run(t, t, pickupId);
     const token = TOKEN_PREFIX + crypto.randomBytes(32).toString('base64url');
     const expiresAt = iso(trackingClock.now() + config.tracking.linkTtlMinutes * 60_000);
-    const res = db.prepare(`INSERT INTO tracking_sessions (pickup_id, donation_id, organization_id, token_hash, status, simulated, issued_by, expires_at, created_at, updated_at)
-      VALUES (?,?,?,?, 'created', ?,?,?,?,?)`).run(pickupId, p.donation_id, p.organization_id, hashToken(token), opts.simulated ? 1 : 0, issuedBy, expiresAt, t, t);
-    const sessionId = Number(res.lastInsertRowid);
+    const sessionId = await db.prepare(`INSERT INTO rescuerelay_tracking_sessions (pickup_id, donation_id, organization_id, token_hash, status, simulated, issued_by, expires_at, created_at, updated_at)
+      VALUES (?,?,?,?, 'created', ?,?,?,?,?)`).insert(pickupId, p.donation_id, p.organization_id, hashToken(token), opts.simulated ? 1 : 0, issuedBy, expiresAt, t, t);
     logActivity({ donationId: p.donation_id, type: 'tracking.link_issued', actor: issuedBy, simulated: !!p.is_simulated,
       message: `Pickup link issued for ${p.org_name}${opts.simulated ? ' (GPS simulator)' : ''}. Location is shared only if the collector opts in.`, data: { pickupId, sessionId, organizationId: p.organization_id } });
     publish(sessionId);
@@ -86,7 +85,7 @@ export interface CollectorContext { session: Row; pickup: Row; actor: Actor }
 /** Resolves a bearer token to its session. Throws 401 for unknown/expired tokens and 410 for ended pickups. */
 export function authenticateCollector(token: string | undefined): CollectorContext {
   if (!token || !token.startsWith(TOKEN_PREFIX) || token.length < 40 || token.length > 80) throw new AppError(401, 'INVALID_TOKEN', 'This pickup link is not valid.');
-  const s = getDb().prepare('SELECT * FROM tracking_sessions WHERE token_hash = ?').get(hashToken(token)) as Row | undefined;
+  const s = getDb().prepare('SELECT * FROM rescuerelay_tracking_sessions WHERE token_hash = ?').get(hashToken(token)) as Row | undefined;
   if (!s) throw new AppError(401, 'INVALID_TOKEN', 'This pickup link is not valid.');
   if (s.status === 'expired' || Date.parse(s.expires_at) <= trackingClock.now()) {
     if (s.status !== 'expired' && s.status !== 'closed') closeSession(s.id, 'Pickup link expired', 'expired');
@@ -116,7 +115,7 @@ export function simulatorContext(sessionId: number): CollectorContext {
 
 function setSession(id: number, patch: Record<string, unknown>) {
   const keys = Object.keys(patch);
-  getDb().prepare(`UPDATE tracking_sessions SET ${keys.map((k) => `${k} = ?`).join(', ')}, updated_at = ? WHERE id = ?`).run(...keys.map((k) => patch[k] as never), iso(), id);
+  getDb().prepare(`UPDATE rescuerelay_tracking_sessions SET ${keys.map((k) => `${k} = ?`).join(', ')}, updated_at = ? WHERE id = ?`).run(...keys.map((k) => patch[k] as never), iso(), id);
 }
 function lifecycle(ctx: CollectorContext, type: 'tracking.started' | 'tracking.paused' | 'tracking.resumed' | 'tracking.stopped' | 'tracking.gps_unavailable', message: string) {
   logActivity({ donationId: ctx.pickup.donation_id, type, actor: ctx.actor.label, simulated: !!ctx.pickup.is_simulated, message, data: { pickupId: ctx.pickup.id, sessionId: ctx.session.id } });
@@ -182,15 +181,15 @@ export function submitPosition(ctx: CollectorContext, input: PositionInput, sour
   if (!Number.isFinite(input.timestamp)) throw bad('timestamp must be milliseconds since the epoch.');
   if (input.timestamp > now + c.maxClockSkewMs) throw bad('timestamp is in the future.');
   if (input.timestamp < now - c.maxReadingAgeMs) throw bad('timestamp is too old to be a current location.');
-  const last = getDb().prepare('SELECT recorded_at, received_at FROM tracking_positions WHERE session_id = ? ORDER BY id DESC LIMIT 1').get(s.id) as Row | undefined;
+  const last = getDb().prepare('SELECT recorded_at, received_at FROM rescuerelay_tracking_positions WHERE session_id = ? ORDER BY id DESC LIMIT 1').get(s.id) as Row | undefined;
   if (last && now - Date.parse(last.received_at) < c.minServerIntervalMs) throw new AppError(429, 'TOO_FREQUENT', 'Location updates are arriving too quickly.', { retryAfterMs: c.minServerIntervalMs - (now - Date.parse(last.received_at)) });
   if (last && input.timestamp < Date.parse(last.recorded_at)) throw bad('timestamp is older than the previous reading.');
   const recordedAt = iso(input.timestamp), receivedAt = iso(now);
   tx(() => {
     const db = getDb();
-    db.prepare(`INSERT INTO tracking_positions (session_id, lat, lon, accuracy_m, heading, speed_mps, recorded_at, received_at, source) VALUES (?,?,?,?,?,?,?,?,?)`)
+    db.prepare(`INSERT INTO rescuerelay_tracking_positions (session_id, lat, lon, accuracy_m, heading, speed_mps, recorded_at, received_at, source) VALUES (?,?,?,?,?,?,?,?,?)`)
       .run(s.id, input.lat, input.lon, input.accuracy, input.heading ?? null, input.speed ?? null, recordedAt, receivedAt, source);
-    db.prepare(`DELETE FROM tracking_positions WHERE session_id = ? AND id NOT IN (SELECT id FROM tracking_positions WHERE session_id = ? ORDER BY id DESC LIMIT ?)`).run(s.id, s.id, c.maxTrailPoints);
+    db.prepare(`DELETE FROM rescuerelay_tracking_positions WHERE session_id = ? AND id NOT IN (SELECT id FROM rescuerelay_tracking_positions WHERE session_id = ? ORDER BY id DESC LIMIT ?)`).run(s.id, s.id, c.maxTrailPoints);
     setSession(s.id, { last_position_at: receivedAt, gps_state: input.accuracy > 100 ? 'low_accuracy' : 'ok' });
   });
   if (ROUTABLE_PICKUP.includes(ctx.pickup.status))
@@ -212,7 +211,7 @@ export function reportDelay(ctx: CollectorContext, minutes: number, note?: strin
   const base = Math.max(Date.parse(ctx.pickup.estimated_pickup_at ?? nowIso()), Date.parse(nowIso()));
   const eta = new Date(base + minutes * 60_000).toISOString();
   tx(() => {
-    getDb().prepare('UPDATE pickups SET estimated_pickup_at = ?, updated_at = ? WHERE id = ?').run(eta, nowIso(), ctx.pickup.id);
+    getDb().prepare('UPDATE rescuerelay_pickups SET estimated_pickup_at = ?, updated_at = ? WHERE id = ?').run(eta, nowIso(), ctx.pickup.id);
     logActivity({ donationId: ctx.pickup.donation_id, type: 'tracking.delay_reported', actor: ctx.actor.label, simulated: !!ctx.pickup.is_simulated,
       message: `${ctx.pickup.org_name} reported a ${minutes} min delay.${note ? ` Note: ${note}` : ''}`, data: { pickupId: ctx.pickup.id, minutes, statedEta: eta } });
   });
@@ -231,13 +230,13 @@ export function closeSession(sessionId: number, reason: string, status: 'closed'
   if (!s || !OPEN.includes(s.status)) return;
   setSession(sessionId, { status, close_reason: reason, closed_at: iso() });
   routingService.forget(sessionId);
-  const donation = getDb().prepare('SELECT is_simulated FROM donations WHERE id = ?').get(s.donation_id) as Row | undefined;
+  const donation = getDb().prepare('SELECT is_simulated FROM rescuerelay_donations WHERE id = ?').get(s.donation_id) as Row | undefined;
   logActivity({ donationId: s.donation_id, type: 'tracking.ended', actor: 'RescueRelay system', simulated: !!donation?.is_simulated,
     message: `Location sharing ended: ${reason}.`, data: { pickupId: s.pickup_id, sessionId } });
   publish(sessionId);
 }
 const closeWhere = (where: string, arg: number, reason: string) => {
-  for (const r of getDb().prepare(`SELECT id FROM tracking_sessions WHERE ${where} AND status IN ('created','active','paused','stopped')`).all(arg) as Row[]) closeSession(r.id, reason);
+  for (const r of getDb().prepare(`SELECT id FROM rescuerelay_tracking_sessions WHERE ${where} AND status IN ('created','active','paused','stopped')`).all(arg) as Row[]) closeSession(r.id, reason);
 };
 export const closeForPickup = (pickupId: number, reason: string) => closeWhere('pickup_id = ?', pickupId, reason);
 export const closeForDonation = (donationId: number, reason: string) => closeWhere('donation_id = ?', donationId, reason);
@@ -246,9 +245,9 @@ export const closeForDonation = (donationId: number, reason: string) => closeWhe
 export function sweepTracking(): { expired: number; purgedPositions: number } {
   const now = iso(), db = getDb();
   let expired = 0;
-  for (const r of db.prepare(`SELECT id FROM tracking_sessions WHERE status IN ('created','active','paused','stopped') AND expires_at <= ?`).all(now) as Row[]) { closeSession(r.id, 'Pickup link expired', 'expired'); expired++; }
+  for (const r of db.prepare(`SELECT id FROM rescuerelay_tracking_sessions WHERE status IN ('created','active','paused','stopped') AND expires_at <= ?`).all(now) as Row[]) { closeSession(r.id, 'Pickup link expired', 'expired'); expired++; }
   const cutoff = iso(trackingClock.now() - config.tracking.retentionMinutesAfterClose * 60_000);
-  const purged = db.prepare(`DELETE FROM tracking_positions WHERE session_id IN (SELECT id FROM tracking_sessions WHERE status IN ('closed','expired') AND closed_at <= ?)`).run(cutoff).changes;
+  const purged = db.prepare(`DELETE FROM rescuerelay_tracking_positions WHERE session_id IN (SELECT id FROM rescuerelay_tracking_sessions WHERE status IN ('closed','expired') AND closed_at <= ?)`).run(cutoff).changes;
   return { expired, purgedPositions: purged };
 }
 
@@ -259,7 +258,7 @@ function onRescueEvent(ev: RescueEvent) {
     switch (ev.type) {
       case 'pickup.handover_completed': if (d.pickupId) closeForPickup(d.pickupId, 'Handover confirmed'); break;
       case 'pickup.cancelled': case 'reservation.released': case 'reservation.expired': {
-        const p = d.reservationId ? getDb().prepare('SELECT id FROM pickups WHERE reservation_id = ?').get(d.reservationId) as Row | undefined : undefined;
+        const p = d.reservationId ? getDb().prepare('SELECT id FROM rescuerelay_pickups WHERE reservation_id = ?').get(d.reservationId) as Row | undefined : undefined;
         if (p) closeForPickup(p.id, ev.type === 'pickup.cancelled' ? 'Pickup cancelled' : ev.type === 'reservation.expired' ? 'Reservation expired' : 'Reservation released');
         break;
       }
@@ -282,7 +281,7 @@ export function canViewPickup(viewer: Viewer, p: { restaurant_id: number; organi
 export function trackView(sessionId: number): TrackingUpdate | null {
   const s = sessionRow(sessionId); if (!s) return null;
   const p = pickupRow(s.pickup_id);
-  const rows = getDb().prepare('SELECT * FROM tracking_positions WHERE session_id = ? ORDER BY id').all(sessionId) as Row[];
+  const rows = getDb().prepare('SELECT * FROM rescuerelay_tracking_positions WHERE session_id = ? ORDER BY id').all(sessionId) as Row[];
   const last = rows[rows.length - 1];
   const position: TrackPosition | null = last ? { lat: last.lat, lon: last.lon, accuracyM: last.accuracy_m, heading: last.heading, speedMps: last.speed_mps, recordedAt: last.recorded_at, receivedAt: last.received_at, source: last.source } : null;
   const ended = ['closed', 'expired'].includes(s.status);
@@ -303,9 +302,9 @@ function publish(sessionId: number) { const u = trackView(sessionId); if (u) tra
 
 /** Latest session per pickup of a donation, filtered to what the viewer may see. */
 export function tracksForDonation(donationId: number, viewer: Viewer): VehicleTrack[] {
-  const d = getDb().prepare('SELECT restaurant_id FROM donations WHERE id = ?').get(donationId) as Row | undefined;
+  const d = getDb().prepare('SELECT restaurant_id FROM rescuerelay_donations WHERE id = ?').get(donationId) as Row | undefined;
   if (!d) throw notFound('Donation');
-  const rows = getDb().prepare(`SELECT s.id, s.organization_id FROM tracking_sessions s WHERE s.donation_id = ? AND s.id = (SELECT MAX(id) FROM tracking_sessions WHERE pickup_id = s.pickup_id)`).all(donationId) as Row[];
+  const rows = getDb().prepare(`SELECT s.id, s.organization_id FROM rescuerelay_tracking_sessions s WHERE s.donation_id = ? AND s.id = (SELECT MAX(id) FROM rescuerelay_tracking_sessions WHERE pickup_id = s.pickup_id)`).all(donationId) as Row[];
   const visible = rows.filter((r) => canViewPickup(viewer, { restaurant_id: d.restaurant_id, organization_id: r.organization_id }));
   if (rows.length && !visible.length && viewer.role !== 'admin' && !(viewer.role === 'restaurant' && viewer.restaurantId === d.restaurant_id)) throw forbidden('You are not part of this pickup.');
   return visible.map((r) => trackView(r.id)!.track);
@@ -314,14 +313,14 @@ export function tracksForDonation(donationId: number, viewer: Viewer): VehicleTr
 export function trackForPickup(pickupId: number, viewer: Viewer): VehicleTrack | null {
   const p = pickupRow(pickupId);
   if (!canViewPickup(viewer, p as { restaurant_id: number; organization_id: number })) throw forbidden('Only the restaurant, the assigned organization and administrators can see this pickup’s location.');
-  const s = getDb().prepare('SELECT id FROM tracking_sessions WHERE pickup_id = ? ORDER BY id DESC LIMIT 1').get(pickupId) as Row | undefined;
+  const s = getDb().prepare('SELECT id FROM rescuerelay_tracking_sessions WHERE pickup_id = ? ORDER BY id DESC LIMIT 1').get(pickupId) as Row | undefined;
   return s ? trackView(s.id)!.track : null;
 }
 
 /** Collector-facing view: details of their own pickup, including the handover code they show the restaurant. */
 export function collectorView(ctx: CollectorContext) {
   const p = ctx.pickup, s = sessionRow(ctx.session.id);
-  const items = getDb().prepare('SELECT name, quantity, unit, storage_method, allergen_status, allergens FROM donation_items WHERE donation_id = ?').all(p.donation_id) as Row[];
+  const items = getDb().prepare('SELECT name, quantity, unit, storage_method, allergen_status, allergens FROM rescuerelay_donation_items WHERE donation_id = ?').all(p.donation_id) as Row[];
   return {
     sessionId: s.id, sessionStatus: s.status as SessionStatus, consentAt: s.consent_at, simulated: !!s.simulated, expiresAt: s.expires_at,
     pickup: { id: p.id, status: p.status, quantity: p.quantity, unit: p.tracking_unit, confirmationCode: p.confirmation_code, estimatedPickupAt: p.estimated_pickup_at },

@@ -1,4 +1,5 @@
-import { openDb, setDb, getDb } from '../server/db/connection';
+import { getDb } from '../server/db/connection';
+import { clearDatabase } from '../server/db/reset';
 import { seedDatabase } from '../server/db/seed';
 import { setClock } from '../server/services/clock';
 import type { DonationInput } from '../server/schemas';
@@ -7,15 +8,14 @@ import type { Row } from '../server/services/types';
 /** Tue 2025-01-14 23:02 America/New_York */
 export const LATE_NIGHT = '2025-01-15T04:02:00.000Z';
 
-export function freshDb(clock: string | null = LATE_NIGHT) {
-  const db = openDb(':memory:');
-  setDb(db);
-  seedDatabase(db);
-  if (clock) setClock({ mode: 'demo', time: clock, frozen: true });
-  return db;
+export async function freshDb(clock: string | null = LATE_NIGHT) {
+  await clearDatabase();
+  await seedDatabase();
+  if (clock) await setClock({ mode: 'demo', time: clock, frozen: true });
+  return getDb();
 }
-export const restaurantId = (name = 'Maple Street Kitchen') => (getDb().prepare('SELECT id FROM restaurants WHERE name = ?').get(name) as Row).id as number;
-export const orgId = (name: string) => (getDb().prepare('SELECT id FROM organizations WHERE name LIKE ?').get(`%${name}%`) as Row).id as number;
+export const restaurantId = (name = 'Maple Street Kitchen') => (getDb().prepare('SELECT id FROM rescuerelay_restaurants WHERE name = ?').get(name) as Row).id as number;
+export const orgId = (name: string) => (getDb().prepare('SELECT id FROM rescuerelay_organizations WHERE name LIKE ?').get(`%${name}%`) as Row).id as number;
 export const minutesAfter = (iso: string, m: number) => new Date(new Date(iso).getTime() + m * 60_000).toISOString();
 
 export function donationInput(over: Partial<DonationInput> = {}, itemOver: Record<string, unknown> = {}): DonationInput {

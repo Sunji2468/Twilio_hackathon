@@ -22,10 +22,10 @@ export function orgToDto(o: Row, opts: { includeContact: boolean }, windows: Row
 
 function load(where = '', args: unknown[] = []) {
   const db = getDb();
-  const orgs = db.prepare(`SELECT * FROM organizations ${where} ORDER BY name`).all(...args) as Row[];
-  const windows = db.prepare('SELECT * FROM organization_availability ORDER BY day_of_week, open_minute').all() as Row[];
-  const prefs = db.prepare('SELECT * FROM organization_food_preferences').all() as Row[];
-  const committed = db.prepare(`SELECT organization_id id, SUM(quantity) q FROM reservations WHERE status IN ('reserved','confirmed') GROUP BY organization_id`).all() as Row[];
+  const orgs = db.prepare(`SELECT * FROM rescuerelay_organizations ${where} ORDER BY name`).all(...args) as Row[];
+  const windows = db.prepare('SELECT * FROM rescuerelay_organization_availability ORDER BY day_of_week, open_minute').all() as Row[];
+  const prefs = db.prepare('SELECT * FROM rescuerelay_organization_food_preferences').all() as Row[];
+  const committed = db.prepare(`SELECT organization_id id, SUM(quantity) q FROM rescuerelay_reservations WHERE status IN ('reserved','confirmed') GROUP BY organization_id`).all() as Row[];
   return { orgs, windows, prefs, committed };
 }
 
@@ -58,9 +58,9 @@ export interface OrgSettingsPatch {
 export function updateOrganization(id: number, p: OrgSettingsPatch): void {
   tx(() => {
     const db = getDb();
-    if (!db.prepare('SELECT 1 FROM organizations WHERE id = ?').get(id)) throw notFound('Organization');
+    if (!db.prepare('SELECT 1 FROM rescuerelay_organizations WHERE id = ?').get(id)) throw notFound('Organization');
     const b = (v: boolean | undefined) => (v === undefined ? null : v ? 1 : 0);
-    db.prepare(`UPDATE organizations SET after_hours=COALESCE(?,after_hours), auto_call_consent=COALESCE(?,auto_call_consent), contact_consent=COALESCE(?,contact_consent),
+    db.prepare(`UPDATE rescuerelay_organizations SET after_hours=COALESCE(?,after_hours), auto_call_consent=COALESCE(?,auto_call_consent), contact_consent=COALESCE(?,contact_consent),
       max_capacity=COALESCE(?,max_capacity), current_need=COALESCE(?,current_need), max_radius_miles=COALESCE(?,max_radius_miles), transport=COALESCE(?,transport),
       storage_refrigerated=COALESCE(?,storage_refrigerated), storage_freezer=COALESCE(?,storage_freezer), storage_hot_holding=COALESCE(?,storage_hot_holding), storage_dry=COALESCE(?,storage_dry),
       requires_allergen_info=COALESCE(?,requires_allergen_info), currently_available=COALESCE(?,currently_available), response_minutes=COALESCE(?,response_minutes),
@@ -69,14 +69,14 @@ export function updateOrganization(id: number, p: OrgSettingsPatch): void {
       b(p.storage?.refrigerated), b(p.storage?.freezer), b(p.storage?.hotHolding), b(p.storage?.dry), b(p.requiresAllergenInfo), b(p.currentlyAvailable), p.responseMinutes ?? null,
       p.contactName ?? null, p.phone ?? null, p.email ?? null, id);
     if (p.categories) {
-      db.prepare('DELETE FROM organization_food_preferences WHERE organization_id = ?').run(id);
-      const ins = db.prepare('INSERT INTO organization_food_preferences (organization_id, category) VALUES (?,?)');
+      db.prepare('DELETE FROM rescuerelay_organization_food_preferences WHERE organization_id = ?').run(id);
+      const ins = db.prepare('INSERT INTO rescuerelay_organization_food_preferences (organization_id, category) VALUES (?,?)');
       for (const c of new Set(p.categories)) ins.run(id, c);
     }
     if (p.hours) {
       for (const h of p.hours) if (h.openMinute < 0 || h.openMinute > 1439 || h.closeMinute < 0 || h.closeMinute > 1440) throw badRequest('INVALID_HOURS', 'Hours must be within 0-1440 minutes.');
-      db.prepare('DELETE FROM organization_availability WHERE organization_id = ?').run(id);
-      const ins = db.prepare('INSERT INTO organization_availability (organization_id, day_of_week, open_minute, close_minute) VALUES (?,?,?,?)');
+      db.prepare('DELETE FROM rescuerelay_organization_availability WHERE organization_id = ?').run(id);
+      const ins = db.prepare('INSERT INTO rescuerelay_organization_availability (organization_id, day_of_week, open_minute, close_minute) VALUES (?,?,?,?)');
       for (const h of p.hours) ins.run(id, h.dayOfWeek, h.openMinute, h.closeMinute);
     }
   });
@@ -84,9 +84,9 @@ export function updateOrganization(id: number, p: OrgSettingsPatch): void {
 
 export function setVerification(id: number, status: 'pending' | 'verified' | 'rejected', actorLabel: string): void {
   tx(() => {
-    const o = getDb().prepare('SELECT name FROM organizations WHERE id = ?').get(id) as Row | undefined;
+    const o = getDb().prepare('SELECT name FROM rescuerelay_organizations WHERE id = ?').get(id) as Row | undefined;
     if (!o) throw notFound('Organization');
-    getDb().prepare('UPDATE organizations SET verification_status = ? WHERE id = ?').run(status, id);
+    getDb().prepare('UPDATE rescuerelay_organizations SET verification_status = ? WHERE id = ?').run(status, id);
     logActivity({ donationId: null, type: 'organization.verified', actor: actorLabel, simulated: true, message: `${o.name} verification set to ${status}.`, data: { organizationId: id, status } });
   });
 }

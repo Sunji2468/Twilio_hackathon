@@ -1,6 +1,12 @@
 export const config = {
   port: Number(process.env.PORT ?? 3001),
-  databasePath: process.env.DATABASE_PATH ?? './data/rescuerelay.db',
+  /** PostgreSQL. DATABASE_URL may be a pooler; the schema is always rescuerelay (shared database, see prisma/schema.prisma). */
+  database: {
+    url: process.env.DATABASE_URL ?? '',
+    schema: 'rescuerelay',
+    caCertPath: process.env.DATABASE_CA_CERT_PATH ?? '',
+    maxConnections: Number(process.env.DATABASE_MAX_CONNECTIONS ?? 10),
+  },
   timezone: process.env.APP_TIMEZONE ?? 'America/New_York',
   voiceApiToken: process.env.VOICE_API_TOKEN ?? '',
   matching: {

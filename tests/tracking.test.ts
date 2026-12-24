@@ -21,8 +21,8 @@ const app = createApp();
 let now = Date.parse('2025-01-15T04:05:00.000Z');
 const realNow = trackingClock.now;
 const tick = (ms: number) => { now += ms; };
-const userFor = (col: 'restaurant_id' | 'organization_id', id: number) => String((getDb().prepare(`SELECT id FROM users WHERE ${col} = ?`).get(id) as Row).id);
-const admin = () => String((getDb().prepare(`SELECT id FROM users WHERE role='admin'`).get() as Row).id);
+const userFor = (col: 'restaurant_id' | 'organization_id', id: number) => String((getDb().prepare(`SELECT id FROM rescuerelay_users WHERE ${col} = ?`).get(id) as Row).id);
+const admin = () => String((getDb().prepare(`SELECT id FROM rescuerelay_users WHERE role='admin'`).get() as Row).id);
 const one = (sql: string, ...a: unknown[]) => getDb().prepare(sql).get(...a) as Row;
 let n = 0; const eid = () => `trk-${++n}-${Math.random().toString(16).slice(2)}`;
 
@@ -55,7 +55,7 @@ describe('pickup links', () => {
     const l = await link(p.pickupId, p.orgId);
     expect(l.token).toMatch(/^rrp_[A-Za-z0-9_-]{43}$/);
     expect(l.path).toBe(`/collect#${l.token}`);
-    const row = one('SELECT * FROM tracking_sessions WHERE id = ?', l.sessionId);
+    const row = one('SELECT * FROM rescuerelay_tracking_sessions WHERE id = ?', l.sessionId);
     expect(row.token_hash).toBe(hashToken(l.token));
     expect(JSON.stringify(row)).not.toContain(l.token);
     await request(app).post(`/api/pickups/${p.pickupId}/tracking-link`).set('x-demo-user', admin()).expect(201);
@@ -72,7 +72,7 @@ describe('pickup links', () => {
     const again = await request(app).post('/api/voice/pickups/link').send({ eventId: e, pickupId: p.pickupId }).expect(200);
     expect(first.body.token).toMatch(/^rrp_/); expect(first.body.delivery).toBe('not_sent');
     expect(again.body).toMatchObject({ duplicate: true, sessionId: first.body.sessionId, token: null });
-    expect(JSON.stringify(one('SELECT result FROM processed_events WHERE event_id = ?', e))).not.toContain(first.body.token);
+    expect(JSON.stringify(one('SELECT result FROM rescuerelay_processed_events WHERE event_id = ?', e))).not.toContain(first.body.token);
   });
 });
 
@@ -97,7 +97,7 @@ describe('collector authentication', () => {
     tick(config.tracking.linkTtlMinutes * 60_000 + 1);
     const r = await collector(l.token).get('/session').expect(401);
     expect(r.body.error.code).toBe('TOKEN_EXPIRED');
-    expect(one('SELECT status FROM tracking_sessions WHERE id = ?', l.sessionId).status).toBe('expired');
+    expect(one('SELECT status FROM rescuerelay_tracking_sessions WHERE id = ?', l.sessionId).status).toBe('expired');
   });
   it('a token only ever reaches its own pickup (multiple simultaneous pickups)', async () => {
     const a = confirmedPickup('Night Outreach', 25), b = confirmedPickup('Helping Hands', 20, a.donationId);
@@ -169,7 +169,7 @@ describe('consent and positions', () => {
     const p = confirmedPickup('Night Outreach', 25), l = await link(p.pickupId, p.orgId), c = collector(l.token);
     await c.post('/start', { consent: true }).expect(200);
     for (let i = 0; i < config.tracking.maxTrailPoints + 8; i++) { await c.post('/positions', fix(35.2 + i / 1e4)).expect(202); tick(config.tracking.minServerIntervalMs); }
-    expect(one('SELECT COUNT(*) c FROM tracking_positions WHERE session_id = ?', l.sessionId).c).toBe(config.tracking.maxTrailPoints);
+    expect(one('SELECT COUNT(*) c FROM rescuerelay_tracking_positions WHERE session_id = ?', l.sessionId).c).toBe(config.tracking.maxTrailPoints);
   });
   it('stops accepting positions when paused or stopped, and resumes on request', async () => {
     const p = confirmedPickup('Night Outreach', 25), l = await link(p.pickupId, p.orgId), c = collector(l.token);
@@ -194,7 +194,7 @@ describe('viewing location', () => {
   it('never puts coordinates on the public activity stream', async () => {
     const p = confirmedPickup('Night Outreach', 25), l = await link(p.pickupId, p.orgId), c = collector(l.token);
     await c.post('/start', { consent: true }).expect(200); await c.post('/positions', fix(35.2179123, -80.8436456)).expect(202);
-    const logs = JSON.stringify(getDb().prepare('SELECT * FROM activity_logs').all());
+    const logs = JSON.stringify(getDb().prepare('SELECT * FROM rescuerelay_activity_logs').all());
     expect(logs).not.toContain('35.2179123'); expect(logs).not.toContain('-80.8436456');
     expect(logs).toContain('tracking.started');
   });
@@ -243,38 +243,38 @@ describe('automatic termination and retention', () => {
     await c.post('/collected').expect(200);
     tick(3000); await c.post('/positions', fix()).expect(202); // still collecting until handover is confirmed
     await request(app).post(`/api/pickups/${p.pickupId}/handover`).set('x-demo-user', userFor('restaurant_id', restaurantId())).send({ code: p.code }).expect(200);
-    expect(one('SELECT status, close_reason FROM tracking_sessions WHERE id = ?', l.sessionId)).toMatchObject({ status: 'closed', close_reason: 'Handover confirmed' });
+    expect(one('SELECT status, close_reason FROM rescuerelay_tracking_sessions WHERE id = ?', l.sessionId)).toMatchObject({ status: 'closed', close_reason: 'Handover confirmed' });
     tick(3000);
     expect((await c.post('/positions', fix())).status).toBe(410);
     expect((await request(app).get(`/api/pickups/${p.pickupId}/tracking`).set('x-demo-user', admin())).body.track.position).toBeNull();
-    expect(one('SELECT COUNT(*) c FROM tracking_positions WHERE session_id = ?', l.sessionId).c).toBeGreaterThan(0);
+    expect(one('SELECT COUNT(*) c FROM rescuerelay_tracking_positions WHERE session_id = ?', l.sessionId).c).toBeGreaterThan(0);
     tick(config.tracking.retentionMinutesAfterClose * 60_000 + 1); sweep();
-    expect(one('SELECT COUNT(*) c FROM tracking_positions WHERE session_id = ?', l.sessionId).c).toBe(0);
+    expect(one('SELECT COUNT(*) c FROM rescuerelay_tracking_positions WHERE session_id = ?', l.sessionId).c).toBe(0);
   });
   it('arrival nearby is not treated as collection; handover still needs the restaurant', async () => {
     const { p, c } = await liveSession();
     await c.post('/arrived').expect(200);
-    expect(one('SELECT status FROM pickups WHERE id = ?', p.pickupId).status).toBe('arrived');
-    expect(one(`SELECT COALESCE(SUM(collected_quantity),0) q FROM reservations WHERE donation_id = ?`, p.donationId).q).toBe(0);
+    expect(one('SELECT status FROM rescuerelay_pickups WHERE id = ?', p.pickupId).status).toBe('arrived');
+    expect(one(`SELECT COALESCE(SUM(collected_quantity),0) q FROM rescuerelay_reservations WHERE donation_id = ?`, p.donationId).q).toBe(0);
   });
   it('ends when the collector cancels, and reopens the food for others', async () => {
     const { p, l, c } = await liveSession();
     await c.post('/cancel', { reason: 'Van broke down' }).expect(200);
-    expect(one('SELECT status FROM tracking_sessions WHERE id = ?', l.sessionId).status).toBe('closed');
-    expect(one('SELECT status FROM pickups WHERE id = ?', p.pickupId).status).toBe('cancelled');
+    expect(one('SELECT status FROM rescuerelay_tracking_sessions WHERE id = ?', l.sessionId).status).toBe('closed');
+    expect(one('SELECT status FROM rescuerelay_pickups WHERE id = ?', p.pickupId).status).toBe('cancelled');
     expect((await c.get('/session')).status).toBe(410);
   });
   it('ends when the donation is cancelled or expires', async () => {
     const a = await liveSession();
     cancelDonation(a.p.donationId, 'Closed early', 'Restaurant');
-    expect(one('SELECT status FROM tracking_sessions WHERE id = ?', a.l.sessionId).status).toBe('closed');
+    expect(one('SELECT status FROM rescuerelay_tracking_sessions WHERE id = ?', a.l.sessionId).status).toBe('closed');
     const b = await liveSession('Helping Hands', 20);
     advanceClock(70); sweep();
-    expect(one('SELECT status FROM tracking_sessions WHERE id = ?', b.l.sessionId).status).toBe('closed');
+    expect(one('SELECT status FROM rescuerelay_tracking_sessions WHERE id = ?', b.l.sessionId).status).toBe('closed');
   });
   it('records a delay as the stated ETA without inventing a route', async () => {
     const { p, c } = await liveSession();
-    const before = one('SELECT estimated_pickup_at e FROM pickups WHERE id = ?', p.pickupId).e;
+    const before = one('SELECT estimated_pickup_at e FROM rescuerelay_pickups WHERE id = ?', p.pickupId).e;
     const r = await c.post('/delay', { minutes: 10, note: 'Traffic on Central' }).expect(200);
     expect(Date.parse(r.body.statedEta)).toBeGreaterThan(Date.parse(before));
     await c.post('/delay', { minutes: 0 }).expect(400);
@@ -282,7 +282,7 @@ describe('automatic termination and retention', () => {
   it('existing pickup workflow is unchanged when no tracking is used', () => {
     const p = confirmedPickup('Night Outreach', 25);
     for (const s of ['en_route', 'arrived', 'food_collected'] as const) updatePickupStatus(p.pickupId, s, SYSTEM);
-    expect(one('SELECT COUNT(*) c FROM tracking_sessions').c).toBe(0);
+    expect(one('SELECT COUNT(*) c FROM rescuerelay_tracking_sessions').c).toBe(0);
   });
 });
 

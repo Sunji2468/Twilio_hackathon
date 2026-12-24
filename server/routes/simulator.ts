@@ -35,7 +35,7 @@ simulatorRouter.post('/late-night-scenario', wrap((_req, res) => {
   const t = lateNight();
   setClock({ mode: 'demo', time: t.toISOString(), frozen: true });
   logActivity({ donationId: null, type: 'clock.changed', actor: 'Simulator', simulated: true, message: 'Demo clock set to 11:02 PM (frozen).', data: { now: t.toISOString() } });
-  const rest = db.prepare(`SELECT * FROM restaurants WHERE name = 'Maple Street Kitchen'`).get() as Row;
+  const rest = db.prepare(`SELECT * FROM rescuerelay_restaurants WHERE name = 'Maple Street Kitchen'`).get() as Row;
   const prepared = new Date(t.getTime() - 60 * 60_000).toISOString();
   const call = receiveIncomingCall({ eventId: eid(), callerNumber: rest.phone, restaurantId: rest.id, simulated: true });
   const donation = createDonationFromCall({

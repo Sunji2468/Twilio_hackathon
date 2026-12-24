@@ -1,0 +1,422 @@
+// RescueRelay database schema (PostgreSQL).
+//
+// The database is SHARED with other projects. Every table lives in the `rescuerelay` Postgres schema
+// (set by `?schema=rescuerelay` in the connection URL) and is named with the `rescuerelay_` prefix.
+// Only `prisma migrate deploy` may run against hosted databases (see scripts/guard-db.ts).
+//
+// Legacy tables keep the column types they had under SQLite on purpose, so the existing business logic
+// and its tests behave identically after the migration: timestamps are ISO-8601 text, flags are 0/1
+// integers, JSON payloads are text. New tables (account_phones, voice_rate) use native types.
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../server/generated/prisma"
+  runtime             = "nodejs"
+  moduleFormat        = "esm"
+  generatedFileExtension = "ts"
+  importFileExtension = ""
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Setting {
+  key   String @id
+  value String
+
+  @@map("rescuerelay_settings")
+}
+
+model User {
+  id             Int           @id @default(autoincrement())
+  name           String
+  email          String        @unique
+  role           String
+  restaurantId   Int?          @map("restaurant_id")
+  organizationId Int?          @map("organization_id")
+  createdAt      String        @map("created_at")
+  restaurant     Restaurant?   @relation(fields: [restaurantId], references: [id])
+  organization   Organization? @relation(fields: [organizationId], references: [id])
+
+  @@map("rescuerelay_users")
+}
+
+model Restaurant {
+  id                 Int            @id @default(autoincrement())
+  name               String
+  contactName        String         @map("contact_name")
+  phone              String
+  email              String?
+  address            String
+  lat                Float
+  lon                Float
+  active             Int            @default(1)
+  createdAt          String         @map("created_at")
+  verificationStatus String         @default("pending") @map("verification_status")
+  geocodeStatus      String         @default("ok") @map("geocode_status")
+  isSandbox          Int            @default(0) @map("is_sandbox")
+  users              User[]
+  donations          Donation[]
+  voiceCalls         VoiceCall[]
+  notifications      Notification[]
+  phones             AccountPhone[]
+
+  @@map("rescuerelay_restaurants")
+}
+
+model Organization {
+  id                   Int                      @id @default(autoincrement())
+  name                 String
+  orgType              String                   @map("org_type")
+  address              String
+  lat                  Float
+  lon                  Float
+  contactName          String                   @map("contact_name")
+  phone                String
+  email                String?
+  verificationStatus   String                   @default("pending") @map("verification_status")
+  afterHours           Int                      @default(0) @map("after_hours")
+  autoCallConsent      Int                      @default(0) @map("auto_call_consent")
+  contactConsent       Int                      @default(0) @map("contact_consent")
+  maxCapacity          Int                      @default(0) @map("max_capacity")
+  currentNeed          Int                      @default(50) @map("current_need")
+  maxRadiusMiles       Float                    @default(10) @map("max_radius_miles")
+  transport            String                   @default("none")
+  storageRefrigerated  Int                      @default(0) @map("storage_refrigerated")
+  storageFreezer       Int                      @default(0) @map("storage_freezer")
+  storageHotHolding    Int                      @default(0) @map("storage_hot_holding")
+  storageDry           Int                      @default(1) @map("storage_dry")
+  requiresAllergenInfo Int                      @default(0) @map("requires_allergen_info")
+  currentlyAvailable   Int                      @default(1) @map("currently_available")
+  responseMinutes      Int                      @default(15) @map("response_minutes")
+  simBehavior          String                   @default("accept") @map("sim_behavior")
+  simAcceptQuantity    Int                      @default(20) @map("sim_accept_quantity")
+  createdAt            String                   @map("created_at")
+  geocodeStatus        String                   @default("ok") @map("geocode_status")
+  isSandbox            Int                      @default(0) @map("is_sandbox")
+  users                User[]
+  availability         OrganizationAvailability[]
+  foodPreferences      OrganizationFoodPreference[]
+  voiceCalls           VoiceCall[]
+  matches              DonationMatch[]
+  reservations         Reservation[]
+  pickups              Pickup[]
+  notifications        Notification[]
+  trackingSessions     TrackingSession[]
+  phones               AccountPhone[]
+
+  @@map("rescuerelay_organizations")
+}
+
+model OrganizationAvailability {
+  id             Int          @id @default(autoincrement())
+  organizationId Int          @map("organization_id")
+  dayOfWeek      Int          @map("day_of_week")
+  openMinute     Int          @map("open_minute")
+  closeMinute    Int          @map("close_minute")
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId], map: "rescuerelay_idx_availability_org")
+  @@map("rescuerelay_organization_availability")
+}
+
+model OrganizationFoodPreference {
+  organizationId Int          @map("organization_id")
+  category       String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@id([organizationId, category])
+  @@map("rescuerelay_organization_food_preferences")
+}
+
+model AccountPhone {
+  id             Int           @id @default(autoincrement())
+  restaurantId   Int?          @map("restaurant_id")
+  organizationId Int?          @map("organization_id")
+  e164           String        @unique
+  label          String        @default("")
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  restaurant     Restaurant?   @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([restaurantId], map: "rescuerelay_idx_phones_restaurant")
+  @@index([organizationId], map: "rescuerelay_idx_phones_organization")
+  @@map("rescuerelay_account_phones")
+}
+
+model VoiceRate {
+  key         String
+  windowStart DateTime @map("window_start") @db.Timestamptz(3)
+  count       Int      @default(0)
+
+  @@id([key, windowStart])
+  @@map("rescuerelay_voice_rate")
+}
+
+model VoiceCall {
+  id                Int             @id @default(autoincrement())
+  externalCallId    String?         @unique @map("external_call_id")
+  donationId        Int?            @map("donation_id")
+  direction         String
+  partyType         String          @map("party_type")
+  restaurantId      Int?            @map("restaurant_id")
+  organizationId    Int?            @map("organization_id")
+  partyName         String          @map("party_name")
+  status            String
+  startedAt         String          @map("started_at")
+  endedAt           String?         @map("ended_at")
+  summary           String?
+  structuredResponse String?        @map("structured_response")
+  acceptedQuantity  Int?            @map("accepted_quantity")
+  estimatedPickupAt String?         @map("estimated_pickup_at")
+  failureReason     String?         @map("failure_reason")
+  isSimulated       Int             @default(1) @map("is_simulated")
+  provider          String          @default("mock")
+  callerE164        String?         @map("caller_e164")
+  accountType       String?         @map("account_type")
+  accountId         Int?            @map("account_id")
+  donation          Donation?       @relation("CallDonation", fields: [donationId], references: [id])
+  restaurant        Restaurant?     @relation(fields: [restaurantId], references: [id])
+  organization      Organization?   @relation(fields: [organizationId], references: [id])
+  createdDonations  Donation[]      @relation("DonationCall")
+  events            CallEvent[]
+  lastCallMatches   DonationMatch[]
+
+  @@index([donationId], map: "rescuerelay_idx_calls_donation")
+  @@map("rescuerelay_voice_calls")
+}
+
+model Donation {
+  id                Int               @id @default(autoincrement())
+  ref               String?           @unique
+  restaurantId      Int               @map("restaurant_id")
+  contactName       String            @map("contact_name")
+  contactPhone      String            @map("contact_phone")
+  pickupAddress     String            @map("pickup_address")
+  lat               Float
+  lon               Float
+  source            String
+  sourceEventId     String?           @unique @map("source_event_id")
+  callId            Int?              @map("call_id")
+  status            String
+  trackingUnit      String            @default("meals") @map("tracking_unit")
+  totalQuantity     Int               @map("total_quantity")
+  pickupDeadline    String            @map("pickup_deadline")
+  pickupWindowStart String?           @map("pickup_window_start")
+  specialHandling   String?           @map("special_handling")
+  pickupInstructions String?          @map("pickup_instructions")
+  notes             String?
+  reviewReasons     String            @default("[]") @map("review_reasons")
+  warnings          String            @default("[]")
+  unmatchedReason   String?           @map("unmatched_reason")
+  cancelReason      String?           @map("cancel_reason")
+  searchRadiusMiles Float             @default(5) @map("search_radius_miles")
+  isSimulated       Int               @default(0) @map("is_simulated")
+  isSandbox         Int               @default(0) @map("is_sandbox")
+  firstMatchAt      String?           @map("first_match_at")
+  completedAt       String?           @map("completed_at")
+  createdAt         String            @map("created_at")
+  updatedAt         String            @map("updated_at")
+  restaurant        Restaurant        @relation(fields: [restaurantId], references: [id])
+  call              VoiceCall?        @relation("DonationCall", fields: [callId], references: [id])
+  calls             VoiceCall[]       @relation("CallDonation")
+  items             DonationItem[]
+  matches           DonationMatch[]
+  reservations      Reservation[]
+  pickups           Pickup[]
+  activity          ActivityLog[]
+  notifications     Notification[]
+  trackingSessions  TrackingSession[]
+
+  @@index([status], map: "rescuerelay_idx_donations_status")
+  @@index([restaurantId], map: "rescuerelay_idx_donations_restaurant")
+  @@map("rescuerelay_donations")
+}
+
+model DonationItem {
+  id              Int      @id @default(autoincrement())
+  donationId      Int      @map("donation_id")
+  name            String
+  description     String?
+  category        String
+  quantity        Float
+  unit            String
+  servings        Int?
+  packaging       String   @default("unknown")
+  preparedAt      String?  @map("prepared_at")
+  storageMethod   String   @default("unknown") @map("storage_method")
+  handlingHistory String?  @map("handling_history")
+  allergenStatus  String   @default("unknown") @map("allergen_status")
+  allergens       String   @default("[]")
+  donation        Donation @relation(fields: [donationId], references: [id], onDelete: Cascade)
+
+  @@index([donationId], map: "rescuerelay_idx_items_donation")
+  @@map("rescuerelay_donation_items")
+}
+
+model DonationMatch {
+  id                Int          @id @default(autoincrement())
+  donationId        Int          @map("donation_id")
+  organizationId    Int          @map("organization_id")
+  eligible          Int
+  rank              Int?
+  score             Int?
+  scoreBreakdown    String?      @map("score_breakdown")
+  distanceMiles     Float        @map("distance_miles")
+  estimatedArrival  String?      @map("estimated_arrival")
+  exclusionCodes    String       @default("[]") @map("exclusion_codes")
+  explanation       String
+  callStatus        String       @default("not_called") @map("call_status")
+  responseReason    String?      @map("response_reason")
+  acceptedQuantity  Int?         @map("accepted_quantity")
+  lastCallId        Int?         @map("last_call_id")
+  searchRadiusMiles Float        @map("search_radius_miles")
+  createdAt         String       @map("created_at")
+  updatedAt         String       @map("updated_at")
+  donation          Donation     @relation(fields: [donationId], references: [id], onDelete: Cascade)
+  organization      Organization @relation(fields: [organizationId], references: [id])
+  lastCall          VoiceCall?   @relation(fields: [lastCallId], references: [id])
+
+  @@unique([donationId, organizationId])
+  @@map("rescuerelay_donation_matches")
+}
+
+model Reservation {
+  id                Int          @id @default(autoincrement())
+  donationId        Int          @map("donation_id")
+  organizationId    Int          @map("organization_id")
+  quantity          Int
+  collectedQuantity Int?         @map("collected_quantity")
+  status            String
+  expiresAt         String?      @map("expires_at")
+  releaseReason     String?      @map("release_reason")
+  eventId           String?      @unique @map("event_id")
+  createdAt         String       @map("created_at")
+  updatedAt         String       @map("updated_at")
+  donation          Donation     @relation(fields: [donationId], references: [id], onDelete: Cascade)
+  organization      Organization @relation(fields: [organizationId], references: [id])
+  pickup            Pickup?
+
+  @@index([donationId, status], map: "rescuerelay_idx_res_donation")
+  @@index([organizationId, status], map: "rescuerelay_idx_res_org")
+  @@map("rescuerelay_reservations")
+}
+
+model Pickup {
+  id                  Int               @id @default(autoincrement())
+  reservationId       Int               @unique @map("reservation_id")
+  donationId          Int               @map("donation_id")
+  organizationId      Int               @map("organization_id")
+  status              String
+  confirmationCode    String            @unique @map("confirmation_code")
+  estimatedPickupAt   String?           @map("estimated_pickup_at")
+  pickupContact       String?           @map("pickup_contact")
+  cancelReason        String?           @map("cancel_reason")
+  handoverConfirmedAt String?           @map("handover_confirmed_at")
+  createdAt           String            @map("created_at")
+  updatedAt           String            @map("updated_at")
+  reservation         Reservation       @relation(fields: [reservationId], references: [id], onDelete: Cascade)
+  donation            Donation          @relation(fields: [donationId], references: [id], onDelete: Cascade)
+  organization        Organization      @relation(fields: [organizationId], references: [id])
+  trackingSessions    TrackingSession[]
+
+  @@map("rescuerelay_pickups")
+}
+
+model CallEvent {
+  id        Int       @id @default(autoincrement())
+  callId    Int       @map("call_id")
+  eventId   String?   @unique @map("event_id")
+  type      String
+  payload   String    @default("{}")
+  createdAt String    @map("created_at")
+  call      VoiceCall @relation(fields: [callId], references: [id], onDelete: Cascade)
+
+  @@map("rescuerelay_call_events")
+}
+
+model ProcessedEvent {
+  eventId   String @id @map("event_id")
+  operation String
+  result    String
+  createdAt String @map("created_at")
+
+  @@map("rescuerelay_processed_events")
+}
+
+model ActivityLog {
+  id          Int       @id @default(autoincrement())
+  donationId  Int?      @map("donation_id")
+  type        String
+  actor       String
+  message     String
+  data        String    @default("{}")
+  isSimulated Int       @default(0) @map("is_simulated")
+  createdAt   String    @map("created_at")
+  donation    Donation? @relation(fields: [donationId], references: [id], onDelete: Cascade)
+
+  @@index([donationId, id], map: "rescuerelay_idx_activity_donation")
+  @@map("rescuerelay_activity_logs")
+}
+
+model Notification {
+  id             Int           @id @default(autoincrement())
+  restaurantId   Int?          @map("restaurant_id")
+  organizationId Int?          @map("organization_id")
+  donationId     Int?          @map("donation_id")
+  title          String
+  body           String
+  read           Int           @default(0)
+  createdAt      String        @map("created_at")
+  restaurant     Restaurant?   @relation(fields: [restaurantId], references: [id])
+  organization   Organization? @relation(fields: [organizationId], references: [id])
+  donation       Donation?     @relation(fields: [donationId], references: [id], onDelete: Cascade)
+
+  @@map("rescuerelay_notifications")
+}
+
+model TrackingSession {
+  id             Int                @id @default(autoincrement())
+  pickupId       Int                @map("pickup_id")
+  donationId     Int                @map("donation_id")
+  organizationId Int                @map("organization_id")
+  tokenHash      String             @unique @map("token_hash")
+  status         String
+  simulated      Int                @default(0)
+  issuedBy       String             @map("issued_by")
+  consentAt      String?            @map("consent_at")
+  gpsState       String?            @map("gps_state")
+  startedAt      String?            @map("started_at")
+  lastPositionAt String?            @map("last_position_at")
+  closedAt       String?            @map("closed_at")
+  closeReason    String?            @map("close_reason")
+  expiresAt      String             @map("expires_at")
+  createdAt      String             @map("created_at")
+  updatedAt      String             @map("updated_at")
+  pickup         Pickup             @relation(fields: [pickupId], references: [id], onDelete: Cascade)
+  donation       Donation           @relation(fields: [donationId], references: [id], onDelete: Cascade)
+  organization   Organization       @relation(fields: [organizationId], references: [id])
+  positions      TrackingPosition[]
+
+  @@index([pickupId, status], map: "rescuerelay_idx_tracking_pickup")
+  @@index([donationId], map: "rescuerelay_idx_tracking_donation")
+  @@map("rescuerelay_tracking_sessions")
+}
+
+model TrackingPosition {
+  id         Int             @id @default(autoincrement())
+  sessionId  Int             @map("session_id")
+  lat        Float
+  lon        Float
+  accuracyM  Float           @map("accuracy_m")
+  heading    Float?
+  speedMps   Float?          @map("speed_mps")
+  recordedAt String          @map("recorded_at")
+  receivedAt String          @map("received_at")
+  source     String
+  session    TrackingSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId, id], map: "rescuerelay_idx_positions_session")
+  @@map("rescuerelay_tracking_positions")
+}

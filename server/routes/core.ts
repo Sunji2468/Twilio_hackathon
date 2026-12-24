@@ -25,7 +25,7 @@ const eid = () => crypto.randomUUID();
 
 // ---- Session / clock ----
 coreRouter.get('/session/users', wrap((_req, res) => {
-  const users = getDb().prepare('SELECT id, name, role, restaurant_id, organization_id FROM users ORDER BY role, id').all() as Row[];
+  const users = getDb().prepare('SELECT id, name, role, restaurant_id, organization_id FROM rescuerelay_users ORDER BY role, id').all() as Row[];
   res.json({ users: users.map((u) => ({ id: u.id, name: u.name, role: u.role, restaurantId: u.restaurant_id, organizationId: u.organization_id })) });
 }));
 coreRouter.get('/clock', wrap((_req, res) => res.json(getClock())));
@@ -61,11 +61,11 @@ coreRouter.get('/donations', wrap((req, res) => {
 }));
 
 function assertCanViewDonation(req: import('express').Request, id: number) {
-  const d = getDb().prepare('SELECT restaurant_id FROM donations WHERE id = ?').get(id) as Row | undefined;
+  const d = getDb().prepare('SELECT restaurant_id FROM rescuerelay_donations WHERE id = ?').get(id) as Row | undefined;
   if (!d) throw notFound('Donation');
   const v = req.viewer;
   if (v.role === 'restaurant' && v.restaurantId !== d.restaurant_id) throw forbidden('This donation belongs to another restaurant.');
-  if (v.role === 'organization' && !getDb().prepare('SELECT 1 FROM donation_matches WHERE donation_id = ? AND organization_id = ?').get(id, v.organizationId)) throw forbidden('This donation was not offered to your organization.');
+  if (v.role === 'organization' && !getDb().prepare('SELECT 1 FROM rescuerelay_donation_matches WHERE donation_id = ? AND organization_id = ?').get(id, v.organizationId)) throw forbidden('This donation was not offered to your organization.');
   if (v.role === 'public') throw forbidden('Choose a demo user to view donations.');
 }
 
@@ -105,7 +105,7 @@ coreRouter.post('/donations/:id/rematch', wrap((req, res) => {
 coreRouter.post('/donations/:id/contact-next', wrap(async (req, res) => {
   requireRole(req, 'admin');
   const id = idParam(req);
-  const next = getDb().prepare(`SELECT organization_id FROM donation_matches WHERE donation_id = ? AND eligible = 1 AND call_status = 'not_called' ORDER BY rank LIMIT 1`).get(id) as Row | undefined;
+  const next = getDb().prepare(`SELECT organization_id FROM rescuerelay_donation_matches WHERE donation_id = ? AND eligible = 1 AND call_status = 'not_called' ORDER BY rank LIMIT 1`).get(id) as Row | undefined;
   if (!next) throw new AppError(409, 'NO_CONTACTABLE_ORGANIZATION', 'There are no eligible organizations left to contact.');
   const r = await requestOutboundCall({ eventId: eid(), donationId: id, organizationId: next.organization_id });
   res.status(201).json(r.result);
@@ -114,7 +114,7 @@ coreRouter.post('/donations/:id/respond', wrap((req, res) => {
   requireRole(req, 'organization', 'admin');
   const id = idParam(req);
   const input = parse(OrgResponseSchema, { ...req.body, donationId: id, channel: 'dashboard', organizationId: req.viewer.role === 'organization' ? req.viewer.organizationId : req.body?.organizationId });
-  const org = getDb().prepare('SELECT name FROM organizations WHERE id = ?').get(input.organizationId) as Row | undefined;
+  const org = getDb().prepare('SELECT name FROM rescuerelay_organizations WHERE id = ?').get(input.organizationId) as Row | undefined;
   if (!org) throw notFound('Organization');
   const r = recordOrganizationResponse(input, org.name);
   res.status(r.duplicate ? 200 : 201).json({ duplicate: r.duplicate, ...r.result });

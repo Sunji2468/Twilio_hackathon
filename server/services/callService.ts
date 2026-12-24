@@ -15,13 +15,12 @@ export interface CallPatch {
 const ENDED = ['completed', 'no_answer', 'declined', 'failed', 'callback_requested'];
 
 export function createCall(c: NewCall): number {
-  const res = getDb().prepare(`INSERT INTO voice_calls (external_call_id, donation_id, direction, party_type, restaurant_id, organization_id, party_name, status, started_at, is_simulated, provider)
+  return getDb().prepare(`INSERT INTO rescuerelay_voice_calls (external_call_id, donation_id, direction, party_type, restaurant_id, organization_id, party_name, status, started_at, is_simulated, provider)
     VALUES (?,?,?,?,?,?,?,?,?,?,?)`).run(c.externalCallId ?? null, c.donationId ?? null, c.direction, c.partyType, c.restaurantId ?? null, c.organizationId ?? null, c.partyName, c.status, nowIso(), c.simulated ? 1 : 0, c.provider);
-  return Number(res.lastInsertRowid);
 }
 
 export function getCall(id: number): Row {
-  const c = getDb().prepare('SELECT * FROM voice_calls WHERE id = ?').get(id) as Row | undefined;
+  const c = getDb().prepare('SELECT * FROM rescuerelay_voice_calls WHERE id = ?').get(id) as Row | undefined;
   if (!c) throw notFound('Call');
   return c;
 }
@@ -31,13 +30,13 @@ export function updateCall(id: number, p: CallPatch, event?: { eventId?: string 
   const c = getCall(id);
   const t = nowIso();
   const status = p.status ?? c.status;
-  db.prepare(`UPDATE voice_calls SET status=?, summary=COALESCE(?, summary), structured_response=COALESCE(?, structured_response),
+  db.prepare(`UPDATE rescuerelay_voice_calls SET status=?, summary=COALESCE(?, summary), structured_response=COALESCE(?, structured_response),
     accepted_quantity=COALESCE(?, accepted_quantity), estimated_pickup_at=COALESCE(?, estimated_pickup_at), failure_reason=COALESCE(?, failure_reason),
     donation_id=COALESCE(?, donation_id), ended_at=CASE WHEN ? = 1 AND ended_at IS NULL THEN ? ELSE ended_at END WHERE id=?`)
     .run(status, p.summary ?? null, p.structuredResponse === undefined ? null : JSON.stringify(p.structuredResponse), p.acceptedQuantity ?? null,
       p.estimatedPickupAt ?? null, p.failureReason ?? null, p.donationId ?? null, ENDED.includes(status) ? 1 : 0, t, id);
   if (event) {
-    db.prepare('INSERT INTO call_events (call_id, event_id, type, payload, created_at) VALUES (?,?,?,?,?)')
+    db.prepare('INSERT INTO rescuerelay_call_events (call_id, event_id, type, payload, created_at) VALUES (?,?,?,?,?)')
       .run(id, event.eventId ?? null, event.type, JSON.stringify(p), t);
   }
   return getCall(id);

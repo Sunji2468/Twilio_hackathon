@@ -18,7 +18,7 @@ const NEXT: Record<string, PickupStatus[]> = {
 
 function loadPickup(id: number): Row {
   const p = getDb().prepare(`SELECT p.*, r.quantity, r.status rstatus, d.restaurant_id, d.is_simulated sim, d.pickup_deadline, o.name org_name
-    FROM pickups p JOIN reservations r ON r.id = p.reservation_id JOIN donations d ON d.id = p.donation_id JOIN organizations o ON o.id = p.organization_id WHERE p.id = ?`).get(id) as Row | undefined;
+    FROM rescuerelay_pickups p JOIN rescuerelay_reservations r ON r.id = p.reservation_id JOIN rescuerelay_donations d ON d.id = p.donation_id JOIN rescuerelay_organizations o ON o.id = p.organization_id WHERE p.id = ?`).get(id) as Row | undefined;
   if (!p) throw notFound('Pickup');
   return p;
 }
@@ -41,7 +41,7 @@ export function updatePickupStatus(pickupId: number, status: PickupStatus, actor
     if (!ownsAsOrg(actor, p)) throw forbidden('Only the assigned organization can update this pickup.');
     if (!(NEXT[p.status] ?? []).includes(status)) throw conflict('INVALID_TRANSITION', `Cannot move a pickup from "${PICKUP_STATUS_LABELS[p.status as PickupStatus]}" to "${PICKUP_STATUS_LABELS[status]}".`);
     const t = nowIso();
-    getDb().prepare('UPDATE pickups SET status=?, updated_at=? WHERE id=?').run(status, t, pickupId);
+    getDb().prepare('UPDATE rescuerelay_pickups SET status=?, updated_at=? WHERE id=?').run(status, t, pickupId);
     logActivity({ donationId: p.donation_id, type: 'pickup.status_changed', actor: actor.label, simulated: !!p.sim,
       message: `${p.org_name}: ${PICKUP_STATUS_LABELS[status]}.`,
       data: { organizationId: p.organization_id, pickupId, status, locationSource: 'status_event_only' } });
@@ -71,8 +71,8 @@ export function confirmHandover(pickupId: number, input: { code?: string; collec
     const qty = input.collectedQuantity ?? p.quantity;
     if (!Number.isInteger(qty) || qty < 1 || qty > p.quantity) throw badRequest('INVALID_QUANTITY', `Collected quantity must be between 1 and ${p.quantity}.`);
     const t = nowIso();
-    db.prepare(`UPDATE reservations SET status='collected', collected_quantity=?, quantity=?, updated_at=? WHERE id=?`).run(qty, qty, t, p.reservation_id);
-    db.prepare(`UPDATE pickups SET status='completed', handover_confirmed_at=?, updated_at=? WHERE id=?`).run(t, t, pickupId);
+    db.prepare(`UPDATE rescuerelay_reservations SET status='collected', collected_quantity=?, quantity=?, updated_at=? WHERE id=?`).run(qty, qty, t, p.reservation_id);
+    db.prepare(`UPDATE rescuerelay_pickups SET status='completed', handover_confirmed_at=?, updated_at=? WHERE id=?`).run(t, t, pickupId);
     logActivity({ donationId: p.donation_id, type: 'pickup.handover_completed', actor: actor.label, simulated: !!p.sim,
       message: `Handover completed: ${p.org_name} collected ${qty} unit(s).`,
       data: { organizationId: p.organization_id, pickupId, collectedQuantity: qty, reservedQuantity: p.quantity } });
@@ -91,7 +91,7 @@ export function confirmHandover(pickupId: number, input: { code?: string; collec
 export function simulateContactRecipient(pickupId: number, actor: Actor): { message: string; simulated: true } {
   const p = loadPickup(pickupId);
   if (!ownsAsRestaurant(actor, p)) throw forbidden();
-  const org = getDb().prepare('SELECT name, contact_consent FROM organizations WHERE id = ?').get(p.organization_id) as Row;
+  const org = getDb().prepare('SELECT name, contact_consent FROM rescuerelay_organizations WHERE id = ?').get(p.organization_id) as Row;
   if (['awaiting_confirmation', 'cancelled'].includes(p.status)) throw conflict('NOT_CONFIRMED', 'Contact is available only after the pickup is confirmed.');
   if (!org.contact_consent) throw conflict('NO_CONSENT', `${org.name} has not consented to direct contact from restaurants.`);
   const message = `Simulated: a contact request was sent to ${org.name}. No real call or message was made.`;
@@ -106,8 +106,8 @@ export function listPickups(filter: { organizationId?: number; restaurantId?: nu
   if (filter.donationId) { where.push('p.donation_id = ?'); args.push(filter.donationId); }
   return getDb().prepare(`SELECT p.*, r.quantity, r.collected_quantity, r.status reservation_status, r.expires_at, d.ref donation_ref, d.pickup_address, d.pickup_instructions,
       d.pickup_deadline, d.is_simulated, rest.name restaurant_name, o.name organization_name, o.contact_consent
-    FROM pickups p JOIN reservations r ON r.id = p.reservation_id JOIN donations d ON d.id = p.donation_id
-    JOIN restaurants rest ON rest.id = d.restaurant_id JOIN organizations o ON o.id = p.organization_id
+    FROM rescuerelay_pickups p JOIN rescuerelay_reservations r ON r.id = p.reservation_id JOIN rescuerelay_donations d ON d.id = p.donation_id
+    JOIN rescuerelay_restaurants rest ON rest.id = d.restaurant_id JOIN rescuerelay_organizations o ON o.id = p.organization_id
     ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY p.id DESC`).all(...args) as Row[];
 }
 

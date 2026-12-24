@@ -1,16 +1,19 @@
-import type { Db } from './connection';
+﻿import { getDb, tx } from './connection';
+import { resetClockMemory } from '../services/clock';
 import { seedDatabase } from './seed';
 
-const TABLES = ['notifications', 'activity_logs', 'processed_events', 'call_events', 'pickups', 'reservations', 'donation_matches', 'donation_items',
-  'donations', 'voice_calls', 'users', 'organization_food_preferences', 'organization_availability', 'organizations', 'restaurants', 'settings'];
+/** Child tables first. Only RescueRelay tables (rescuerelay_ prefix, rescuerelay schema) are touched. */
+const TABLES = ['tracking_positions', 'tracking_sessions', 'notifications', 'activity_logs', 'processed_events', 'call_events', 'pickups', 'reservations', 'donation_matches',
+  'donation_items', 'donations', 'voice_calls', 'account_phones', 'voice_rate', 'users', 'organization_food_preferences', 'organization_availability', 'organizations', 'restaurants', 'settings'];
+
+/** Deletes all application data (identities restart at 1) without reseeding. */
+export async function clearDatabase(): Promise<void> {
+  await getDb().exec(`TRUNCATE ${TABLES.map((t) => `"rescuerelay_${t}"`).join(', ')} RESTART IDENTITY CASCADE`);
+  resetClockMemory();
+}
 
 /** Wipes all application data and re-seeds. Used by the demo "Reset demo data" action and tests. */
-export function resetDatabase(db: Db): void {
-  db.pragma('foreign_keys = OFF');
-  db.transaction(() => {
-    for (const t of TABLES) db.prepare(`DELETE FROM ${t}`).run();
-    db.prepare(`DELETE FROM sqlite_sequence WHERE name != 'schema_migrations'`).run();
-  })();
-  db.pragma('foreign_keys = ON');
-  seedDatabase(db);
+export async function resetDatabase(): Promise<void> {
+  await tx(async () => { await clearDatabase(); });
+  await seedDatabase();
 }

@@ -14,7 +14,7 @@ trackingRouter.use(['/pickups/:id/tracking', '/pickups/:id/tracking-link', '/don
 trackingRouter.post('/pickups/:id/tracking-link', wrap((req, res) => {
   requireRole(req, 'organization', 'admin');
   const id = idParam(req);
-  const p = getDb().prepare('SELECT organization_id FROM pickups WHERE id = ?').get(id) as Row | undefined;
+  const p = getDb().prepare('SELECT organization_id FROM rescuerelay_pickups WHERE id = ?').get(id) as Row | undefined;
   if (p && req.viewer.role === 'organization' && req.viewer.organizationId !== p.organization_id) throw forbidden('Only the assigned organization can issue this pickup link.');
   const link = tracking.issuePickupLink(id, req.actor.label);
   res.status(201).json(link);

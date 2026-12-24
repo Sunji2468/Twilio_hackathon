@@ -13,9 +13,9 @@ export const maskPhone = (p: string) => p.replace(/\d(?=\d{2})/g, '•');
 export function donationSummary(d: Row): Row {
   const q = quantities(d.id);
   const db = getDb();
-  const items = db.prepare('SELECT name, category, quantity, unit FROM donation_items WHERE donation_id = ?').all(d.id) as Row[];
-  const rest = db.prepare('SELECT name FROM restaurants WHERE id = ?').get(d.restaurant_id) as Row;
-  const contacted = (db.prepare(`SELECT COUNT(*) c FROM donation_matches WHERE donation_id = ? AND call_status != 'not_called'`).get(d.id) as Row).c;
+  const items = db.prepare('SELECT name, category, quantity, unit FROM rescuerelay_donation_items WHERE donation_id = ?').all(d.id) as Row[];
+  const rest = db.prepare('SELECT name FROM rescuerelay_restaurants WHERE id = ?').get(d.restaurant_id) as Row;
+  const contacted = (db.prepare(`SELECT COUNT(*) c FROM rescuerelay_donation_matches WHERE donation_id = ? AND call_status != 'not_called'`).get(d.id) as Row).c;
   return {
     id: d.id, ref: d.ref, restaurantId: d.restaurant_id, restaurantName: rest.name, status: d.status, source: d.source, simulated: !!d.is_simulated,
     trackingUnit: d.tracking_unit, quantities: q, pickupDeadline: d.pickup_deadline, createdAt: d.created_at, completedAt: d.completed_at,
@@ -28,25 +28,25 @@ export function listDonations(viewer: Viewer, filter: { status?: string; restaur
   const where: string[] = []; const args: unknown[] = [];
   if (viewer.role === 'restaurant') { where.push('d.restaurant_id = ?'); args.push(viewer.restaurantId); }
   else if (filter.restaurantId) { where.push('d.restaurant_id = ?'); args.push(filter.restaurantId); }
-  if (viewer.role === 'organization') { where.push('EXISTS (SELECT 1 FROM donation_matches m WHERE m.donation_id = d.id AND m.organization_id = ? AND m.eligible = 1)'); args.push(viewer.organizationId); }
+  if (viewer.role === 'organization') { where.push('EXISTS (SELECT 1 FROM rescuerelay_donation_matches m WHERE m.donation_id = d.id AND m.organization_id = ? AND m.eligible = 1)'); args.push(viewer.organizationId); }
   if (filter.status) { where.push('d.status = ?'); args.push(filter.status); }
-  const rows = getDb().prepare(`SELECT d.* FROM donations d ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY d.created_at DESC, d.id DESC`).all(...args) as Row[];
+  const rows = getDb().prepare(`SELECT d.* FROM rescuerelay_donations d ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY d.created_at DESC, d.id DESC`).all(...args) as Row[];
   return rows.map(donationSummary);
 }
 
 export function donationDetail(id: number, viewer: Viewer): Row {
   const db = getDb();
-  const d = db.prepare('SELECT * FROM donations WHERE id = ?').get(id) as Row | undefined;
+  const d = db.prepare('SELECT * FROM rescuerelay_donations WHERE id = ?').get(id) as Row | undefined;
   if (!d) throw notFound('Donation');
-  const rest = db.prepare('SELECT * FROM restaurants WHERE id = ?').get(d.restaurant_id) as Row;
-  const items = (db.prepare('SELECT * FROM donation_items WHERE donation_id = ? ORDER BY id').all(id) as Row[]).map((i) => ({
+  const rest = db.prepare('SELECT * FROM rescuerelay_restaurants WHERE id = ?').get(d.restaurant_id) as Row;
+  const items = (db.prepare('SELECT * FROM rescuerelay_donation_items WHERE donation_id = ? ORDER BY id').all(id) as Row[]).map((i) => ({
     id: i.id, name: i.name, description: i.description, category: i.category, quantity: i.quantity, unit: i.unit, servings: i.servings, packaging: i.packaging,
     preparedAt: i.prepared_at, storageMethod: i.storage_method, handlingHistory: i.handling_history, allergenStatus: i.allergen_status, allergens: JSON.parse(i.allergens),
   }));
-  const matchRows = db.prepare(`SELECT m.*, o.name, o.org_type, o.lat olat, o.lon olon, o.after_hours FROM donation_matches m JOIN organizations o ON o.id = m.organization_id
+  const matchRows = db.prepare(`SELECT m.*, o.name, o.org_type, o.lat olat, o.lon olon, o.after_hours FROM rescuerelay_donation_matches m JOIN rescuerelay_organizations o ON o.id = m.organization_id
     WHERE m.donation_id = ? ORDER BY m.distance_miles`).all(id) as Row[];
   const resRows = db.prepare(`SELECT r.*, p.id pickup_id, p.status pickup_status, p.confirmation_code, p.estimated_pickup_at, p.pickup_contact, p.cancel_reason, p.handover_confirmed_at, o.name org_name, o.contact_consent
-    FROM reservations r JOIN pickups p ON p.reservation_id = r.id JOIN organizations o ON o.id = r.organization_id WHERE r.donation_id = ? ORDER BY r.id`).all(id) as Row[];
+    FROM rescuerelay_reservations r JOIN rescuerelay_pickups p ON p.reservation_id = r.id JOIN rescuerelay_organizations o ON o.id = r.organization_id WHERE r.donation_id = ? ORDER BY r.id`).all(id) as Row[];
   const isAdmin = viewer.role === 'admin';
   const isOwner = viewer.role === 'restaurant' && viewer.restaurantId === d.restaurant_id;
 
@@ -72,9 +72,9 @@ export function donationDetail(id: number, viewer: Viewer): Row {
     });
 
   const seePhone = isAdmin || isOwner || (viewer.role === 'organization' && reservations.some((r) => ['confirmed', 'collected'].includes(r.status) && r.organizationId === viewer.organizationId));
-  const calls = (db.prepare('SELECT * FROM voice_calls WHERE donation_id = ? ORDER BY id').all(id) as Row[])
+  const calls = (db.prepare('SELECT * FROM rescuerelay_voice_calls WHERE donation_id = ? ORDER BY id').all(id) as Row[])
     .filter((c) => viewer.role !== 'organization' || c.organization_id === viewer.organizationId).map((c) => callToDto(c, isAdmin));
-  const activity = (db.prepare('SELECT * FROM activity_logs WHERE donation_id = ? ORDER BY id').all(id) as Row[]).map(rowToEvent);
+  const activity = (db.prepare('SELECT * FROM rescuerelay_activity_logs WHERE donation_id = ? ORDER BY id').all(id) as Row[]).map(rowToEvent);
 
   return {
     ...donationSummary(d),
@@ -91,7 +91,7 @@ export function listCalls(viewer: Viewer, filter: { donationId?: number; limit?:
   if (filter.donationId) { where.push('c.donation_id = ?'); args.push(filter.donationId); }
   if (viewer.role === 'restaurant') { where.push('(c.restaurant_id = ? OR d.restaurant_id = ?)'); args.push(viewer.restaurantId, viewer.restaurantId); }
   if (viewer.role === 'organization') { where.push('c.organization_id = ?'); args.push(viewer.organizationId); }
-  return (getDb().prepare(`SELECT c.*, d.ref donation_ref FROM voice_calls c LEFT JOIN donations d ON d.id = c.donation_id ${where.length ? 'WHERE ' + where.join(' AND ') : ''}
+  return (getDb().prepare(`SELECT c.*, d.ref donation_ref FROM rescuerelay_voice_calls c LEFT JOIN rescuerelay_donations d ON d.id = c.donation_id ${where.length ? 'WHERE ' + where.join(' AND ') : ''}
     ORDER BY c.id DESC LIMIT ?`).all(...args, filter.limit ?? 200) as Row[]).map((c) => ({ ...callToDto(c, viewer.role === 'admin'), donationRef: c.donation_ref }));
 }
 
@@ -100,26 +100,26 @@ export function listActivity(viewer: Viewer, filter: { donationId?: number; limi
   if (filter.donationId) { where.push('a.donation_id = ?'); args.push(filter.donationId); }
   if (filter.sinceId) { where.push('a.id > ?'); args.push(filter.sinceId); }
   if (viewer.role === 'restaurant') { where.push('(a.donation_id IS NULL OR d.restaurant_id = ?)'); args.push(viewer.restaurantId); }
-  if (viewer.role === 'organization') { where.push('(a.donation_id IS NOT NULL AND EXISTS (SELECT 1 FROM donation_matches m WHERE m.donation_id = a.donation_id AND m.organization_id = ?))'); args.push(viewer.organizationId); }
-  return (getDb().prepare(`SELECT a.*, d.ref donation_ref FROM activity_logs a LEFT JOIN donations d ON d.id = a.donation_id WHERE ${where.join(' AND ')} ORDER BY a.id DESC LIMIT ?`)
+  if (viewer.role === 'organization') { where.push('(a.donation_id IS NOT NULL AND EXISTS (SELECT 1 FROM rescuerelay_donation_matches m WHERE m.donation_id = a.donation_id AND m.organization_id = ?))'); args.push(viewer.organizationId); }
+  return (getDb().prepare(`SELECT a.*, d.ref donation_ref FROM rescuerelay_activity_logs a LEFT JOIN rescuerelay_donations d ON d.id = a.donation_id WHERE ${where.join(' AND ')} ORDER BY a.id DESC LIMIT ?`)
     .all(...args, filter.limit ?? 50) as Row[]).map((r) => ({ ...rowToEvent(r), donationRef: r.donation_ref }));
 }
 
 export function listNotifications(viewer: Viewer): Row[] {
   const where = viewer.role === 'restaurant' ? 'restaurant_id = ?' : viewer.role === 'organization' ? 'organization_id = ?' : '1=1';
   const args = viewer.role === 'restaurant' ? [viewer.restaurantId] : viewer.role === 'organization' ? [viewer.organizationId] : [];
-  return getDb().prepare(`SELECT * FROM notifications WHERE ${where} ORDER BY id DESC LIMIT 30`).all(...args) as Row[];
+  return getDb().prepare(`SELECT * FROM rescuerelay_notifications WHERE ${where} ORDER BY id DESC LIMIT 30`).all(...args) as Row[];
 }
 
 /** Organization dashboard buckets. */
 export function organizationDashboard(orgId: number): Row {
   const db = getDb();
-  const incoming = db.prepare(`SELECT d.*, m.call_status, m.estimated_arrival, m.distance_miles, m.explanation, m.score, m.rank FROM donation_matches m JOIN donations d ON d.id = m.donation_id
+  const incoming = db.prepare(`SELECT d.*, m.call_status, m.estimated_arrival, m.distance_miles, m.explanation, m.score, m.rank FROM rescuerelay_donation_matches m JOIN rescuerelay_donations d ON d.id = m.donation_id
     WHERE m.organization_id = ? AND m.eligible = 1 AND d.status IN ('awaiting_match','partially_matched','unmatched') AND m.call_status IN ('calling','answered','callback_requested','not_called')
     ORDER BY (m.call_status = 'not_called'), d.pickup_deadline`).all(orgId) as Row[];
   const shape = (r: Row) => ({ ...donationSummary(r), callStatus: r.call_status, estimatedArrival: r.estimated_arrival, distanceMiles: Math.round(r.distance_miles * 10) / 10, explanation: r.explanation, score: r.score });
   const pickups = db.prepare(`SELECT p.*, r.quantity, r.collected_quantity, r.expires_at, d.ref, d.pickup_deadline, d.pickup_instructions, d.pickup_address, d.is_simulated, rest.name restaurant_name
-    FROM pickups p JOIN reservations r ON r.id = p.reservation_id JOIN donations d ON d.id = p.donation_id JOIN restaurants rest ON rest.id = d.restaurant_id
+    FROM rescuerelay_pickups p JOIN rescuerelay_reservations r ON r.id = p.reservation_id JOIN rescuerelay_donations d ON d.id = p.donation_id JOIN rescuerelay_restaurants rest ON rest.id = d.restaurant_id
     WHERE p.organization_id = ? ORDER BY p.id DESC`).all(orgId) as Row[];
   const pk = (p: Row) => ({ pickupId: p.id, donationId: p.donation_id, donationRef: p.ref, restaurantName: p.restaurant_name, quantity: p.quantity, collectedQuantity: p.collected_quantity, status: p.status,
     confirmationCode: p.confirmation_code, estimatedPickupAt: p.estimated_pickup_at, pickupContact: p.pickup_contact, pickupDeadline: p.pickup_deadline, expiresAt: p.expires_at,
@@ -136,10 +136,10 @@ export function organizationDashboard(orgId: number): Row {
 }
 
 export function restaurantsList(): Row[] {
-  return (getDb().prepare('SELECT * FROM restaurants ORDER BY name').all() as Row[]).map((r) => ({ id: r.id, name: r.name, address: r.address, contactName: r.contact_name, phone: maskPhone(r.phone), active: !!r.active, lat: r.lat, lon: r.lon }));
+  return (getDb().prepare('SELECT * FROM rescuerelay_restaurants ORDER BY name').all() as Row[]).map((r) => ({ id: r.id, name: r.name, address: r.address, contactName: r.contact_name, phone: maskPhone(r.phone), active: !!r.active, lat: r.lat, lon: r.lon }));
 }
 export function restaurantFull(id: number): Row {
-  const r = getDb().prepare('SELECT * FROM restaurants WHERE id = ?').get(id) as Row | undefined;
+  const r = getDb().prepare('SELECT * FROM rescuerelay_restaurants WHERE id = ?').get(id) as Row | undefined;
   if (!r) throw notFound('Restaurant');
   return { id: r.id, name: r.name, address: r.address, contactName: r.contact_name, phone: r.phone, email: r.email, lat: r.lat, lon: r.lon };
 }

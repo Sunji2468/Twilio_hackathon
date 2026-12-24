@@ -203,8 +203,8 @@ describe('routes through the tracking API', () => {
   const app = createApp();
   let now = Date.parse('2025-01-15T04:05:00.000Z');
   const realNow = trackingClock.now;
-  const admin = () => String((getDb().prepare(`SELECT id FROM users WHERE role='admin'`).get() as Row).id);
-  const orgUser = (id: number) => String((getDb().prepare('SELECT id FROM users WHERE organization_id = ?').get(id) as Row).id);
+  const admin = () => String((getDb().prepare(`SELECT id FROM rescuerelay_users WHERE role='admin'`).get() as Row).id);
+  const orgUser = (id: number) => String((getDb().prepare('SELECT id FROM rescuerelay_users WHERE organization_id = ?').get(id) as Row).id);
   beforeEach(() => { freshDb(); now = Date.parse('2025-01-15T04:05:00.000Z'); trackingClock.now = () => now; resetCollectLimits(); setRoutingProvider(new MockRoutingProvider()); });
   afterEach(() => { trackingClock.now = realNow; });
   async function startedPickup(org: string, qty: number, donationId?: number) {

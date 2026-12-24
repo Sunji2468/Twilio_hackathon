@@ -1,4 +1,4 @@
-import type { Db } from './connection';
+import { getDb, tx } from './connection';
 import { offsetPoint } from '../domain/geo';
 import { localParts } from '../domain/availability';
 import { config } from '../config';
@@ -32,13 +32,14 @@ interface OrgSeed {
   categories: string[]; hours: { days: number[]; open: number; close: number }[]; sim: string; simQty?: number;
 }
 
-export function seedDatabase(db: Db): void {
-  const exists = db.prepare('SELECT COUNT(*) c FROM restaurants').get() as { c: number };
+export async function seedDatabase(): Promise<void> {
+  const db = getDb();
+  const exists = db.prepare('SELECT COUNT(*) c FROM rescuerelay_restaurants').get() as { c: number };
   if (exists.c > 0) return;
   const nowIso = new Date().toISOString();
 
-  db.transaction(() => {
-    db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('clock_mode', 'real')").run();
+  await tx(async () => {
+    await db.prepare("INSERT INTO rescuerelay_settings (key, value) VALUES ('clock_mode', 'real') ON CONFLICT(key) DO UPDATE SET value = excluded.value").run();
     const M = ANCHOR;
 
     // ---------- Restaurants ----------
@@ -51,8 +52,11 @@ export function seedDatabase(db: Db): void {
       { name: 'Uptown Harvest Table', contact: 'Jordan Pike', phone: '(704) 555-0116', address: '300 Tryon Plaza, Charlotte, NC (fictional)', at: offsetPoint(M.lat, M.lon, 1.5, 0) },
       { name: 'Southpark Smokehouse', contact: 'Tamika Reed', phone: '(704) 555-0117', address: '6200 Fairview Loop, Charlotte, NC (fictional)', at: offsetPoint(M.lat, M.lon, 6, 200) },
     ];
-    const restIds = restaurants.map((r) => Number(db.prepare('INSERT INTO restaurants (name, contact_name, phone, email, address, lat, lon, created_at) VALUES (?,?,?,?,?,?,?,?)')
-      .run(r.name, r.contact, r.phone, `contact@${r.name.toLowerCase().replace(/[^a-z]+/g, '')}.example`, r.address, r.at.lat, r.at.lon, nowIso).lastInsertRowid));
+    const restIds: number[] = [];
+    for (const r of restaurants) {
+      restIds.push(await db.prepare("INSERT INTO rescuerelay_restaurants (name, contact_name, phone, email, address, lat, lon, created_at, verification_status) VALUES (?,?,?,?,?,?,?,?,'verified')")
+        .insert(r.name, r.contact, r.phone, `contact@${r.name.toLowerCase().replace(/[^a-z]+/g, '')}.example`, r.address, r.at.lat, r.at.lon, nowIso));
+    }
 
     // ---------- Organizations ----------
     const hot = ['prepared_meals', 'meat_protein', 'desserts', 'bakery', 'packaged_goods', 'beverages'];
@@ -93,65 +97,65 @@ export function seedDatabase(db: Db): void {
         verification: 'verified', afterHours: true, autoCall: false, contactConsent: true, capacity: 35, need: 55, radius: 15, transport: 'own_vehicle', fridge: true, hot: true,
         categories: hot, hours: [{ days: DAYS, open: 0, close: 1440 }], sim: 'accept', simQty: 15 },
     ];
-    const orgIds = orgs.map((o) => {
-      const id = Number(db.prepare(`INSERT INTO organizations (name, org_type, address, lat, lon, contact_name, phone, email, verification_status, after_hours, auto_call_consent, contact_consent,
+    const orgIds: number[] = [];
+    for (const o of orgs) {
+      const id = await db.prepare(`INSERT INTO rescuerelay_organizations (name, org_type, address, lat, lon, contact_name, phone, email, verification_status, after_hours, auto_call_consent, contact_consent,
         max_capacity, current_need, max_radius_miles, transport, storage_refrigerated, storage_freezer, storage_hot_holding, storage_dry, requires_allergen_info, currently_available,
-        response_minutes, sim_behavior, sim_accept_quantity, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,?,?,?,?)`).run(
+        response_minutes, sim_behavior, sim_accept_quantity, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,?,?,?,?)`).insert(
         o.name, o.type, o.address, o.at.lat, o.at.lon, o.contact, o.phone, o.email, o.verification ?? 'verified', o.afterHours ? 1 : 0, o.autoCall === false ? 0 : 1, o.contactConsent ? 1 : 0,
-        o.capacity, o.need, o.radius, o.transport, o.fridge ? 1 : 0, o.freezer ? 1 : 0, o.hot ? 1 : 0, o.dry === false ? 0 : 1, o.allergenInfo ? 1 : 0, o.responseMin ?? 15, o.sim, o.simQty ?? 20, nowIso).lastInsertRowid);
-      for (const c of o.categories) db.prepare('INSERT INTO organization_food_preferences (organization_id, category) VALUES (?,?)').run(id, c);
-      for (const h of o.hours) for (const day of h.days) db.prepare('INSERT INTO organization_availability (organization_id, day_of_week, open_minute, close_minute) VALUES (?,?,?,?)').run(id, day, h.open, h.close);
-      return id;
-    });
+        o.capacity, o.need, o.radius, o.transport, o.fridge ? 1 : 0, o.freezer ? 1 : 0, o.hot ? 1 : 0, o.dry === false ? 0 : 1, o.allergenInfo ? 1 : 0, o.responseMin ?? 15, o.sim, o.simQty ?? 20, nowIso);
+      for (const c of o.categories) db.prepare('INSERT INTO rescuerelay_organization_food_preferences (organization_id, category) VALUES (?,?)').run(id, c);
+      for (const h of o.hours) for (const day of h.days) db.prepare('INSERT INTO rescuerelay_organization_availability (organization_id, day_of_week, open_minute, close_minute) VALUES (?,?,?,?)').run(id, day, h.open, h.close);
+      orgIds.push(id);
+    }
 
     // ---------- Users (demo switcher; no real authentication) ----------
-    const addUser = db.prepare('INSERT INTO users (name, email, role, restaurant_id, organization_id, created_at) VALUES (?,?,?,?,?,?)');
+    const addUser = db.prepare('INSERT INTO rescuerelay_users (name, email, role, restaurant_id, organization_id, created_at) VALUES (?,?,?,?,?,?)');
     addUser.run('Platform Admin (demo)', 'admin@rescuerelay.example', 'admin', null, null, nowIso);
-    restaurants.forEach((r, i) => addUser.run(`${r.contact} · ${r.name}`, `restaurant${i + 1}@rescuerelay.example`, 'restaurant', restIds[i], null, nowIso));
-    orgs.forEach((o, i) => addUser.run(`${o.contact} · ${o.name}`, `org${i + 1}@rescuerelay.example`, 'organization', null, orgIds[i], nowIso));
+    for (const [i, r] of restaurants.entries()) await addUser.run(`${r.contact} · ${r.name}`, `restaurant${i + 1}@rescuerelay.example`, 'restaurant', restIds[i], null, nowIso);
+    for (const [i, o] of orgs.entries()) await addUser.run(`${o.contact} · ${o.name}`, `org${i + 1}@rescuerelay.example`, 'organization', null, orgIds[i], nowIso);
 
     // ---------- Historical donations ----------
-    const insDon = db.prepare(`INSERT INTO donations (ref, restaurant_id, contact_name, contact_phone, pickup_address, lat, lon, source, status, tracking_unit, total_quantity, pickup_deadline,
+    const insDon = db.prepare(`INSERT INTO rescuerelay_donations (ref, restaurant_id, contact_name, contact_phone, pickup_address, lat, lon, source, status, tracking_unit, total_quantity, pickup_deadline,
       unmatched_reason, cancel_reason, search_radius_miles, is_simulated, first_match_at, completed_at, created_at, updated_at, review_reasons, warnings, pickup_instructions)
       VALUES (?,?,?,?,?,?,?,'seed',?, 'meals',?,?,?,?,?,1,?,?,?,?,?,?,?)`);
-    const insItem = db.prepare(`INSERT INTO donation_items (donation_id, name, category, quantity, unit, servings, packaging, prepared_at, storage_method, handling_history, allergen_status, allergens)
+    const insItem = db.prepare(`INSERT INTO rescuerelay_donation_items (donation_id, name, category, quantity, unit, servings, packaging, prepared_at, storage_method, handling_history, allergen_status, allergens)
       VALUES (?,?,?,?, 'meals', ?, 'trays', ?, ?, ?, ?, ?)`);
-    const insLog = db.prepare('INSERT INTO activity_logs (donation_id, type, actor, message, data, is_simulated, created_at) VALUES (?,?,?,?,?,1,?)');
-    const insMatch = db.prepare(`INSERT INTO donation_matches (donation_id, organization_id, eligible, rank, score, distance_miles, exclusion_codes, explanation, call_status, accepted_quantity, search_radius_miles, created_at, updated_at)
+    const insLog = db.prepare('INSERT INTO rescuerelay_activity_logs (donation_id, type, actor, message, data, is_simulated, created_at) VALUES (?,?,?,?,?,1,?)');
+    const insMatch = db.prepare(`INSERT INTO rescuerelay_donation_matches (donation_id, organization_id, eligible, rank, score, distance_miles, exclusion_codes, explanation, call_status, accepted_quantity, search_radius_miles, created_at, updated_at)
       VALUES (?,?,1,?,?,?, '[]', 'Seeded demonstration record.', ?, ?, 5, ?, ?)`);
-    const insRes = db.prepare(`INSERT INTO reservations (donation_id, organization_id, quantity, collected_quantity, status, expires_at, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?)`);
+    const insRes = db.prepare(`INSERT INTO rescuerelay_reservations (donation_id, organization_id, quantity, collected_quantity, status, expires_at, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?)`);
     let codeN = 0;
-    const insPick = db.prepare(`INSERT INTO pickups (reservation_id, donation_id, organization_id, status, confirmation_code, estimated_pickup_at, pickup_contact, handover_confirmed_at, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)`);
+    const insPick = db.prepare(`INSERT INTO rescuerelay_pickups (reservation_id, donation_id, organization_id, status, confirmation_code, estimated_pickup_at, pickup_contact, handover_confirmed_at, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)`);
 
     interface Hist {
       rest: number; status: string; created: Date; qty: number; category: string; item: string; org?: number; collected?: number; reservedStatus?: string;
       deadlineMin?: number; reason?: string; cancel?: string; review?: string[]; storage?: string; unitsMatched?: { org: number; qty: number }[];
     }
-    const addHist = (h: Hist) => {
+    const addHist = async (h: Hist): Promise<number> => {
       const r = restaurants[h.rest]; const created = h.created;
       const deadline = h.deadlineMin !== undefined ? plus(created, h.deadlineMin) : plus(created, 120);
       const isDone = ['completed', 'partially_completed'].includes(h.status);
       const firstMatch = h.org !== undefined ? plus(created, 4) : null;
       const completedAt = isDone ? plus(created, 55) : null;
-      const info = insDon.run(null, restIds[h.rest], r.contact, r.phone, r.address, r.at.lat, r.at.lon, h.status, h.qty, deadline.toISOString(), h.reason ?? null, h.cancel ?? null, 5,
+      const id = await insDon.insert(null, restIds[h.rest], r.contact, r.phone, r.address, r.at.lat, r.at.lon, h.status, h.qty, deadline.toISOString(), h.reason ?? null, h.cancel ?? null, 5,
         firstMatch?.toISOString() ?? null, completedAt?.toISOString() ?? null, created.toISOString(), (completedAt ?? created).toISOString(),
         JSON.stringify(h.review ?? []), '[]', 'Use the rear loading door.');
-      const id = Number(info.lastInsertRowid);
-      db.prepare('UPDATE donations SET ref = ? WHERE id = ?').run(`RR-${1000 + id}`, id);
+      db.prepare('UPDATE rescuerelay_donations SET ref = ? WHERE id = ?').run(`RR-${1000 + id}`, id);
       insItem.run(id, h.item, h.category, h.qty, h.qty, plus(created, -90).toISOString(), h.storage ?? 'hot_held', 'Held per restaurant procedure (seed data)', 'none', '[]');
       insLog.run(id, 'donation.created', 'Seed data', `Donation information collected: ${h.qty} meals registered.`, '{"seed":true}', created.toISOString());
       const matchesToMake = h.unitsMatched ?? (h.org !== undefined ? [{ org: h.org, qty: h.collected ?? h.qty }] : []);
-      matchesToMake.forEach((m, idx) => {
+      for (const [idx, m] of matchesToMake.entries()) {
         const oid = orgIds[m.org];
         const finished = isDone;
         const status = h.reservedStatus ?? (finished ? 'collected' : 'confirmed');
-        const resId = Number(insRes.run(id, oid, m.qty, finished ? m.qty : null, status, status === 'reserved' ? plus(new Date(), 25).toISOString() : null, plus(created, 4 + idx).toISOString(), (completedAt ?? plus(created, 8)).toISOString()).lastInsertRowid);
+        const resId = await insRes.insert(id, oid, m.qty, finished ? m.qty : null, status, status === 'reserved' ? plus(new Date(), 25).toISOString() : null, plus(created, 4 + idx).toISOString(), (completedAt ?? plus(created, 8)).toISOString());
         const pstatus = finished ? 'completed' : status === 'reserved' ? 'awaiting_confirmation' : 'confirmed';
         insPick.run(resId, id, oid, pstatus, `SEED${String(++codeN).padStart(2, '0')}${String.fromCharCode(65 + (codeN % 20))}${String.fromCharCode(66 + (codeN % 18))}`, plus(created, 35).toISOString(), orgs[m.org].contact, finished ? completedAt!.toISOString() : null, plus(created, 4 + idx).toISOString(), (completedAt ?? plus(created, 8)).toISOString());
         insMatch.run(id, oid, idx + 1, 80 - idx * 5, 2.5 + idx, status === 'reserved' ? 'accepted' : 'accepted', m.qty, plus(created, 3).toISOString(), plus(created, 4).toISOString());
         insLog.run(id, 'reservation.created', 'Seed data', `${orgs[m.org].name} reserved ${m.qty} unit(s).`, '{"seed":true}', plus(created, 4 + idx).toISOString());
         if (finished) insLog.run(id, 'pickup.handover_completed', 'Seed data', `Handover completed: ${orgs[m.org].name} collected ${m.qty} unit(s).`, '{"seed":true}', completedAt!.toISOString());
-      });
+      }
       if (['expired', 'unmatched', 'cancelled'].includes(h.status)) {
         const type = h.status === 'expired' ? 'donation.expired' : h.status === 'cancelled' ? 'donation.cancelled' : 'matching.unmatched';
         insLog.run(id, type, 'Seed data', `Donation ${h.status}. ${h.reason ?? h.cancel ?? ''}`, '{"seed":true}', plus(created, 30).toISOString());
@@ -172,7 +176,7 @@ export function seedDatabase(db: Db): void {
     addHist({ rest: 5, status: 'completed', created: localInstant(11, 20, 15), qty: 33, category: 'produce', item: 'Prepped salad greens', org: 1, storage: 'refrigerated' });
     // Partially completed: only part collected before the deadline.
     const pc = addHist({ rest: 3, status: 'partially_completed', created: localInstant(7, 22, 0), qty: 50, category: 'prepared_meals', item: 'Rice & beans', unitsMatched: [{ org: 3, qty: 30 }] });
-    db.prepare(`UPDATE donations SET unmatched_reason = 'Pickup deadline passed before all food was collected' WHERE id = ?`).run(pc);
+    db.prepare(`UPDATE rescuerelay_donations SET unmatched_reason = 'Pickup deadline passed before all food was collected' WHERE id = ?`).run(pc);
     // Expired / unmatched / cancelled.
     addHist({ rest: 6, status: 'expired', created: localInstant(3, 23, 45), qty: 40, category: 'prepared_meals', item: 'BBQ chicken plates', deadlineMin: 45, reason: 'No eligible organizations within 15 miles at the time (closed or lacking hot storage)' });
     addHist({ rest: 2, status: 'expired', created: localInstant(10, 22, 30), qty: 20, category: 'prepared_meals', item: 'Pad see ew', deadlineMin: 40, reason: 'Pickup deadline passed without a confirmed match' });
@@ -185,5 +189,5 @@ export function seedDatabase(db: Db): void {
       review: ['Storage method unknown for "Mixed pastries (storage not recorded)". An operator must review before recipients are contacted.'] });
     addHist({ rest: 6, status: 'unmatched', created: plus(t0, -30), qty: 25, category: 'meat_protein', item: 'Brisket trays', deadlineMin: 150,
       reason: 'No eligible organizations within 15 miles. Main exclusion reasons: closed (4), no capacity (1), no transport (1).' });
-  })();
+  });
 }
