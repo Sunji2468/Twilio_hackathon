@@ -360,6 +360,16 @@ Supabase PostgreSQL (shared project, schema `rescuerelay`) or RDS  <-- TLS with 
 
 App Runner and Lambda are not used because of the long-lived WebSocket requirement. ECS Fargate behind an ALB is an option if you prefer managed containers, at more setup cost.
 
+## 11b. Administrator access in production
+
+The security review (SECURITY.md) turned the demo user switcher off when `NODE_ENV=production` unless `DEMO_MODE=true`. With it off every request is anonymous, so the account approvals and the dashboards cannot be used on the deployed site. For the deployed site:
+
+- `POST /api/admin/login` takes the `ADMIN_PASSCODE` (constant-time comparison, rate limited per address) and sets a signed, HttpOnly, `SameSite=Strict`, `Secure` cookie that expires after a few hours. `POST /api/admin/logout` clears it.
+- The `demoUser` middleware accepts that cookie as the administrator viewer even when the switcher is off. Nothing else changes: restaurant and organization dashboards stay unavailable in production.
+- The web app shows an "Administrator sign in" page and then the existing Operations page with Account approvals.
+- The agent never uses HTTP. It calls the services in-process, so `VOICE_API_TOKEN` only protects the unused HTTP voice API, which is disabled without it.
+- Demo recordings use a local run with `DEMO_MODE=true` and an isolated database (`scripts/isolated-db.mjs`, `npm run demo:run`).
+
 ## 12. Error handling
 
 | Situation | Behavior |

@@ -46,7 +46,8 @@ Judging criteria (equal weight): Technological Implementation, Design, Potential
 | D1 | What happens when an unregistered number calls (judges will)? | In demo mode the agent asks "restaurant or organization?" and attaches the call to a sandbox account of that type. In non-demo mode it politely refuses. |
 | D2 | Who answers system-initiated organization calls during judging? | `OUTBOUND_MODE=simulated` while judges test (the seeded organizations are fictional). `live` only for development and the demo video, dialing numbers you control. |
 | D3 | AWS shape | One EC2 (or Lightsail) instance running the app and a Caddy reverse proxy for HTTPS, plus a domain name. Database: your existing Supabase project (shared, own schema `rescuerelay`). Confirm the Supabase project will not pause before Feb 19, or use RDS. Confirm AWS credits last through Feb 19. Put the EC2 instance in the same region as the Supabase project. |
-| D4 | TTS voice | Chosen by listening tests (task 5.5). Configurable by env. |
+| D4 | TTS voice | Default Twilio voice for now. Revisit before the demo video (task 7.9). |
+| D6 | What does the production website offer? (Sai's security work turns the demo user switcher OFF in production, so every web visitor is anonymous.) | Production is locked: public pages (landing, registration, directory) plus an administrator passcode sign-in for approvals. The restaurant and organization dashboards are demonstrated locally with `DEMO_MODE`, in the video. Phone calls are the product judges test. |
 | D5 | Call preference fields | Reuse `auto_call_consent` as the "call me" switch and `max_radius_miles` as the call radius. Add new columns only if reuse proves confusing. |
 
 ## Requirements
@@ -253,6 +254,8 @@ Judging criteria (equal weight): Technological Implementation, Design, Potential
 6. Production SHALL run with `NODE_ENV=production`, the simulator disabled, `OUTBOUND_MODE=simulated` and `DEMO_PUBLIC_MODE=true` during judging.
 7. A health endpoint SHALL exist for monitoring, and a documented procedure SHALL describe redeploy and rollback.
 8. No deployment changes SHALL be made after the submission deadline until winners are announced, other than keeping the service running.
+9. In production the demo user switcher SHALL be off (`DEMO_MODE` unset, as the security review requires). Administrators SHALL sign in with a passcode (`ADMIN_PASSCODE`) to approve accounts. Sign-in attempts SHALL be rate limited, the session SHALL be a signed, HttpOnly, expiring cookie, and the passcode SHALL never be logged.
+10. In production `VOICE_API_TOKEN` SHALL be set (the HTTP voice API is disabled without it) and `TRUST_PROXY` SHALL match the reverse proxy, so per-address rate limits see real client addresses.
 
 ### Requirement 15: Hackathon submission readiness
 

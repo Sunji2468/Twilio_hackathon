@@ -153,18 +153,20 @@ Goal: same behavior, new database. No new features in this phase.
 - [ ] 8.3 `Dockerfile` for the app, `docker-compose.prod.yml` with Caddy, `GET /healthz`, `prisma migrate deploy` on start. (Req 14.1, 14.7)
 - [ ] 8.4 (you) Create the AWS resources: EC2 instance (same region as the Supabase project) with an Elastic IP, DNS record for the domain, security groups (only 80 and 443 public), billing alarm. Confirm the Supabase project will stay active through Feb 19 (no free-tier pause), or move production to RDS. Run `prisma migrate deploy` against Supabase with `DIRECT_URL`. (Req 14)
 - [ ] 8.5 Store secrets in SSM Parameter Store or instance environment. Deploy script with rollback. (Req 14.4, 14.7)
-- [ ] 8.6 Production settings: `NODE_ENV=production`, simulator off, `VOICE_API_TOKEN` set, `OUTBOUND_MODE=simulated`, `DEMO_PUBLIC_MODE=true`, rate limits. (Req 14.6)
+- [ ] 8.6 Production settings: `NODE_ENV=production`, simulator off, `DEMO_MODE` unset, `VOICE_API_TOKEN` set, `TRUST_PROXY` set for Caddy, `ADMIN_PASSCODE` set, `OUTBOUND_MODE=simulated`, `DEMO_PUBLIC_MODE=true`, rate limits. (Req 14.6, 14.9, 14.10)
 - [ ] 8.7 Point the Twilio webhook at the production domain. Call from a phone that is not registered and confirm the demo flow works. (Req 14.2, 15.6)
+- [ ] 8.9 Administrator sign-in for production: `ADMIN_PASSCODE`, signed HttpOnly cookie, login and logout routes, rate limit, `demoUser` accepts the cookie, sign-in page, tests (wrong passcode, rate limit, cookie tampering and expiry, switcher still off in production). Needed because the demo user switcher is off in production. (Req 14.9)
+- [ ] 8.10 Update the existing docs that Sai wrote so they match the voice line: `SECURITY.md` (Twilio webhooks, relay token, admin sign-in), `TEAMMATE_HANDOFF.md`, `DEMO_GUIDE.md`. (Req 15.2)
 - [ ] 8.8 Restart test: reboot the instance and confirm the service and the phone line come back by themselves. (Req 14.2)
 
 ## 9. Submission
 
 - [ ] 9.1 Fix the `LICENSE` copyright line to the actual authors and confirm the license shows in the GitHub About section. (Req 15.1)
 - [ ] 9.2 Audit third-party assets (Unsplash hotlinks, `public/models`, `public/geo`). Add attribution or replace. (Req 15.8)
-- [ ] 9.3 Secret scan of the working tree and the whole git history before the final push. (Req 15.7)
+- [ ] 9.3 Secret scan of the working tree and the whole git history before the final push. Use `npm run check:secrets` (tracked and staged files) plus a history scan. (Req 15.7)
 - [ ] 9.4 Architecture diagram image in the repo and on Devpost. (Req 15.3)
-- [ ] 9.5 Devpost text: what the agent does, who it is for, how Twilio and OpenAI are used, what was built after Dec 1, the test number and what to say. (Req 15.2, 15.5, 15.6)
-- [ ] 9.6 Demo script and recording: live call in the first 10 to 15 seconds, one interruption, one tool call, dashboard update, short Twilio explanation, under 3 minutes, public YouTube link, English, no copyrighted music. Use `OUTBOUND_MODE=live` with your own phones for the video only, then switch production back. (Req 15.4)
+- [ ] 9.5 Devpost text (mention RescueBench, Sai's reproducible evaluation of matching and rescue accounting, from `npm run bench`): what the agent does, who it is for, how Twilio and OpenAI are used, what was built after Dec 1, the test number and what to say. (Req 15.2, 15.5, 15.6)
+- [ ] 9.6 Demo script and recording (use `scripts/isolated-db.mjs` and `npm run demo:run` for a clean local database, `DEMO_MODE=true` locally for the dashboards, and the new landing hero for the intro): live call in the first 10 to 15 seconds, one interruption, one tool call, dashboard update, short Twilio explanation, under 3 minutes, public YouTube link, English, no copyrighted music. Use `OUTBOUND_MODE=live` with your own phones for the video only, then switch production back. (Req 15.4)
 - [ ] 9.7 (you) Create the Devpost submission as a team, appoint the Representative, add repo URL, video URL, phone number. Save a draft early. (Req 15.9)
 - [ ] 9.8 Freeze: no repo, video or deployment changes from the deadline until winners are announced on Feb 19. Keep the number, hosting and balances running through Feb 16. (Req 14.8, 15.10)
 
