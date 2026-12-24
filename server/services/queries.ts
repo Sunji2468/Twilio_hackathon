@@ -31,7 +31,7 @@ export async function listDonations(viewer: Viewer, filter: { status?: string; r
   if (viewer.role === 'organization') { where.push('EXISTS (SELECT 1 FROM rescuerelay_donation_matches m WHERE m.donation_id = d.id AND m.organization_id = ? AND m.eligible = 1)'); args.push(viewer.organizationId); }
   if (filter.status) { where.push('d.status = ?'); args.push(filter.status); }
   const rows = await getDb().prepare(`SELECT d.* FROM rescuerelay_donations d ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY d.created_at DESC, d.id DESC`).all(...args) as Row[];
-  return rows.map(donationSummary);
+  return Promise.all(rows.map((r) => donationSummary(r)));
 }
 
 export async function donationDetail(id: number, viewer: Viewer): Promise<Row> {
@@ -126,8 +126,8 @@ export async function organizationDashboard(orgId: number): Promise<Row> {
     pickupAddress: ['awaiting_confirmation', 'cancelled'].includes(p.status) ? 'Shared after restaurant confirms' : p.pickup_address,
     pickupInstructions: ['awaiting_confirmation', 'cancelled'].includes(p.status) ? null : p.pickup_instructions, simulated: !!p.is_simulated, cancelReason: p.cancel_reason, updatedAt: p.updated_at });
   return {
-    incoming: incoming.filter((r) => r.call_status !== 'not_called').map(shape),
-    opportunities: incoming.filter((r) => r.call_status === 'not_called').map(shape),
+    incoming: await Promise.all(incoming.filter((r) => r.call_status !== 'not_called').map((r) => shape(r))),
+    opportunities: await Promise.all(incoming.filter((r) => r.call_status === 'not_called').map((r) => shape(r))),
     accepted: pickups.filter((p) => p.status === 'awaiting_confirmation').map(pk),
     upcoming: pickups.filter((p) => ['confirmed', 'preparing', 'en_route', 'arrived', 'food_collected'].includes(p.status)).map(pk),
     completed: pickups.filter((p) => p.status === 'completed').map(pk),

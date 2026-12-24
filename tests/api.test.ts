@@ -92,3 +92,34 @@ describe('static hosting', () => {
     } finally { if (!had) fs.rmSync(dist, { recursive: true, force: true }); }
   });
 });
+
+describe('API responses contain real data, never unresolved promises', () => {
+  const noPlaceholders = (body: unknown) => expect(JSON.stringify(body)).not.toMatch(/\[\{\}|,\{\}[,\]]/); // a Promise serializes as {}
+  it('returns fully populated lists for every role after a scenario has run', async () => {
+    const s = await request(app).post('/api/simulator/late-night-scenario').expect(201);
+    const asAdmin = String(await userId('admin@rescuerelay.example'));
+    const asRestaurant = String(await userId('restaurant1@rescuerelay.example'));
+    const asOrg = String(await userId('org3@rescuerelay.example')); // Westside Community Kitchen, eligible for the scenario
+    const did = s.body.donationId as number;
+    const everyone = [
+      '/api/session/users', '/api/clock', '/api/config', '/api/public/stats', '/api/donations', `/api/donations/${did}`, '/api/pickups', '/api/organizations', '/api/organizations/3',
+      '/api/restaurants', '/api/restaurants/1', '/api/calls', '/api/activity?limit=20', '/api/analytics', '/api/notifications', `/api/donations/${did}/tracking`,
+    ];
+    for (const path of everyone) {
+      for (const who of [asAdmin, asRestaurant, asOrg]) {
+        const r = await request(app).get(path).set('x-demo-user', who);
+        // Permission and not-found answers are fine. Crashes and unresolved promises are not.
+        expect([200, 403, 404], `${path} as user ${who} returned ${r.status}`).toContain(r.status);
+        noPlaceholders(r.body);
+      }
+    }
+    const list = await request(app).get('/api/donations').set('x-demo-user', asRestaurant).expect(200);
+    expect(list.body.donations.length).toBeGreaterThan(0);
+    for (const d of list.body.donations) { expect(typeof d.id).toBe('number'); expect(Array.isArray(d.items)).toBe(true); expect(d.items.length).toBeGreaterThan(0); }
+    const dash = await request(app).get('/api/organizations/3/dashboard').set('x-demo-user', asOrg).expect(200);
+    noPlaceholders(dash.body);
+    const offers = [...dash.body.incoming, ...dash.body.opportunities];
+    expect(offers.some((o: { id: number }) => o.id === s.body.donationId)).toBe(true);
+    for (const o of offers) { expect(typeof o.id).toBe('number'); expect(Array.isArray(o.items)).toBe(true); }
+  });
+});
