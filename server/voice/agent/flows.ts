@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { getDb } from '../../db/connection';
+import { sandboxAccount } from '../../services/accountService';
 import { now } from '../../services/clock';
 import type { FlowName, RelayClaims } from '../twilio/signature';
 import { demoRouterPrompt, orgClaimPrompt, restaurantPrompt } from './prompts';
@@ -14,6 +15,8 @@ export interface ToolContext {
   watchDonation(donationId: number): void;
   /** Gives the model a note to pass on to the caller, even if they have said nothing. */
   notify(note: string): void;
+  /** Demo line only: continues the call as a sandbox restaurant or organization. */
+  switchRole(role: 'restaurant' | 'organization'): Promise<void>;
   /** Ends the call after the agent has finished speaking. The summary is stored on the call record. */
   requestEnd(summary: string): void;
 }
@@ -54,14 +57,24 @@ export const endCallTool: ToolSpec<z.infer<typeof EndCallArgs>> = {
   run: async (args, ctx) => { ctx.requestEnd(args.summary); return { ok: true }; },
 };
 
-export async function loadFlow(claims: RelayClaims): Promise<FlowRuntime> {
+const ChooseRoleArgs = z.object({ role: z.enum(['restaurant', 'organization']).describe('restaurant = has leftover food to give away. organization = collects food for people who need it.') });
+const chooseRoleTool: ToolSpec<z.infer<typeof ChooseRoleArgs>> = {
+  name: 'choose_role',
+  description: 'Records whether the demo caller is a restaurant with leftover food or an organization that collects food. Use it as soon as they tell you.',
+  schema: ChooseRoleArgs,
+  run: async ({ role }, ctx) => { await ctx.switchRole(role); return { ok: true, role, next: 'You now have new instructions for this role. Carry on with the conversation, briefly mentioning once that this is a demo.' }; },
+};
+
+export interface LoadFlowOptions { /** Sandbox caller on the public demo line. */ demo?: boolean }
+
+export async function loadFlow(claims: RelayClaims, opts: LoadFlowOptions = {}): Promise<FlowRuntime> {
   const at = now();
   if (claims.flow === 'restaurant_intake' && claims.accountId) {
     const r = await getDb().prepare('SELECT name, contact_name, address, phone FROM rescuerelay_restaurants WHERE id = ?').get(claims.accountId);
     if (!r) throw new Error('Restaurant not found');
     return {
       flow: claims.flow, accountName: r.name, greeting: greetingFor(claims.flow, { name: r.name, contactName: r.contact_name }),
-      systemPrompt: restaurantPrompt({ restaurantName: r.name, contactName: r.contact_name, address: r.address, canSubmit: true }, at),
+      systemPrompt: restaurantPrompt({ restaurantName: r.name, contactName: r.contact_name, address: r.address, canSubmit: true, demo: !!opts.demo }, at),
       tools: [...restaurantTools({ restaurantId: claims.accountId, defaults: { contactName: /\p{L}/u.test(r.contact_name) ? r.contact_name : '', pickupAddress: r.address }, fallbackPhone: r.phone }), endCallTool as ToolSpec<never>],
     };
   }
@@ -73,5 +86,5 @@ export async function loadFlow(claims: RelayClaims): Promise<FlowRuntime> {
       systemPrompt: orgClaimPrompt({ organizationName: o.name, contactName: o.contact_name }, at), tools: [endCallTool as ToolSpec<never>],
     };
   }
-  return { flow: claims.flow, accountName: 'Demo caller', greeting: greetingFor('demo_router', { name: '' }), systemPrompt: demoRouterPrompt(at), tools: [endCallTool as ToolSpec<never>] };
+  return { flow: claims.flow, accountName: 'Demo caller', greeting: greetingFor('demo_router', { name: '' }), systemPrompt: demoRouterPrompt(at), tools: [chooseRoleTool as unknown as ToolSpec<never>, endCallTool as ToolSpec<never>] };
 }

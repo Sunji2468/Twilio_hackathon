@@ -113,7 +113,7 @@ Goal: same behavior, new database. No new features in this phase.
 - [x] 5.4 Held-for-review explanation. (Req 5.10)
 - [x] 5.5 `end_call` with summary, filler line for slow tools. (Req 9.5)
 - [x] 5.6 Restaurant live updates: subscribe to `call.*` activity for the donation, debounce, speak updates, stop after goodbye. `get_matching_status` tool. Honest wording for simulated organizations. (Req 8)
-- [ ] 5.7 `demo_router` flow for unknown callers in demo mode, sandbox accounts, and sandbox cleanup in the sweep job. (Req 4.3, 10.10)
+- [x] 5.7 `demo_router` flow for unknown callers in demo mode, sandbox accounts, and sandbox cleanup in the sweep job. (Req 4.3, 10.10)
 - [x] 5.8 Scripted full call test: report food, interrupt once, change a quantity, confirm, donation created. (Req 13.2)
 - [ ] 5.9 (you) Real call: report the late-night scenario and watch the donation appear on the dashboard.
 

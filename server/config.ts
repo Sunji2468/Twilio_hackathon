@@ -96,6 +96,8 @@ export const config = {
     hangupGraceMs: 1200,
     /** After a goodbye with no hang-up call, how long to wait for the caller before ending the call. */
     farewellMs: 3000,
+    /** Demo (sandbox) donations and calls are deleted after this many hours. */
+    sandboxRetentionHours: Number(process.env.SANDBOX_RETENTION_HOURS ?? 24),
     inboundPerCallerPerHour: Number(process.env.VOICE_CALLS_PER_CALLER_HOUR ?? 5),
     inboundPerDay: Number(process.env.VOICE_CALLS_PER_DAY ?? 100),
     /** Conversation Relay speech settings. Empty means Twilio's default. */

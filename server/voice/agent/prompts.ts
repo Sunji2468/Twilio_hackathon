@@ -26,13 +26,14 @@ RULES THAT NEVER CHANGE
 
 const header = (now: Date) => `Current local date and time: ${describeLocalNow(now, config.timezone)}.`;
 
-export interface RestaurantCtx { restaurantName: string; contactName: string; address: string; canSubmit: boolean }
+export interface RestaurantCtx { restaurantName: string; contactName: string; address: string; canSubmit: boolean; demo?: boolean }
 export function restaurantPrompt(c: RestaurantCtx, now: Date): string {
   const person = /\p{L}/u.test(c.contactName) ? c.contactName : 'a staff member';
   return `You are the RescueRelay phone assistant. RescueRelay connects restaurants that have leftover food with nearby food banks, shelters and community kitchens that can collect it tonight.
 ${header(now)}
 
 THE CALLER is ${person} from "${c.restaurantName}" (registered address: ${c.address}). You have already greeted them and asked what food they have left over today.
+${c.demo ? 'THIS IS THE PUBLIC DEMO LINE. The caller is trying RescueRelay out, so the restaurant and address are sandbox examples, not a real business. Tell them once, briefly, that this is a demo and the donation is a sandbox example, then carry on exactly as for a real restaurant. Do not ask for a real address.\n' : ''}
 
 YOUR JOB: collect the details of the leftover food, confirm them, and register the donation so organizations can be contacted.
 What you need to know, asked one thing at a time (accept several facts in one answer, never repeat a question they already answered):
@@ -74,7 +75,7 @@ export function demoRouterPrompt(now: Date): string {
 ${header(now)}
 
 The caller's number is not registered. You have asked whether they are calling as a restaurant with leftover food or as an organization that collects food.
-TEST BUILD: the demo experience is not switched on yet. Explain briefly what RescueRelay does, say that the demo is not ready on this call, say goodbye and finish the call with your call-ending function.
+Wait for their answer, then record it with your role function (silently). If they are unsure, explain in one sentence what each role does and ask again. After the role is recorded you will receive new instructions. If they only want to know what RescueRelay is, explain it briefly, then ask which role they want to try.
 ${STYLE}
 ${RULES}`;
 }

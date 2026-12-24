@@ -163,6 +163,45 @@ export async function backfillAccountPhones(): Promise<number> {
   return added;
 }
 
+// ---------------------------------------------------------------- sandbox accounts for the public demo line
+
+const ALL_CATEGORIES = ['prepared_meals', 'produce', 'bakery', 'dairy', 'meat_protein', 'packaged_goods', 'beverages', 'desserts', 'other'];
+/**
+ * Accounts that unregistered callers (for example hackathon judges) use on the demo line. They have no phone numbers,
+ * so nobody can reach them by calling from a number. The organizations are open around the clock so a demo donation
+ * always finds someone, whatever time of day it is. Safe to run on every start.
+ */
+export async function ensureSandboxAccounts(anchor: { lat: number; lon: number }): Promise<void> {
+  const db = getDb();
+  await tx(async () => {
+    if (!await db.prepare('SELECT 1 FROM rescuerelay_restaurants WHERE is_sandbox = 1').get()) {
+      await db.prepare(`INSERT INTO rescuerelay_restaurants (name, contact_name, phone, email, address, lat, lon, created_at, verification_status, is_sandbox)
+        VALUES ('Demo Kitchen (sandbox)', 'Demo Caller', '+10000000001', 'sandbox@rescuerelay.example', '123 Demo Street, Charlotte, NC (demo address)', ?, ?, ?, 'verified', 1)`).run(anchor.lat, anchor.lon, nowIso());
+    }
+    if (!await db.prepare('SELECT 1 FROM rescuerelay_organizations WHERE is_sandbox = 1').get()) {
+      const orgs = [
+        { name: 'Demo Pantry (sandbox)', type: 'food_bank', dLat: 0.009, dLon: 0.004, capacity: 200, qty: 30 },
+        { name: 'Demo Shelter (sandbox)', type: 'shelter', dLat: -0.012, dLon: 0.008, capacity: 200, qty: 25 },
+      ];
+      for (const o of orgs) {
+        const id = await db.prepare(`INSERT INTO rescuerelay_organizations (name, org_type, address, lat, lon, contact_name, phone, email, verification_status, after_hours, auto_call_consent, contact_consent,
+          max_capacity, current_need, max_radius_miles, transport, storage_refrigerated, storage_freezer, storage_hot_holding, storage_dry, requires_allergen_info, currently_available,
+          response_minutes, sim_behavior, sim_accept_quantity, created_at, is_sandbox)
+          VALUES (?,?,?,?,?,'Demo Contact','+10000000002','sandbox-org@rescuerelay.example','verified',1,0,0,?,50,25,'own_vehicle',1,1,1,1,0,1,5,'accept',?,?,1)`)
+          .insert(o.name, o.type, 'Demo address (sandbox)', anchor.lat + o.dLat, anchor.lon + o.dLon, o.capacity, o.qty, nowIso());
+        for (const c of ALL_CATEGORIES) await db.prepare('INSERT INTO rescuerelay_organization_food_preferences (organization_id, category) VALUES (?,?)').run(id, c);
+        for (let day = 0; day < 7; day++) await db.prepare('INSERT INTO rescuerelay_organization_availability (organization_id, day_of_week, open_minute, close_minute) VALUES (?,?,0,1440)').run(id, day);
+      }
+    }
+  });
+}
+
+/** The sandbox account of a type, or null. */
+export async function sandboxAccount(type: AccountType): Promise<{ id: number; name: string; contactName: string; address: string; phone: string } | null> {
+  const r = await getDb().prepare(`SELECT id, name, contact_name, address, phone FROM ${table(type)} WHERE is_sandbox = 1 ORDER BY id LIMIT 1`).get();
+  return r ? { id: r.id, name: r.name, contactName: r.contact_name, address: r.address, phone: r.phone } : null;
+}
+
 // ---------------------------------------------------------------- caller identification
 
 export type Caller =

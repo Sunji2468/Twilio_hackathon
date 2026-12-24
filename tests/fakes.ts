@@ -65,18 +65,18 @@ export const testFlow = (over: Partial<FlowRuntime> = {}, extraTools: ToolSpec<n
   tools: [endCallTool as ToolSpec<never>, ...extraTools], ...over,
 });
 
-export async function newCallRow(sid = 'CAfake'): Promise<RelayClaims> {
+export async function newCallRow(sid = 'CAfake', over: Partial<RelayClaims> = {}): Promise<RelayClaims> {
   const callId = await getDb().prepare(`INSERT INTO rescuerelay_voice_calls (direction, party_type, party_name, status, started_at, is_simulated, provider, external_call_id) VALUES ('inbound','restaurant','Test','initiated',?,0,'twilio',?)`).insert(new Date().toISOString(), sid);
-  return { cs: sid, flow: 'restaurant_intake', callId, accountType: 'restaurant', accountId: 1, exp: Date.now() + 60_000 };
+  return { cs: sid, flow: 'restaurant_intake', callId, accountType: 'restaurant', accountId: 1, exp: Date.now() + 60_000, ...over };
 }
 
 export interface Harness { ws: FakeSocket; llm: ScriptedLlm; claims: RelayClaims; session: CallSession; prompt(text: string, last?: boolean): Promise<void>; interrupt(heard?: string): void; status(): Promise<string> }
 /** A started session whose setup has completed. */
-export async function startSession(steps: Step[], opts: { flow?: FlowRuntime; sid?: string; realFlow?: boolean; fallback?: Step } = {}): Promise<Harness> {
+export async function startSession(steps: Step[], opts: { flow?: FlowRuntime; sid?: string; realFlow?: boolean; fallback?: Step; claims?: Partial<RelayClaims> } = {}): Promise<Harness> {
   const ws = new FakeSocket();
   const llm = new ScriptedLlm(steps);
   if (opts.fallback) llm.fallback = opts.fallback;
-  const claims = await newCallRow(opts.sid ?? 'CAfake');
+  const claims = await newCallRow(opts.sid ?? 'CAfake', opts.claims);
   const deps: SessionDeps = { llm, loadFlow: opts.realFlow ? loadFlow : async () => opts.flow ?? testFlow() };
   const session = new CallSession(ws as unknown as SessionSocket, claims, deps);
   session.start();

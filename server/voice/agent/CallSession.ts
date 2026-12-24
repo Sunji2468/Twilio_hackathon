@@ -12,6 +12,7 @@ import type { RelayClaims } from '../twilio/signature';
 import type { SessionDeps } from './deps';
 import type { FlowRuntime, ToolContext, ToolSpec } from './flows';
 import { toolParameters, type ChatMessage, type ToolCall } from './llm';
+import { sandboxAccount } from '../../services/accountService';
 import { LeakFilter, endsWithFarewell } from './textFilter';
 import { noteForEvent } from './updates';
 
@@ -65,7 +66,7 @@ export class CallSession {
     if (note) this.addNote(note);
   };
 
-  constructor(private ws: SessionSocket, readonly claims: RelayClaims, private deps: SessionDeps) {
+  constructor(private ws: SessionSocket, public claims: RelayClaims, private deps: SessionDeps) {
     this.ready = new Promise((r) => { this.resolveReady = r; });
   }
 
@@ -193,6 +194,21 @@ export class CallSession {
     }, config.voiceAgent.noteDelayMs);
   }
 
+  /** Demo line: continue as a sandbox restaurant or organization. Replaces the instructions and tools, keeps the conversation. */
+  private async switchRole(role: 'restaurant' | 'organization'): Promise<void> {
+    if (this.claims.flow !== 'demo_router') throw new AppError(409, 'ROLE_ALREADY_SET', 'The role has already been chosen on this call.');
+    const acct = await sandboxAccount(role);
+    if (!acct) throw new AppError(503, 'NO_SANDBOX', 'The demo is not available right now.');
+    const next: RelayClaims = { ...this.claims, flow: role === 'restaurant' ? 'restaurant_intake' : 'org_claim', accountType: role, accountId: acct.id };
+    const flow = await this.deps.loadFlow(next, { demo: true });
+    await getDb().prepare('UPDATE rescuerelay_voice_calls SET party_type = ?, restaurant_id = ?, organization_id = ?, party_name = ?, account_type = ?, account_id = ? WHERE id = ?')
+      .run(role, role === 'restaurant' ? acct.id : null, role === 'organization' ? acct.id : null, acct.name, role, acct.id, this.claims.callId);
+    this.claims = next;
+    this.flow = flow;
+    this.messages[0] = { role: 'system', content: flow.systemPrompt };
+    vlog('role.chosen', { callSid: this.claims.cs, role });
+  }
+
   private watchDonation(donationId: number): void {
     if (this.watching === null) eventBus.on('event', this.onEvent);
     this.watching = donationId;
@@ -315,6 +331,7 @@ export class CallSession {
       requestEnd: (summary) => { this.endRequested = summary; },
       watchDonation: (id) => this.watchDonation(id),
       notify: (note) => this.addNote(note),
+      switchRole: (role) => this.switchRole(role),
     };
     const filler = setTimeout(() => { if (!this.turnSpoke) this.say('One moment.'); }, config.voiceAgent.fillerMs);
     const started = Date.now();

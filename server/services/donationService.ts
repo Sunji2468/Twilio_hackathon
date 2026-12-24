@@ -49,7 +49,7 @@ export function createDonation(input: DonationInput, ctx: CreateCtx): Promise<nu
       rest.id, input.contactName, input.contactPhone, input.pickupAddress, rest.lat, rest.lon, ctx.source, ctx.eventId ?? null, ctx.callId ?? null, status,
       allMeals ? 'meals' : 'units', total, windowStart ? windowStart.toISOString() : null, deadline.toISOString(), input.specialHandling ?? null, input.pickupInstructions ?? null, input.notes ?? null,
       JSON.stringify(review), JSON.stringify(warnings), simulated ? 1 : 0, t, t);
-    await db.prepare('UPDATE rescuerelay_donations SET ref = ? WHERE id = ?').run(`RR-${1000 + id}`, id);
+    await db.prepare('UPDATE rescuerelay_donations SET ref = ?, is_sandbox = ? WHERE id = ?').run(`RR-${1000 + id}`, rest.is_sandbox ? 1 : 0, id);
 
     const insItem = db.prepare(`INSERT INTO rescuerelay_donation_items (donation_id, name, description, category, quantity, unit, servings, packaging, prepared_at, storage_method,
       handling_history, allergen_status, allergens) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`);

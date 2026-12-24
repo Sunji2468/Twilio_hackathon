@@ -5,7 +5,9 @@ import { seedDatabase } from './db/seed';
 import { createApp } from './app';
 import { loadClock } from './services/clock';
 import { sweep } from './services/maintenance';
-import { backfillAccountPhones } from './services/accountService';
+import { backfillAccountPhones, ensureSandboxAccounts } from './services/accountService';
+import { cleanupSandbox } from './services/maintenance';
+import { ANCHOR } from './db/seed';
 import { attachRelayServer } from './voice/twilio/RelayServer';
 
 if (!config.database.url) {
@@ -15,8 +17,10 @@ if (!config.database.url) {
 await connectDb({ url: config.database.url, schema: config.database.schema, caCertPath: config.database.caCertPath || undefined, maxConnections: config.database.maxConnections });
 await seedDatabase();
 await backfillAccountPhones();
+await ensureSandboxAccounts(ANCHOR);
 await loadClock();
 setInterval(() => { sweep().catch((e) => console.error('sweep failed', e)); }, 15_000);
+setInterval(() => { cleanupSandbox(config.voiceAgent.sandboxRetentionHours).catch((e) => console.error('sandbox cleanup failed', e)); }, 60 * 60_000);
 const server = createApp().listen(config.port, () => {
   const missing = missingVoiceSettings();
   console.log(`RescueRelay API on http://localhost:${config.port}`);

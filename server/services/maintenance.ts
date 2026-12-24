@@ -6,6 +6,30 @@ import { releaseReservation } from './reservationService';
 import { sweepTracking } from './trackingService';
 import type { Row } from './types';
 
+/**
+ * Removes demo (sandbox) donations and calls once they are older than the retention period, so public demo callers
+ * leave nothing behind. Foreign keys point both ways between donations and calls, so those links are cut first.
+ */
+export async function cleanupSandbox(retentionHours: number): Promise<number> {
+  const db = getDb();
+  const cutoff = new Date(now().getTime() - retentionHours * 3_600_000).toISOString();
+  return tx(async () => {
+    const old = (await db.prepare('SELECT id FROM rescuerelay_donations WHERE is_sandbox = 1 AND created_at < ?').all(cutoff)).map((r) => r.id as number);
+    if (old.length) {
+      const marks = old.map(() => '?').join(',');
+      const calls = (await db.prepare(`SELECT id FROM rescuerelay_voice_calls WHERE donation_id IN (${marks})`).all(...old)).map((r) => r.id as number);
+      await db.prepare(`UPDATE rescuerelay_voice_calls SET donation_id = NULL WHERE donation_id IN (${marks})`).run(...old);
+      await db.prepare(`UPDATE rescuerelay_donations SET call_id = NULL WHERE id IN (${marks})`).run(...old);
+      await db.prepare(`DELETE FROM rescuerelay_donations WHERE id IN (${marks})`).run(...old);
+      if (calls.length) await db.prepare(`DELETE FROM rescuerelay_voice_calls WHERE id IN (${calls.map(() => '?').join(',')})`).run(...calls);
+    }
+    // Calls from sandbox accounts that never produced a donation.
+    await db.prepare(`DELETE FROM rescuerelay_voice_calls WHERE started_at < ? AND donation_id IS NULL AND (
+      restaurant_id IN (SELECT id FROM rescuerelay_restaurants WHERE is_sandbox = 1) OR organization_id IN (SELECT id FROM rescuerelay_organizations WHERE is_sandbox = 1))`).run(cutoff);
+    return old.length;
+  });
+}
+
 /** Expires stale reservations and donations past their deadline. Safe to call repeatedly. */
 export function sweep(): Promise<{ expiredReservations: number; expiredDonations: number }> {
   return tx(async () => {

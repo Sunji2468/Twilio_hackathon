@@ -13,7 +13,7 @@ import { freshDb } from './helpers';
 const saved = { ...config.voiceAgent };
 beforeEach(async () => {
   await freshDb();
-  Object.assign(config.voiceAgent, saved, { speakingCharsPerSecond: 1_000_000, hangupGraceMs: 0, fillerMs: 40, silenceSeconds: 0.15, silenceGraceSeconds: 0.15, farewellMs: 80 });
+  Object.assign(config.voiceAgent, saved, { speakingCharsPerSecond: 1_000_000, hangupGraceMs: 0, fillerMs: 40, silenceSeconds: 30, silenceGraceSeconds: 30, farewellMs: 80 }); // silence is off unless a test turns it on
 });
 afterEach(() => { Object.assign(config.voiceAgent, saved); });
 
@@ -194,7 +194,6 @@ describe('ending the call', () => {
 
   it('ends a call that reaches the maximum length', async () => {
     config.voiceAgent.maxCallSeconds = 0.4;
-    config.voiceAgent.silenceSeconds = 5; // keep the silence prompt out of this test
     const h = await startSession([]);
     await waitFor(() => h.ws.frames().some((f) => f.type === 'end'));
     expect(h.ws.spoken()).toContain('time limit');
@@ -211,6 +210,7 @@ describe('ending the call', () => {
 
 describe('silence', () => {
   it('asks if the caller is still there, then hangs up', async () => {
+    config.voiceAgent.silenceSeconds = 0.15; config.voiceAgent.silenceGraceSeconds = 0.15;
     const h = await startSession([]);
     await waitFor(() => h.ws.spoken().includes('still there'));
     await waitFor(() => h.ws.frames().some((f) => f.type === 'end'));
@@ -220,7 +220,7 @@ describe('silence', () => {
   });
 
   it('starts counting again after the agent has answered, and resets when the caller speaks', async () => {
-    config.voiceAgent.silenceSeconds = 0.3;
+    config.voiceAgent.silenceSeconds = 0.3; config.voiceAgent.silenceGraceSeconds = 0.3;
     const h = await startSession([says('Okay.')]);
     await sleep(150); await h.prompt('hello');
     await waitFor(() => h.ws.spoken().includes('Okay.'));
