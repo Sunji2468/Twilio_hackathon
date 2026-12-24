@@ -61,7 +61,7 @@ function Building({ node, position, selected, onSelect, remaining, urgent, compl
     <StatusMarker color={color} urgent={source && urgent} paused={paused} />
     {source && <Cargo count={remaining} />}
     {showLabel && <Html portal={portal} position={[0, labelHeight, 0]} center zIndexRange={[20,0]}>
-      <button className={`twin-pin ${selected ? 'selected' : ''} ${source && urgent && !paused ? 'urgent' : ''} ${done ? 'complete' : ''} ${!source && !selected ? 'secondary' : ''}`} onClick={onSelect} aria-label={`Select ${node.name}: ${node.stateLabel}`}>
+      <button className={`twin-pin ${selected ? 'selected' : ''} ${source && urgent && !paused ? 'urgent' : ''} ${done ? 'complete' : ''} ${!source && !selected ? 'secondary' : ''}`} onClick={onSelect}>
         {done ? <Check size={12} /> : node.state === 'contacting' ? <PhoneCall size={12} /> : <i style={{ background: color }} />}
         <strong>{shortName(node.name)}</strong>
         {quantity != null && quantity > 0 && <span>· {quantity} {source ? unit : done ? 'collected' : 'accepted'}</span>}

@@ -3,6 +3,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { getDb } from '../db/connection';
 import { resetDatabase } from '../db/reset';
+import { resetDemoRecords } from '../db/resetDemo';
 import { localParts } from '../domain/availability';
 import { config } from '../config';
 import { idParam, parse, wrap } from '../http';
@@ -14,7 +15,7 @@ import { SYSTEM, type Row } from '../services/types';
 import { donationDetail, listDonations } from '../services/queries';
 import { confirmHandover, updatePickupStatus } from '../services/pickupService';
 import { sweep } from '../services/maintenance';
-import { issuePickupLink, simulatorContext, startTracking, submitPosition, trackingClock } from '../services/trackingService';
+import { issuePickupLink, routingService, simulatorContext, startTracking, submitPosition, trackingClock } from '../services/trackingService';
 
 /** Developer-only helpers. Everything here is labeled simulated and uses the same operations the voice agent uses. */
 export const simulatorRouter = Router();
@@ -81,12 +82,21 @@ simulatorRouter.post('/clock/advance', wrap(async (req, res) => {
   res.json(c);
 }));
 
+/** Full reset: wipes every record, real or simulated, and re-seeds. Development databases only. */
 simulatorRouter.post('/reset', wrap(async (_req, res) => {
   await resetDatabase();
+  routingService.reset();
   await logActivity({ donationId: null, type: 'system.reset', actor: 'Simulator', simulated: true, message: 'Demo data was reset.', data: {} });
   res.json({ ok: true, now: now().toISOString() });
 }));
 
+/** Removes only demo-created records (see server/db/resetDemo.ts). `{ "dryRun": true }` reports counts only. */
+simulatorRouter.post('/reset-demo-records', wrap(async (req, res) => {
+  const dryRun = (req.body as { dryRun?: unknown } | undefined)?.dryRun === true;
+  const removed = await resetDemoRecords({ dryRun });
+  if (!dryRun) { routingService.reset(); await logActivity({ donationId: null, type: 'system.reset', actor: 'Simulator', simulated: true, message: 'Demo-created records were removed.', data: {} }); }
+  res.json({ dryRun, removed });
+}));
 const ADMIN = { role: 'admin' as const };
 
 /** Admin-level read access for the developer tool, independent of the demo user. */

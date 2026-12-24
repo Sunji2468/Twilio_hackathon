@@ -7,7 +7,7 @@ import type { DonationDetail, DonationSummary, Match } from '../lib/types';
 import { useSession } from '../context/Session';
 import { CATEGORY_LABELS, DECLINE_REASONS, DECLINE_REASON_LABELS, FOOD_CATEGORIES, STORAGE_LABELS, STORAGE_METHODS } from '../../shared/domain';
 import { callLabel, callTone, donationLabel, donationTone, fmtTime } from '../lib/format';
-import { Button, Card, CardHeader, Field, Notice, PageHeader, Pill, SimBadge, useAction } from '../components/ui';
+import { Button, Card, CardHeader, ErrorNote, Field, Notice, PageHeader, Pill, SimBadge, useAction } from '../components/ui';
 import ActivityFeed from '../components/ActivityFeed';
 
 interface Preset { label: string; name: string; category: string; qty: number; storage: string; deadline: number }
@@ -62,6 +62,7 @@ export default function Simulator() {
       <PageHeader title="Voice simulator" crumbs="Developer demo" subtitle="Drive the same operations a Twilio voice agent will call. Every call and donation created here is labeled simulated. No real call or SMS is ever made." />
       <Notice tone="amber" title="Simulation only"><span className="flex items-center gap-2"><FlaskConical className="h-4 w-4" />These controls call the internal /api/voice routes with unique event IDs, the same contract documented in VOICE_INTEGRATION.md.</span></Notice>
 
+      {(list.error || rests.error) && <div className="mt-4"><ErrorNote message={list.error ?? rests.error} /></div>}
       <div className="mt-6 grid gap-4 lg:grid-cols-3">
         <Card className="lg:col-span-1">
           <CardHeader title="Demo clock" subtitle={clock ? `${clock.mode === 'demo' ? 'Demo time' : 'Real time'}: ${fmtTime(clock.now)}${clock.frozen ? ' (frozen)' : ''}` : ''} />
@@ -71,7 +72,7 @@ export default function Simulator() {
               {[5, 15, 30].map((m) => <Button key={m} small variant="secondary" icon={<FastForward className="h-4 w-4" />} onClick={async () => { await post('adv', '/simulator/clock/advance', { minutes: m }, `Advanced ${m} min`); afterChange(); }}>+{m} min</Button>)}
               <Button small variant="secondary" onClick={async () => { await post('frz', '/simulator/clock', { mode: 'demo', time: clock?.now, frozen: !clock?.frozen }, clock?.frozen ? 'Clock running' : 'Clock frozen'); refreshClock(); }}>{clock?.frozen ? 'Unfreeze' : 'Freeze'}</Button>
             </div>
-            <p className="text-xs text-forest-800/70">Advance time to test reservation expiry (30 min) and pickup deadlines.</p>
+            <p className="text-xs text-forest-800/75">Advance time to test reservation expiry (30 min) and pickup deadlines.</p>
           </div>
           <div className="space-y-2 border-t border-sage-200 p-4">
             <Button className="w-full" variant="ember" icon={<Zap className="h-4 w-4" />} loading={busy === 'scn'} onClick={loadScenario}>Load late-night scenario (11:02 PM, 45 meals)</Button>
@@ -104,7 +105,7 @@ export default function Simulator() {
         <CardHeader title="Control a donation" subtitle="Choose the response each organization gives. Results are predictable." action={
           <select className="input max-w-xs" aria-label="Donation" value={donationId ?? ''} onChange={(e) => setDonationId(Number(e.target.value) || null)}><option value="">Select donation…</option>
             {list.data?.donations.filter((x) => ['needs_review', 'awaiting_match', 'partially_matched', 'matched', 'unmatched'].includes(x.status)).map((x) => <option key={x.id} value={x.id}>{x.ref} · {x.restaurantName}</option>)}</select>} />
-        {!d ? <p className="p-5 text-sm text-forest-800/70">Pick or create a donation to simulate organization calls.</p> : (
+        {!d ? <p className="p-5 text-sm text-forest-800/75">Pick or create a donation to simulate organization calls.</p> : (
           <div className="space-y-4 p-4">
             <div className="flex flex-wrap items-center gap-3 text-sm"><b>{d.ref}</b><Pill tone={donationTone(d.status)}>{donationLabel(d.status)}</Pill>
               <span>{d.quantities.available} available · {d.quantities.reserved + d.quantities.confirmed} matched · {d.quantities.collected} collected</span>
@@ -114,7 +115,7 @@ export default function Simulator() {
                 <Button small variant="secondary" loading={busy === 'cp'} disabled={!d.reservations.some((r) => !['collected', 'released', 'expired'].includes(r.status))} onClick={async () => { await post('cp', `/simulator/donations/${d.id}/complete-pickups`, {}, 'Pickups completed (simulated)'); afterChange(); }}>Complete all pickups</Button></span></div>
             {d.status === 'needs_review' && <Notice tone="amber">This donation is in manual review. Approve it from the Administrator view (Operations, Review queue).</Notice>}
             <div className="space-y-2">{d.matches.filter((m) => m.eligible).map((m) => <OrgControl key={m.organizationId} m={m} d={d} post={post} busy={busy} onChange={afterChange} clockNow={clock?.now} />)}
-              {d.matches.every((m) => !m.eligible) && <p className="text-sm text-forest-800/70">No eligible organizations. {d.unmatchedReason}</p>}</div>
+              {d.matches.every((m) => !m.eligible) && <p className="text-sm text-forest-800/75">No eligible organizations. {d.unmatchedReason}</p>}</div>
             <GpsSimulator d={d} />
             {d.reservations.filter((r) => ['reserved', 'confirmed'].includes(r.status)).length > 0 && (
               <div><h3 className="mb-2 font-display text-lg font-semibold">Pickups</h3><div className="space-y-2">{d.reservations.filter((r) => ['reserved', 'confirmed'].includes(r.status)).map((r) => (
@@ -143,8 +144,8 @@ function OrgControl({ m, d, post, busy, onChange, clockNow }: { m: Match; d: Don
   const eta = new Date((clockNow ? new Date(clockNow).getTime() : Date.now()) + mins * 60_000).toISOString();
   return (
     <div className="rounded-xl border border-sage-200 bg-white p-3">
-      <div className="flex flex-wrap items-center justify-between gap-2"><div><b>{m.label} · {m.name}</b> <span className="text-xs text-forest-800/60">{m.distanceMiles} mi · rank #{m.rank}</span></div>
-        <div className="flex gap-1.5"><SimBadge /><Pill tone={callTone(m.callStatus)}>{callLabel(m.callStatus)}</Pill>{m.responseReason && <span className="text-xs text-forest-800/70">{m.responseReason}</span>}</div></div>
+      <div className="flex flex-wrap items-center justify-between gap-2"><div><b>{m.label} · {m.name}</b> <span className="text-xs text-forest-800/75">{m.distanceMiles} mi · rank #{m.rank}</span></div>
+        <div className="flex gap-1.5"><SimBadge /><Pill tone={callTone(m.callStatus)}>{callLabel(m.callStatus)}</Pill>{m.responseReason && <span className="text-xs text-forest-800/75">{m.responseReason}</span>}</div></div>
       <div className="mt-2 flex flex-wrap items-end gap-2">
         {m.callStatus === 'not_called' && <Button small icon={<Phone className="h-4 w-4" />} loading={busy === key('o')} onClick={() => act('o', () => post(key('o'), '/voice/calls/outbound', { eventId: uuid(), donationId: d.id, organizationId: m.organizationId }, `Calling ${m.name} (simulated)`))}>Initiate call</Button>}
         {m.callStatus === 'calling' && callId && <>

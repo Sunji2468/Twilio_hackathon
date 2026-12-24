@@ -6,15 +6,17 @@ import { getDb } from '../db/connection';
 import { config } from '../config';
 import { AppError, forbidden, notFound } from '../domain/errors';
 import { eventBus } from '../services/activity';
+import type { RescueEvent } from '../../shared/events';
 import { computeAnalytics } from '../services/analytics';
-import { getClock } from '../services/clock';
+import { RANGE_KEYS, resolveRange, type RangeKey } from '../services/impactRange';
+import { getClock, now } from '../services/clock';
 import { approveReview, cancelDonation, createDonation, rematchDonation } from '../services/donationService';
 import { sweep } from '../services/maintenance';
 import { getOrganization, listOrganizations, setVerification, updateOrganization } from '../services/orgService';
 import { cancelPickup, confirmHandover, confirmPickup, listPickups, simulateContactRecipient, updatePickupStatus } from '../services/pickupService';
 import * as q from '../services/queries';
 import { recordOrganizationResponse, requestOutboundCall } from '../services/voiceOps';
-import { idParam, parse, requireRole, wrap } from '../http';
+import { idParam, parse, requireRole, wrap, demoUsersEnabled } from '../http';
 import { DonationSchema, OrgResponseSchema } from '../schemas';
 import { ORG_TYPES, TRANSPORT_MODES, VERIFICATION_STATUSES, FOOD_CATEGORIES } from '../../shared/domain';
 import { rowToEvent } from '../services/activity';
@@ -25,6 +27,7 @@ const eid = () => crypto.randomUUID();
 
 // ---- Session / clock ----
 coreRouter.get('/session/users', wrap(async (_req, res) => {
+  if (!demoUsersEnabled()) return res.json({ users: [], demoMode: false });
   const users = await getDb().prepare('SELECT id, name, role, restaurant_id, organization_id FROM rescuerelay_users ORDER BY role, id').all() as Row[];
   res.json({ users: users.map((u) => ({ id: u.id, name: u.name, role: u.role, restaurantId: u.restaurant_id, organizationId: u.organization_id })) });
 }));
@@ -47,14 +50,26 @@ coreRouter.get('/events', (req, res) => {
   res.set({ 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache, no-transform', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
   res.flushHeaders();
   res.write('retry: 3000\n\n');
-  const send = (ev: unknown & { id: number }) => res.write(`id: ${ev.id}\nevent: rescue\ndata: ${JSON.stringify(ev)}\n\n`);
+  const viewer = req.viewer;
+  // Filtering may query the database, so events are written through a per-connection chain to keep their order.
+  let chain: Promise<void> = Promise.resolve();
+  const send = (ev: RescueEvent) => {
+    chain = chain.then(async () => { const out = await q.eventForViewer(viewer, ev); if (out && !res.writableEnded) res.write(`id: ${ev.id}\nevent: rescue\ndata: ${JSON.stringify(out)}\n\n`); })
+      .catch((e) => console.error('event filter failed', e));
+  };
   eventBus.on('event', send);
   const hb = setInterval(() => res.write(': keep-alive\n\n'), 20_000);
   req.on('close', () => { clearInterval(hb); eventBus.off('event', send); });
 });
 
 // ---- Donations ----
+/** Scoped data needs a signed-in (demo) user. Anonymous visitors only get public aggregate pages. */
+function requireDemoUser(req: import('express').Request): undefined {
+  if (req.viewer.role === 'public') throw forbidden('Choose a demo user to view this information.');
+  return undefined;
+}
 coreRouter.get('/donations', wrap(async (req, res) => {
+  requireDemoUser(req);
   await sweep();
   const status = typeof req.query.status === 'string' ? req.query.status : undefined;
   res.json({ donations: await q.listDonations(req.viewer, { status }) });
@@ -122,6 +137,7 @@ coreRouter.post('/donations/:id/respond', wrap(async (req, res) => {
 
 // ---- Pickups ----
 coreRouter.get('/pickups', wrap(async (req, res) => {
+  requireDemoUser(req);
   await sweep();
   const v = req.viewer;
   const rows = await listPickups({ organizationId: v.role === 'organization' ? v.organizationId ?? undefined : undefined, restaurantId: v.role === 'restaurant' ? v.restaurantId ?? undefined : undefined,
@@ -191,18 +207,22 @@ coreRouter.get('/organizations/:id/dashboard', wrap(async (req, res) => {
 coreRouter.get('/restaurants', wrap(async (_req, res) => res.json({ restaurants: await q.restaurantsList() })));
 coreRouter.get('/restaurants/:id', wrap(async (req, res) => {
   const id = idParam(req);
-  if (req.viewer.role === 'restaurant' && req.viewer.restaurantId !== id) throw forbidden();
+  // Full contact details: the restaurant itself and administrators only.
+  if (!(req.viewer.role === 'admin' || (req.viewer.role === 'restaurant' && req.viewer.restaurantId === id))) throw forbidden('Restaurant contact details are visible only to the restaurant and administrators.');
   res.json(await q.restaurantFull(id));
 }));
-coreRouter.get('/calls', wrap(async (req, res) => res.json({ calls: await q.listCalls(req.viewer, { donationId: req.query.donationId ? Number(req.query.donationId) : undefined }) })));
-coreRouter.get('/activity', wrap(async (req, res) => res.json({ activity: await q.listActivity(req.viewer, {
+coreRouter.get('/calls', wrap(async (req, res) => requireDemoUser(req) ?? res.json({ calls: await q.listCalls(req.viewer, { donationId: req.query.donationId ? Number(req.query.donationId) : undefined }) })));
+coreRouter.get('/activity', wrap(async (req, res) => requireDemoUser(req) ?? res.json({ activity: await q.listActivity(req.viewer, {
   donationId: req.query.donationId ? Number(req.query.donationId) : undefined, limit: req.query.limit ? Math.min(200, Number(req.query.limit)) : 50 }) })));
 coreRouter.get('/analytics', wrap(async (req, res) => {
+  requireDemoUser(req);
   await sweep();
   const v = req.viewer;
   const rid = v.role === 'restaurant' ? v.restaurantId ?? undefined : req.query.restaurantId ? Number(req.query.restaurantId) : undefined;
   if (v.role === 'organization') throw forbidden('Platform analytics are available to restaurants (own data) and administrators.');
-  res.json(await computeAnalytics(rid));
+  // Optional period: ?range=7d|30d|90d|all|custom (custom needs ?from=YYYY-MM-DD&to=YYYY-MM-DD). No parameters means all time.
+  const q = parse(z.object({ range: z.enum(RANGE_KEYS as [RangeKey, ...RangeKey[]]).optional(), from: z.string().max(10).optional(), to: z.string().max(10).optional() }), req.query);
+  res.json(await computeAnalytics(rid, resolveRange({ key: q.range, from: q.from, to: q.to }, now(), config.timezone)));
 }));
-coreRouter.get('/notifications', wrap(async (req, res) => res.json({ notifications: await q.listNotifications(req.viewer) })));
+coreRouter.get('/notifications', wrap(async (req, res) => requireDemoUser(req) ?? res.json({ notifications: await q.listNotifications(req.viewer) })));
 void ORG_TYPES; void rowToEvent;

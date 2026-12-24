@@ -1,12 +1,14 @@
 import { useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowRight, Clock, HeartHandshake, MapPin, PhoneCall, ShieldCheck, Truck, Utensils } from 'lucide-react';
+import { ArrowRight, Clock, HeartHandshake, MapPin, PhoneCall, Play, ShieldCheck, Truck, Utensils } from 'lucide-react';
 import { useApi } from '../lib/hooks';
 import { useSession } from '../context/Session';
 import { Logo, PublicNav } from '../components/Layout';
+import RescueHero from '../components/hero/RescueHero';
+import HeroBackdrop from '../components/hero/HeroBackdrop';
 
 const U = (id: string, w = 900) => `https://images.unsplash.com/${id}?auto=format&fit=crop&w=${w}&q=70`;
-const PHOTOS = { hero: U('photo-1593113598332-cd288d649433', 1400), veg: U('photo-1488459716781-31db52582fe9'), soup: U('photo-1547592180-85f173990554'), bread: U('photo-1509440159596-0249088772ff'), share: U('photo-1488521787991-ed7bbaae773c') };
+const PHOTOS = { veg: U('photo-1488459716781-31db52582fe9'), soup: U('photo-1547592180-85f173990554'), bread: U('photo-1509440159596-0249088772ff'), share: U('photo-1488521787991-ed7bbaae773c') };
 
 /** Photo with a graceful offline fallback so the page works without internet access. */
 function Photo({ src, alt, className = '' }: { src: string; alt: string; className?: string }) {
@@ -28,40 +30,46 @@ export default function Landing() {
   const nav = useNavigate();
   const { users, switchUser } = useSession();
   const stats = useApi<{ totalDonations: number; completedRescues: number; mealsRecorded: number; activeRestaurants: number; activeOrganizations: number; successRate: number | null; phone: string }>('/public/stats', { live: false });
-  const enter = (role: 'restaurant' | 'organization') => {
+  const [explore, setExplore] = useState(0);
+  const enter = (role: 'restaurant' | 'organization', path?: string) => {
     const u = users.find((x) => x.role === role && x.name.includes(role === 'restaurant' ? 'Maple Street' : 'Night Outreach')) ?? users.find((x) => x.role === role);
-    if (u) { switchUser(u.id); nav(role === 'restaurant' ? '/app/restaurant' : '/app/organization'); } else nav('/app');
+    if (u) { switchUser(u.id); nav(path ?? (role === 'restaurant' ? '/app/restaurant' : '/app/organization')); } else nav('/app');
   };
   const s = stats.data;
   return (
     <div className="bg-cream-100">
-      <section className="relative isolate overflow-hidden bg-forest-900 pb-24 pt-32 text-cream-50">
-        <Photo src={PHOTOS.hero} alt="Volunteers packing donated food into boxes" className="absolute inset-0 -z-20 h-full w-full opacity-30" />
-        <div className="absolute inset-0 -z-10 bg-forest-900/70" />
+      <section className="relative isolate overflow-hidden bg-forest-900 pb-12 pt-24 text-cream-50 sm:pb-16 lg:pt-24">
+        <HeroBackdrop />
         <PublicNav><button onClick={() => nav('/app')} className="btn bg-lime-300 text-forest-900 hover:bg-lime-200">Open dashboard</button></PublicNav>
-        <div className="mx-auto grid max-w-7xl items-center gap-10 px-5 lg:grid-cols-[1.3fr_1fr]">
+        <div className="mx-auto grid max-w-7xl gap-8 px-5 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)] lg:items-start lg:gap-6">
           <Reveal>
-            <p className="mb-4 inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold uppercase tracking-widest text-lime-300"><Clock className="h-3.5 w-3.5" />Urgent food rescue, voice first</p>
-            <h1 className="max-w-3xl text-5xl font-semibold leading-[1.05] sm:text-6xl">One call. Less waste. <span className="text-lime-300">More meals.</span></h1>
-            <p className="mt-6 max-w-xl text-lg text-cream-100/90">Most surplus food marketplaces wait for someone to claim it. RescueRelay finds the organizations that can collect unexpected leftovers tonight, when the kitchen is closing, and phones them for you.</p>
-            <div className="mt-8 flex flex-wrap gap-3">
-              <button onClick={() => enter('restaurant')} className="btn bg-ember-500 px-6 py-3 text-base text-white hover:bg-ember-600"><Utensils className="h-4 w-4" />I'm a restaurant</button>
-              <button onClick={() => enter('organization')} className="btn bg-cream-50 px-6 py-3 text-base text-forest-900 hover:bg-white"><HeartHandshake className="h-4 w-4" />I'm a recipient organization</button>
-              <Link to="/register" className="btn border border-cream-50/40 px-5 py-3 text-base text-cream-50 hover:bg-white/10">Register your account</Link>
-              <Link to="/app/directory" className="btn px-4 py-3 text-base text-cream-50 hover:bg-white/10">Browse organizations<ArrowRight className="h-4 w-4" /></Link>
+            <div className="lg:pt-8 xl:pt-12">
+              <p className="mb-4 inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold uppercase tracking-widest text-lime-300"><Clock className="h-3.5 w-3.5" />Urgent food rescue, voice first</p>
+              <h1 className="max-w-3xl text-5xl font-semibold leading-[1.05] sm:text-6xl">One call. Less waste. <span className="text-lime-300">More meals.</span></h1>
+              <p className="mt-5 max-w-md text-lg text-cream-100/90">A kitchen calls once at closing time. RescueRelay finds the organizations that can collect the food tonight, and phones them for you.</p>
+              <div className="mt-7 flex flex-wrap gap-3">
+                <button onClick={() => enter('restaurant')} className="btn bg-ember-700 px-6 py-3 text-base text-white hover:bg-ember-800"><Utensils className="h-4 w-4" />I'm a restaurant</button>
+                <button onClick={() => enter('organization')} className="btn bg-cream-50 px-6 py-3 text-base text-forest-900 hover:bg-white"><HeartHandshake className="h-4 w-4" />I'm a recipient organization</button>
+              </div>
+              <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2">
+                <button onClick={() => setExplore((n) => n + 1)} className="btn border border-lime-300/60 px-5 py-2.5 text-base text-lime-300 hover:bg-lime-300/10"><Play className="h-4 w-4" />Explore the simulated rescue</button>
+                <span className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-cream-100/80">
+                  <Link to="/register" className="underline-offset-4 hover:text-cream-50 hover:underline">Register your account</Link>
+                  <Link to="/app/directory" className="inline-flex items-center gap-1 underline-offset-4 hover:text-cream-50 hover:underline">Browse organizations<ArrowRight className="h-3.5 w-3.5" /></Link>
+                </span>
+              </div>
+              <p className="mt-6 max-w-md text-xs text-cream-100/70">Development build: all organizations, calls and numbers are fictional. No real calls or messages are sent.</p>
             </div>
-            <p className="mt-6 text-xs text-cream-100/70">Development build: all organizations, calls and numbers are fictional. No real calls or messages are sent.</p>
           </Reveal>
-          <div className="hidden lg:block"><div className="rotate-1 overflow-hidden rounded-3xl border-4 border-cream-50/20 shadow-2xl"><Photo src={PHOTOS.veg} alt="Fresh vegetables ready for donation" className="h-[26rem] w-full" /></div></div>
+          <RescueHero exploreSignal={explore} />
         </div>
       </section>
-
       <section id="how" className="mx-auto max-w-7xl px-5 py-20">
         <h2 className="text-4xl font-semibold">How a rescue works</h2>
         <p className="mt-2 max-w-2xl text-forest-800/80">From closing-time call to confirmed handover, with every step timestamped and visible to the restaurant.</p>
         <ol className="mt-10 grid gap-4 md:grid-cols-5">
           {STEPS.map((st, i) => (
-            <li key={st.title} className="card p-5"><div className="mb-3 flex items-center gap-2"><span className="flex h-9 w-9 items-center justify-center rounded-full bg-forest-800 text-lime-300"><st.icon className="h-4 w-4" /></span><span className="text-xs font-bold text-forest-800/50">0{i + 1}</span></div>
+            <li key={st.title} className="card p-5"><div className="mb-3 flex items-center gap-2"><span className="flex h-9 w-9 items-center justify-center rounded-full bg-forest-800 text-lime-300"><st.icon className="h-4 w-4" /></span><span className="text-xs font-bold text-forest-800/75">0{i + 1}</span></div>
               <h3 className="text-lg font-semibold">{st.title}</h3><p className="mt-1 text-sm text-forest-800/80">{st.body}</p></li>))}
         </ol>
       </section>
@@ -90,7 +98,7 @@ export default function Landing() {
           {[['Meals recorded as rescued', s?.mealsRecorded], ['Completed rescues', s?.completedRescues], ['Restaurants in demo', s?.activeRestaurants], ['Organizations (verified, fictional)', s?.activeOrganizations]].map(([l, v]) => (
             <div key={String(l)} className="card p-5"><dd className="font-display text-4xl font-semibold">{v ?? '—'}</dd><dt className="mt-1 text-sm text-forest-800/80">{l}</dt></div>))}
         </dl>
-        <p className="mt-4 text-xs text-forest-800/70">Counted only from confirmed handovers in the seeded database and simulated activity. Matched but uncollected food is not included.</p>
+        <p className="mt-4 text-xs text-forest-800/75">Counted only from confirmed handovers in the seeded database and simulated activity. Matched but uncollected food is not included.</p>
       </section>
 
       <section id="call" className="bg-forest-900 py-20 text-cream-50">
@@ -103,7 +111,7 @@ export default function Landing() {
         </div>
       </section>
 
-      <footer className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-5 py-8 text-sm text-forest-800/70"><Logo /><span>Development baseline · fictional organizations · no real calls or messages.</span></footer>
+      <footer className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-5 py-8 text-sm text-forest-800/75"><Logo /><span>Development baseline · fictional organizations · no real calls or messages.</span></footer>
     </div>
   );
 }

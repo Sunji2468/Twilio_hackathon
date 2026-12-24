@@ -307,7 +307,12 @@ describe('complete simulated rescue workflow and analytics', () => {
     expect((await computeAnalytics()).recorded.mealsCollected).toBe(0 + ((await one(`SELECT COALESCE(SUM(collected_quantity),0) q FROM rescuerelay_reservations r JOIN rescuerelay_donations d ON d.id=r.donation_id WHERE r.status='collected' AND d.tracking_unit='meals'`)).q as number));
 
     const mealsBefore = (await computeAnalytics()).recorded.mealsCollected as number;
+    // LATE_NIGHT is 04:02 UTC on Jan 15, which is 11:02 PM on Jan 14 in the app time zone.
+    const dayMeals = async (day: string) => (((await computeAnalytics()).dailyMeals as { day: string; meals: number }[]).find((d) => d.day === day)?.meals ?? 0);
+    const jan14 = await dayMeals('2025-01-14'), jan15 = await dayMeals('2025-01-15');
     await runPickupCompletion(id);
+    expect(await dayMeals('2025-01-14')).toBe(jan14 + 45); // bucketed by local handover date, not UTC
+    expect(await dayMeals('2025-01-15')).toBe(jan15);
     expect((await one('SELECT status FROM rescuerelay_donations WHERE id = ?', id)).status).toBe('completed');
     expect((await computeAnalytics()).recorded.mealsCollected).toBe(mealsBefore + 45);
 

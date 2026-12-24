@@ -1,0 +1,890 @@
+{
+  "summary": {
+    "label": "SYNTHETIC BENCHMARK. Fictional restaurants, organizations and donations. Not real-world food rescue impact.",
+    "generatedAt": "2026-12-24T20:46:12.188Z",
+    "commit": "e22f92b",
+    "dirty": false,
+    "environment": {
+      "node": "v22.24.0",
+      "platform": "darwin arm64",
+      "cpu": "Apple M3 Pro",
+      "database": "local PostgreSQL (throwaway schema)"
+    },
+    "scenarioClock": "2025-01-15T04:02:00.000Z",
+    "scenarios": 11,
+    "scenariosPassed": 11,
+    "checks": 108,
+    "checksPassed": 108
+  },
+  "matchingPerformance": {
+    "intakeSamples": 25,
+    "intakeP50Ms": 21,
+    "intakeP95Ms": 27,
+    "intakeMaxMs": 49,
+    "rankCandidates": 1000,
+    "rankMsPerEvaluation": 133.31,
+    "rankEligible": 409
+  },
+  "fixture": {
+    "restaurant": "[RescueBench] Night Shift Kitchen (fictional)",
+    "organizations": [
+      {
+        "name": "[RescueBench] Late Owl Shelter (fictional)",
+        "purpose": "Open overnight (8 PM–6 AM): eligible late at night"
+      },
+      {
+        "name": "[RescueBench] After-Hours Collective (fictional)",
+        "purpose": "Closed at night but offers after-hours pickup: eligible"
+      },
+      {
+        "name": "[RescueBench] Daytime Pantry (fictional)",
+        "purpose": "Closed at night, no after-hours pickup: excluded CLOSED"
+      },
+      {
+        "name": "[RescueBench] Produce Co-op (fictional)",
+        "purpose": "Accepts produce only: excluded CATEGORY_NOT_ACCEPTED for meals"
+      },
+      {
+        "name": "[RescueBench] No-Van Mission (fictional)",
+        "purpose": "Has no transport: excluded NO_TRANSPORT"
+      },
+      {
+        "name": "[RescueBench] Short-Range Kitchen (fictional)",
+        "purpose": "Travels at most 1 mile: excluded OUT_OF_RADIUS"
+      },
+      {
+        "name": "[RescueBench] Cold-Storage Pantry (fictional)",
+        "purpose": "No hot holding: excluded STORAGE_INCOMPATIBLE for hot food"
+      }
+    ]
+  },
+  "results": [
+    {
+      "id": "late-night-availability",
+      "title": "Late-night availability (11:02 PM)",
+      "checks": [
+        {
+          "name": "eligible set equals the organizations open now or offering after-hours pickup",
+          "expected": [
+            "afterHours",
+            "lateOwl"
+          ],
+          "actual": [
+            "afterHours",
+            "lateOwl"
+          ],
+          "pass": true
+        },
+        {
+          "name": "daytime pantry is excluded as CLOSED",
+          "expected": true,
+          "actual": true,
+          "pass": true
+        },
+        {
+          "name": "overnight shelter (open now, nearer) ranks above the after-hours collective",
+          "expected": "lateOwl",
+          "actual": "lateOwl",
+          "pass": true
+        },
+        {
+          "name": "donation is awaiting a match",
+          "expected": "awaiting_match",
+          "actual": "awaiting_match",
+          "pass": true
+        },
+        {
+          "name": "audit: no donation is over-allocated",
+          "expected": 0,
+          "actual": 0,
+          "pass": true
+        },
+        {
+          "name": "audit: no donation is marked completed without full collection",
+          "expected": 0,
+          "actual": 0,
+          "pass": true
+        },
+        {
+          "name": "audit: analytics meals equal the collected meal quantities in the database",
+          "expected": 0,
+          "actual": 0,
+          "pass": true
+        },
+        {
+          "name": "audit: every relevant donation has exactly one outcome",
+          "expected": 1,
+          "actual": 1,
+          "pass": true
+        }
+      ],
+      "metrics": {
+        "createAndMatchMs": 64
+      },
+      "durationMs": 263,
+      "pass": true
+    },
+    {
+      "id": "incompatible-categories",
+      "title": "Incompatible food categories and storage",
+      "checks": [
+        {
+          "name": "daytime excluded with CLOSED",
+          "expected": true,
+          "actual": true,
+          "pass": true
+        },
+        {
+          "name": "produceOnly excluded with CATEGORY_NOT_ACCEPTED",
+          "expected": true,
+          "actual": true,
+          "pass": true
+        },
+        {
+          "name": "noVan excluded with NO_TRANSPORT",
+          "expected": true,
+          "actual": true,
+          "pass": true
+        },
+        {
+          "name": "shortRange excluded with OUT_OF_RADIUS",
+          "expected": true,
+          "actual": true,
+          "pass": true
+        },
+        {
+          "name": "coldOnly excluded with STORAGE_INCOMPATIBLE",
+          "expected": true,
+          "actual": true,
+          "pass": true
+        },
+        {
+          "name": "12 kg with unknown servings is held for manual review and nobody is contacted",
+          "expected": [
+            "needs_review",
+            0
+          ],
+          "actual": [
+            "needs_review",
+            0
+          ],
+          "pass": true
+        },
+        {
+          "name": "produce donation reaches the produce co-op and the overnight shelter only",
+          "expected": [
+            "lateOwl",
+            "produceOnly"
+          ],
+          "actual": [
+            "lateOwl",
+            "produceOnly"
+          ],
+          "pass": true
+        },
+        {
+          "name": "reserving for an excluded organization is refused",
+          "expected": "ORGANIZATION_NOT_ELIGIBLE",
+          "actual": "ORGANIZATION_NOT_ELIGIBLE",
+          "pass": true
+        },
+        {
+          "name": "audit: no donation is over-allocated",
+          "expected": 0,
+          "actual": 0,
+          "pass": true
+        },
+        {
+          "name": "audit: no donation is marked completed without full collection",
+          "expected": 0,
+          "actual": 0,
+          "pass": true
+        },
+        {
+          "name": "audit: analytics meals equal the collected meal quantities in the database",
+          "expected": 0,
+          "actual": 0,
+          "pass": true
+        },
+        {
+          "name": "audit: every relevant donation has exactly one outcome",
+          "expected": 3,
+          "actual": 3,
+          "pass": true
+        }
+      ],
+      "metrics": {},
+      "durationMs": 198,
+      "pass": true
+    },
+    {
+      "id": "partial-allocations",
+      "title": "Partial allocations across two organizations",
+      "checks": [
+        {
+          "name": "first organization takes part of the food",
+          "expected": "partial",
+          "actual": "partial",
+          "pass": true
+        },
+        {
+          "name": "15 meals remain available after a 25-meal partial acceptance",
+          "expected": 15,
+          "actual": 15,
+          "pass": true
+        },
+        {
+          "name": "status is partially matched",
+          "expected": "partially_matched",
+          "actual": "partially_matched",
+          "pass": true
+        },
+        {
+          "name": "requesting more than remains is refused",
+          "expected": "INSUFFICIENT_AVAILABLE",
+          "actual": "INSUFFICIENT_AVAILABLE",
+          "pass": true
+        },
+        {
+          "name": "second organization takes the remainder",
+          "expected": "accepted",
+          "actual": "accepted",
+          "pass": true
+        },
+        {
+          "name": "allocation is complete with nothing over-allocated",
+          "expected": {
+            "reserved": 40,
+            "available": 0
+          },
+          "actual": {
+            "reserved": 40,
+            "available": 0
+          },
+          "pass": true
+        },
+        {
+          "name": "status is matched",
+          "expected": "matched",
+          "actual": "matched",
+          "pass": true
+        },
+        {
+          "name": "organization capacity is enforced (overnight shelter holds 25 of 30)",
+          "expected": "EXCEEDS_ORG_CAPACITY",
+          "actual": "EXCEEDS_ORG_CAPACITY",
+          "pass": true
+        },
+        {
+          "name": "audit: no donation is over-allocated",
+          "expected": 0,
+          "actual": 0,
+          "pass": true
+        },
+        {
+          "name": "audit: no donation is marked completed without full collection",
+          "expected": 0,
+          "actual": 0,
+          "pass": true
+        },
+        {
+          "name": "audit: analytics meals equal the collected meal quantities in the database",
+          "expected": 0,
+          "actual": 0,
+          "pass": true
+        },
+        {
+          "name": "audit: every relevant donation has exactly one outcome",
+          "expected": 2,
+          "actual": 2,
+          "pass": true
+        }
+      ],
+      "metrics": {},
+      "durationMs": 237,
+      "pass": true
+    },
+    {
+      "id": "concurrent-reservations",
+      "title": "Concurrent reservations for the same food",
+      "checks": [
+        {
+          "name": "over-allocations in 15 races of 25+25 against 40 meals",
+          "expected": 0,
+          "actual": 0,
+          "pass": true
+        },
+        {
+          "name": "every race had exactly one winner",
+          "expected": 15,
+          "actual": 15,
+          "pass": true
+        },
+        {
+          "name": "no race let both organizations reserve",
+          "expected": 0,
+          "actual": 0,
+          "pass": true
+        },
+        {
+          "name": "audit: no donation is over-allocated",
+          "expected": 0,
+          "actual": 0,
+          "pass": true
+        },
+        {
+          "name": "audit: no donation is marked completed without full collection",
+          "expected": 0,
+          "actual": 0,
+          "pass": true
+        },
+        {
+          "name": "audit: analytics meals equal the collected meal quantities in the database",
+          "expected": 0,
+          "actual": 0,
+          "pass": true
+        },
+        {
+          "name": "audit: every relevant donation has exactly one outcome",
+          "expected": 0,
+          "actual": 0,
+          "pass": true
+        }
+      ],
+      "metrics": {
+        "raceTrials": 15,
+        "raceP50Ms": 15,
+        "raceMaxMs": 43
+      },
+      "durationMs": 878,
+      "pass": true
+    },
+    {
+      "id": "duplicate-voice-callbacks",
+      "title": "Duplicate voice callbacks and retried webhooks",
+      "checks": [
+        {
+          "name": "a retried outbound-call request returns the same call",
+          "expected": [
+            false,
+            true,
+            1
+          ],
+          "actual": [
+            false,
+            true,
+            1
+          ],
+          "pass": true
+        },
+        {
+          "name": "only one outbound call row exists",
+          "expected": 1,
+          "actual": 1,
+          "pass": true
+        },
+        {
+          "name": "three simultaneous deliveries of one callback create one reservation",
+          "expected": 1,
+          "actual": 1,
+          "pass": true
+        },
+        {
+          "name": "duplicates are flagged and return the same pickup",
+          "expected": true,
+          "actual": true,
+          "pass": true
+        },
+        {
+          "name": "reserved quantity counts the callback once",
+          "expected": 20,
+          "actual": 20,
+          "pass": true
+        },
+        {
+          "name": "a second, different acceptance from the same organization is refused",
+          "expected": "ALREADY_RESERVED",
+          "actual": "ALREADY_RESERVED",
+          "pass": true
+        },
+        {
+          "name": "audit: no donation is over-allocated",
+          "expected": 0,
+          "actual": 0,
+          "pass": true
+        },
+        {
+          "name": "audit: no donation is marked completed without full collection",
+          "expected": 0,
+          "actual": 0,
+          "pass": true
+        },
+        {
+          "name": "audit: analytics meals equal the collected meal quantities in the database",
+          "expected": 0,
+          "actual": 0,
+          "pass": true
+        },
+        {
+          "name": "audit: every relevant donation has exactly one outcome",
+          "expected": 1,
+          "actual": 1,
+          "pass": true
+        }
+      ],
+      "metrics": {},
+      "durationMs": 188,
+      "pass": true
+    },
+    {
+      "id": "unanswered-calls",
+      "title": "Unanswered calls",
+      "checks": [
+        {
+          "name": "no answer is recorded on the match",
+          "expected": "no_answer",
+          "actual": "no_answer",
+          "pass": true
+        },
+        {
+          "name": "the food stays available and the donation stays open",
+          "expected": [
+            40,
+            "awaiting_match"
+          ],
+          "actual": [
+            40,
+            "awaiting_match"
+          ],
+          "pass": true
+        },
+        {
+          "name": "the next eligible organization can still be called",
+          "expected": "OK",
+          "actual": "OK",
+          "pass": true
+        },
+        {
+          "name": "when every eligible organization fails to answer, the donation is unmatched with a stated reason",
+          "expected": [
+            "unmatched",
+            true
+          ],
+          "actual": [
+            "unmatched",
+            true
+          ],
+          "pass": true
+        },
+        {
+          "name": "unanswered calls never count as rescued food",
+          "expected": 0,
+          "actual": 0,
+          "pass": true
+        },
+        {
+          "name": "audit: no donation is over-allocated",
+          "expected": 0,
+          "actual": 0,
+          "pass": true
+        },
+        {
+          "name": "audit: no donation is marked completed without full collection",
+          "expected": 0,
+          "actual": 0,
+          "pass": true
+        },
+        {
+          "name": "audit: analytics meals equal the collected meal quantities in the database",
+          "expected": 0,
+          "actual": 0,
+          "pass": true
+        },
+        {
+          "name": "audit: every relevant donation has exactly one outcome",
+          "expected": 1,
+          "actual": 1,
+          "pass": true
+        }
+      ],
+      "metrics": {},
+      "durationMs": 202,
+      "pass": true
+    },
+    {
+      "id": "transport-limitations",
+      "title": "Transport and travel-radius limitations",
+      "checks": [
+        {
+          "name": "organization without transport is excluded with NO_TRANSPORT",
+          "expected": true,
+          "actual": true,
+          "pass": true
+        },
+        {
+          "name": "organization beyond its own travel radius is excluded with OUT_OF_RADIUS",
+          "expected": true,
+          "actual": true,
+          "pass": true
+        },
+        {
+          "name": "no call can be placed to an organization without transport",
+          "expected": "ORGANIZATION_NOT_ELIGIBLE",
+          "actual": "ORGANIZATION_NOT_ELIGIBLE",
+          "pass": true
+        },
+        {
+          "name": "with a 12-minute deadline, organizations that cannot arrive in time are excluded (CANNOT_MEET_DEADLINE)",
+          "expected": true,
+          "actual": true,
+          "pass": true
+        },
+        {
+          "name": "audit: no donation is over-allocated",
+          "expected": 0,
+          "actual": 0,
+          "pass": true
+        },
+        {
+          "name": "audit: no donation is marked completed without full collection",
+          "expected": 0,
+          "actual": 0,
+          "pass": true
+        },
+        {
+          "name": "audit: analytics meals equal the collected meal quantities in the database",
+          "expected": 0,
+          "actual": 0,
+          "pass": true
+        },
+        {
+          "name": "audit: every relevant donation has exactly one outcome",
+          "expected": 2,
+          "actual": 2,
+          "pass": true
+        }
+      ],
+      "metrics": {},
+      "durationMs": 191,
+      "pass": true
+    },
+    {
+      "id": "expired-reservations",
+      "title": "Expired reservations and missed deadlines",
+      "checks": [
+        {
+          "name": "an unconfirmed reservation expires after the TTL",
+          "expected": [
+            "expired",
+            1
+          ],
+          "actual": [
+            "expired",
+            1
+          ],
+          "pass": true
+        },
+        {
+          "name": "expired quantity returns to available",
+          "expected": 40,
+          "actual": 40,
+          "pass": true
+        },
+        {
+          "name": "a reservation the restaurant confirmed does not expire on the TTL",
+          "expected": "confirmed",
+          "actual": "confirmed",
+          "pass": true
+        },
+        {
+          "name": "past the deadline with nothing collected, the donation expires",
+          "expected": "expired",
+          "actual": "expired",
+          "pass": true
+        },
+        {
+          "name": "expired donations count as unsuccessful, never as rescued",
+          "expected": [
+            0,
+            1
+          ],
+          "actual": [
+            0,
+            1
+          ],
+          "pass": true
+        },
+        {
+          "name": "audit: no donation is over-allocated",
+          "expected": 0,
+          "actual": 0,
+          "pass": true
+        },
+        {
+          "name": "audit: no donation is marked completed without full collection",
+          "expected": 0,
+          "actual": 0,
+          "pass": true
+        },
+        {
+          "name": "audit: analytics meals equal the collected meal quantities in the database",
+          "expected": 0,
+          "actual": 0,
+          "pass": true
+        },
+        {
+          "name": "audit: every relevant donation has exactly one outcome",
+          "expected": 1,
+          "actual": 1,
+          "pass": true
+        }
+      ],
+      "metrics": {},
+      "durationMs": 263,
+      "pass": true
+    },
+    {
+      "id": "cancelled-pickups",
+      "title": "Cancelled pickups",
+      "checks": [
+        {
+          "name": "cancelling without a reason is refused",
+          "expected": "REASON_REQUIRED",
+          "actual": "REASON_REQUIRED",
+          "pass": true
+        },
+        {
+          "name": "another organization cannot cancel this pickup",
+          "expected": "FORBIDDEN",
+          "actual": "FORBIDDEN",
+          "pass": true
+        },
+        {
+          "name": "pickup is cancelled and its reservation released",
+          "expected": [
+            "cancelled",
+            "released"
+          ],
+          "actual": [
+            "cancelled",
+            "released"
+          ],
+          "pass": true
+        },
+        {
+          "name": "the full quantity is available again",
+          "expected": 40,
+          "actual": 40,
+          "pass": true
+        },
+        {
+          "name": "a completed pickup cannot be cancelled afterwards",
+          "expected": "INVALID_TRANSITION",
+          "actual": "INVALID_TRANSITION",
+          "pass": true
+        },
+        {
+          "name": "only the completed handover is counted (25, not 50)",
+          "expected": 25,
+          "actual": 25,
+          "pass": true
+        },
+        {
+          "name": "audit: no donation is over-allocated",
+          "expected": 0,
+          "actual": 0,
+          "pass": true
+        },
+        {
+          "name": "audit: no donation is marked completed without full collection",
+          "expected": 0,
+          "actual": 0,
+          "pass": true
+        },
+        {
+          "name": "audit: analytics meals equal the collected meal quantities in the database",
+          "expected": 25,
+          "actual": 25,
+          "pass": true
+        },
+        {
+          "name": "audit: every relevant donation has exactly one outcome",
+          "expected": 1,
+          "actual": 1,
+          "pass": true
+        }
+      ],
+      "metrics": {},
+      "durationMs": 316,
+      "pass": true
+    },
+    {
+      "id": "gps-interruptions",
+      "title": "GPS interruptions during a pickup",
+      "checks": [
+        {
+          "name": "before the collector starts, tracking is not started",
+          "expected": "not_started",
+          "actual": "not_started",
+          "pass": true
+        },
+        {
+          "name": "a fresh simulated position shows as simulated GPS (never as live)",
+          "expected": "simulated",
+          "actual": "simulated",
+          "pass": true
+        },
+        {
+          "name": "no update for longer than the stale threshold shows as stale",
+          "expected": "stale",
+          "actual": "stale",
+          "pass": true
+        },
+        {
+          "name": "a device that loses its fix shows as unavailable",
+          "expected": "unavailable",
+          "actual": "unavailable",
+          "pass": true
+        },
+        {
+          "name": "tracking recovers when positions resume",
+          "expected": "simulated",
+          "actual": "simulated",
+          "pass": true
+        },
+        {
+          "name": "the handover succeeds despite the interruption",
+          "expected": "completed",
+          "actual": "completed",
+          "pass": true
+        },
+        {
+          "name": "tracking ends after the handover",
+          "expected": "ended",
+          "actual": "ended",
+          "pass": true
+        },
+        {
+          "name": "audit: no donation is over-allocated",
+          "expected": 0,
+          "actual": 0,
+          "pass": true
+        },
+        {
+          "name": "audit: no donation is marked completed without full collection",
+          "expected": 0,
+          "actual": 0,
+          "pass": true
+        },
+        {
+          "name": "audit: analytics meals equal the collected meal quantities in the database",
+          "expected": 20,
+          "actual": 20,
+          "pass": true
+        },
+        {
+          "name": "audit: every relevant donation has exactly one outcome",
+          "expected": 1,
+          "actual": 1,
+          "pass": true
+        }
+      ],
+      "metrics": {},
+      "durationMs": 328,
+      "pass": true
+    },
+    {
+      "id": "confirmed-handovers",
+      "title": "Confirmed handovers and rescue accounting",
+      "checks": [
+        {
+          "name": "reserved, confirmed and arrived food is not yet rescued",
+          "expected": 0,
+          "actual": 0,
+          "pass": true
+        },
+        {
+          "name": "a wrong confirmation code is refused",
+          "expected": "INVALID_CODE",
+          "actual": "INVALID_CODE",
+          "pass": true
+        },
+        {
+          "name": "the organization cannot confirm its own handover",
+          "expected": "FORBIDDEN",
+          "actual": "FORBIDDEN",
+          "pass": true
+        },
+        {
+          "name": "collected quantity records what was handed over (25 + 10)",
+          "expected": 35,
+          "actual": 35,
+          "pass": true
+        },
+        {
+          "name": "the 5 meals not collected reopen for matching",
+          "expected": 5,
+          "actual": 5,
+          "pass": true
+        },
+        {
+          "name": "meals rescued equals confirmed handovers only",
+          "expected": 35,
+          "actual": 35,
+          "pass": true
+        },
+        {
+          "name": "a donation collected in part is partial, not completed",
+          "expected": {
+            "completed": 0,
+            "partial": 1
+          },
+          "actual": {
+            "completed": 0,
+            "partial": 1
+          },
+          "pass": true
+        },
+        {
+          "name": "a fully collected donation is completed and adds its meals",
+          "expected": [
+            1,
+            55
+          ],
+          "actual": [
+            1,
+            55
+          ],
+          "pass": true
+        },
+        {
+          "name": "audit: no donation is over-allocated",
+          "expected": 0,
+          "actual": 0,
+          "pass": true
+        },
+        {
+          "name": "audit: no donation is marked completed without full collection",
+          "expected": 0,
+          "actual": 0,
+          "pass": true
+        },
+        {
+          "name": "audit: analytics meals equal the collected meal quantities in the database",
+          "expected": 55,
+          "actual": 55,
+          "pass": true
+        },
+        {
+          "name": "audit: every relevant donation has exactly one outcome",
+          "expected": 2,
+          "actual": 2,
+          "pass": true
+        }
+      ],
+      "metrics": {},
+      "durationMs": 361,
+      "pass": true
+    }
+  ]
+}

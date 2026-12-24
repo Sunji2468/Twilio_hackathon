@@ -4,17 +4,18 @@ import { Plus } from 'lucide-react';
 import { useApi } from '../lib/hooks';
 import type { DonationSummary } from '../lib/types';
 import { useSession } from '../context/Session';
-import { Button, Card, EmptyState, ErrorNote, PageHeader, Spinner } from '../components/ui';
+import { Button, Card, EmptyState, ErrorNote, LoadFailed, PageHeader, Spinner } from '../components/ui';
 import DonationCard from '../components/DonationCard';
 
 const FILTERS = [['all', 'All'], ['active', 'Active'], ['completed', 'Completed'], ['closed', 'Expired / cancelled / unmatched']] as const;
 
 export default function DonationsList() {
   const { user } = useSession();
-  const { data, error, loading } = useApi<{ donations: DonationSummary[] }>('/donations');
+  const { data, error, loading, reload } = useApi<{ donations: DonationSummary[] }>('/donations');
   const [f, setF] = useState<(typeof FILTERS)[number][0]>('all');
   const [q, setQ] = useState('');
   if (loading && !data) return <Spinner />;
+  if (error && !data) return <LoadFailed message={error} onRetry={reload} />;
   const rows = (data?.donations ?? []).filter((d) => {
     if (f === 'active' && !['needs_review', 'awaiting_match', 'partially_matched', 'matched'].includes(d.status)) return false;
     if (f === 'completed' && !['completed', 'partially_completed'].includes(d.status)) return false;

@@ -4,7 +4,7 @@ One call. Less waste. More meals.
 
 RescueRelay coordinates urgent food donations. A restaurant with unexpected leftovers calls, and the platform finds nearby recipient organizations that can collect the food tonight, contacts them, splits the food between them if needed, and tracks the pickup until the restaurant confirms the handover.
 
-**This is the simulation baseline.** There is no Twilio, no LLM, no external map API and no paid service. Calls are simulated by `MockVoiceService`, all organizations are fictional, and nothing is ever dialed or texted. The licence (MIT) is a proposal and needs the project owners' approval.
+**Simulation first.** Without keys everything runs locally: calls to organizations are simulated by `MockVoiceService`, all organizations are fictional, and nothing is dialed or texted. With Twilio and OpenAI keys the **inbound restaurant phone line** is live (Twilio Conversation Relay, see [TEAMMATE_HANDOFF.md](TEAMMATE_HANDOFF.md)); outbound calls to organizations stay simulated until `TwilioVoiceService` exists. Google Maps and Routes are optional ([GOOGLE_MAPS_SETUP.md](GOOGLE_MAPS_SETUP.md)). Feature status: [docs/RELEASE_READINESS.md](docs/RELEASE_READINESS.md). The licence (MIT) is a proposal and needs the project owners' approval.
 
 ## Quick start
 
@@ -34,6 +34,13 @@ RescueRelay uses PostgreSQL through Prisma. All tables live in the `rescuerelay`
 | `npm run build` | Typecheck and production client build into `dist/` |
 | `npm start` | Serve API and built client on `:3001` (after `npm run build`) |
 | `npm run seed -- --reset` | Delete and re-seed the database |
+| `npm run demo:run` | Scripted end-to-end demonstration through the voice operations (see [DEMO_GUIDE.md](DEMO_GUIDE.md)) |
+| `npm run demo:reset -- --dry-run` / `--yes` | Remove only demo-created records; keeps seeded and real data |
+| `npm run check:secrets` | Fail if a tracked file looks like it contains a credential |
+| `npm run bench` | RescueBench: matching, allocation and accounting scenarios on fictional data ([docs/rescuebench/](docs/rescuebench/README.md)) |
+| `npm run dev:voice` | App plus a Cloudflare tunnel for the Twilio voice webhook |
+| `node scripts/isolated-db.mjs create\|drop rescuerelay_<name>` | Throwaway local database for audits and demo runs |
+| `npm run audit:pages`, `npm run audit:interactions` | Browser audits (accessibility, overflow, errors, main buttons) against an isolated server |
 
 ## Try it in two minutes
 
@@ -66,6 +73,12 @@ docs/                   Event contract for visualizations
 
 ## Documentation
 
+- [TEAMMATE_HANDOFF.md](TEAMMATE_HANDOFF.md): Twilio, LLM voice agent, SMS and deployment handoff, with exact operations and payloads
+- [SECURITY.md](SECURITY.md): security review, demo versus production
+- [GOOGLE_MAPS_SETUP.md](GOOGLE_MAPS_SETUP.md): Google services, key restrictions, fallbacks, verification
+- [docs/RELEASE_READINESS.md](docs/RELEASE_READINESS.md): implemented, simulated, live and unresolved, feature by feature
+- [docs/rescuebench/](docs/rescuebench/README.md): RescueBench method and latest results (synthetic, not real-world impact)
+- [docs/AUDIT_REPORT.md](docs/AUDIT_REPORT.md): audit findings and fixes (written before the Postgres migration)
 - [ARCHITECTURE.md](ARCHITECTURE.md): layers, database schema, donation lifecycle, matching algorithm
 - [API_CONTRACT.md](API_CONTRACT.md): endpoints, schemas, errors
 - [VOICE_INTEGRATION.md](VOICE_INTEGRATION.md): the Voice Service interface and how to replace the mock with Twilio
@@ -85,4 +98,4 @@ docs/                   Event contract for visualizations
 
 ## Remaining work before a public deployment
 
-Real authentication and authorization (the demo switcher must go), the Twilio implementation and webhook signature validation, approved local food-safety policies in `server/domain/policy.ts`, HTTPS and secrets management, rate limiting, a production database/backup plan, disabling `/api/simulator` (off automatically when `NODE_ENV=production`), licensed photography (landing photos are hotlinked from Unsplash and fall back to a flat colour offline), accessibility audit, and legal review of call-consent and recording rules.
+See [docs/RELEASE_READINESS.md](docs/RELEASE_READINESS.md). In short: real authentication and authorization (the demo switcher must go), outbound Twilio calls and SMS, approved local food-safety policies in `server/domain/policy.ts`, HTTPS and secrets management, rate limiting, a production database/backup plan, disabling `/api/simulator` (off automatically when `NODE_ENV=production`), licensed photography (landing photos are hotlinked from Unsplash and fall back to a flat colour offline), accessibility audit, and legal review of call-consent and recording rules.

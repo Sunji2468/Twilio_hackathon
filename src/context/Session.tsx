@@ -39,7 +39,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [refreshClock]);
 
   useEffect(() => {
-    const es = new EventSource('/api/events');
+    // The stream is filtered per viewer on the server; EventSource cannot send the demo-user header.
+    const es = new EventSource(userId ? `/api/events?demoUser=${encodeURIComponent(String(userId))}` : '/api/events');
     es.onopen = () => setConnected(true);
     es.onerror = () => setConnected(false);
     es.addEventListener('rescue', (m) => {
@@ -49,7 +50,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       if (ev.type === 'clock.changed' || ev.type === 'system.reset') refreshClock();
     });
     return () => es.close();
-  }, [refreshClock]);
+  }, [refreshClock, userId]);
 
   const user = useMemo(() => users.find((u) => u.id === userId) ?? null, [users, userId]);
   const switchUser = useCallback((id: number | null) => { setDemoUserId(id); setUserId(id); setVersion((v) => v + 1); }, []);

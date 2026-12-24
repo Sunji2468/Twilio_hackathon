@@ -1,0 +1,49 @@
+{
+ "ranAt": "2026-12-24T19:30:51.604Z",
+ "sizes": {
+  "desktop": {
+   "foldHeight": 900,
+   "heroBottom": 860,
+   "controlsBottom": 860,
+   "mode": "3d",
+   "headlineMs": 2040,
+   "sceneMs": 11350,
+   "horizontalOverflowPx": 0,
+   "googleMapsRequests": 0,
+   "errors": []
+  },
+  "laptop": {
+   "foldHeight": 720,
+   "heroBottom": 860,
+   "controlsBottom": 860,
+   "mode": "3d",
+   "headlineMs": 312,
+   "sceneMs": 4721,
+   "horizontalOverflowPx": 0,
+   "googleMapsRequests": 0,
+   "errors": []
+  },
+  "tablet": {
+   "foldHeight": 1180,
+   "heroBottom": 1254,
+   "controlsBottom": 1254,
+   "mode": "3d",
+   "headlineMs": 253,
+   "sceneMs": 5621,
+   "horizontalOverflowPx": 0,
+   "googleMapsRequests": 0,
+   "errors": []
+  },
+  "mobile": {
+   "foldHeight": 844,
+   "heroBottom": 1358,
+   "controlsBottom": 1358,
+   "mode": "3d",
+   "headlineMs": 258,
+   "sceneMs": 5556,
+   "horizontalOverflowPx": 0,
+   "googleMapsRequests": 0,
+   "errors": []
+  }
+ }
+}

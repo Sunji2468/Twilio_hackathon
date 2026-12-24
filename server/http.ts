@@ -24,16 +24,35 @@ declare module 'express-serve-static-core' {
   interface Request { viewer: Viewer; actor: Actor; demoUser: Row | null }
 }
 
-/** Demo user switcher: `X-Demo-User: <users.id>`. Replace with real auth before public deployment. */
+/**
+ * Demo user switcher: `X-Demo-User: <users.id>`. Replace with real auth before public deployment.
+ * EventSource cannot send headers, so `GET /api/events?demoUser=<id>` is accepted for that one stream.
+ *
+ * The switcher lets anyone act as any user, including the administrator. It is on in development and tests.
+ * In production (NODE_ENV=production) it is off unless DEMO_MODE=true is set explicitly; with it off every request
+ * is anonymous, so only public pages work until real authentication replaces it. Read at call time for tests.
+ */
+export const demoUsersEnabled = () => process.env.NODE_ENV !== 'production' || process.env.DEMO_MODE === 'true';
 export async function demoUser(req: Request, _res: Response, next: NextFunction) {
-  const id = Number(req.header('x-demo-user'));
-  const u = id ? (await getDb().prepare('SELECT * FROM rescuerelay_users WHERE id = ?').get(id) as Row | undefined) : undefined;
+  if (!demoUsersEnabled()) {
+    req.demoUser = null; req.viewer = { role: 'public' }; req.actor = { role: 'system', label: 'Anonymous' };
+    return next();
+  }
+  const fromQuery = req.method === 'GET' && req.path === '/events' && typeof req.query.demoUser === 'string' ? req.query.demoUser : undefined;
+  const id = Number(req.header('x-demo-user') ?? fromQuery);
+  let u: Row | undefined;
+  try { u = id ? (await getDb().prepare('SELECT * FROM rescuerelay_users WHERE id = ?').get(id) as Row | undefined) : undefined; } catch (e) { return next(e); }
   req.demoUser = u ?? null;
   req.viewer = u ? { role: u.role, restaurantId: u.restaurant_id, organizationId: u.organization_id } : { role: 'public' };
   req.actor = u ? { role: u.role, label: u.name.split(' · ')[1] ?? u.name, restaurantId: u.restaurant_id, organizationId: u.organization_id } : { role: 'system', label: 'Anonymous' };
   next();
 }
 
+/** Baseline response headers. A Content-Security-Policy is left to deployment (Google Maps needs its own allowances). */
+export function securityHeaders(_req: Request, res: Response, next: NextFunction) {
+  res.set({ 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'X-Frame-Options': 'DENY', 'Permissions-Policy': 'geolocation=(self), camera=(), microphone=()' });
+  next();
+}
 export function requireRole(req: Request, ...roles: Array<'restaurant' | 'organization' | 'admin'>) {
   if (!roles.includes(req.viewer.role as never)) throw forbidden(`This action requires one of: ${roles.join(', ')}.`);
 }

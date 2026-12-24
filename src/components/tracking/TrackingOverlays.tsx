@@ -7,15 +7,15 @@ import { STATE_COLOR } from './neighborhood';
 
 export function TrackingMetrics({ scene }: { scene: RescueScene }) {
   const metrics = rescueMetrics(scene), unit = scene.totals.unit, offered = scene.totals.offered;
-  return <dl className="twin-metrics" aria-label="Rescue metrics">
+  return <div className="twin-metrics" role="group" aria-label="Rescue metrics">
     {[
       { key: 'available', label: `Available ${unit}`, value: metrics.available, Icon: Package, hint: 'Still unclaimed', share: metrics.available },
       { key: 'matched', label: `Matched ${unit}`, value: metrics.matched, Icon: Link2, hint: `of ${offered} offered`, share: metrics.matched },
       { key: 'pickups', label: 'Active pickups', value: metrics.activePickups, Icon: Truck, hint: 'Status reported', share: null },
       { key: 'rescued', label: `Rescued ${unit}`, value: metrics.rescued, Icon: Leaf, hint: 'Handover confirmed', share: metrics.rescued },
-    ].map(({key,label,value,Icon,hint,share}) => <div className={`twin-metric ${key}`} key={key} data-metric={key}><Icon size={16}/><div><dt>{label}</dt><dd>{value}<small>{hint}</small></dd>
+    ].map(({key,label,value,Icon,hint,share}) => <div className={`twin-metric ${key}`} key={key} data-metric={key}><Icon size={16} aria-hidden/><div><dl><dt>{label}</dt><dd>{value}<small>{hint}</small></dd></dl>
       <span className={`twin-metric-bar ${share == null ? 'empty' : ''}`} aria-hidden><i style={{width:`${share != null && offered > 0 ? Math.min(100,share/offered*100) : 0}%`}}/></span></div></div>)}
-  </dl>;
+  </div>;
 }
 export function TrackingPanels({ scene, selected, onSelect, onClear }: { scene: RescueScene; selected?: SceneNode; onSelect: (node: SceneNode) => void; onClear: () => void }) {
   const [showAll, setShowAll] = useState(false);
@@ -35,7 +35,7 @@ export function TrackingPanels({ scene, selected, onSelect, onClear }: { scene: 
       <div className="twin-panel-heading"><span><PhoneCall size={12}/> Recipient responses</span><em>{recipients.length}</em></div>
       <div className="twin-response-list">
         {!recipients.length && <p className="twin-empty">Waiting for matching results.</p>}
-        {recipients.map(node => <button key={node.id} className={`twin-response ${selected?.id===node.id ? 'selected' : ''}`} onClick={()=>onSelect(node)} aria-label={`Recipient details: ${node.name}`}>
+        {recipients.map(node => <button key={node.id} className={`twin-response ${selected?.id===node.id ? 'selected' : ''}`} onClick={()=>onSelect(node)}>
           <span className="twin-response-name"><i style={{background:STATE_COLOR[node.state]}}/><strong>{node.name}</strong></span>
           <span className="twin-response-status"><em className={`twin-chip ${node.state}`} style={{color:STATE_COLOR[node.state],background:`${STATE_COLOR[node.state]}17`}}>{node.state==='contacting' && <PhoneCall size={9}/>}{node.state==='excluded' ? 'Ineligible' : node.callStatus ? callLabel(node.callStatus) : node.stateLabel}</em><b>{node.quantity != null ? `${node.quantity} ${scene.totals.unit}` : '—'}</b></span>
           <span className="twin-response-eta"><Truck size={10}/>{['completed','collected','cancelled'].includes(node.state) ? node.stateLabel : node.estimatedPickupAt ? `Est. pickup ${fmtTime(node.estimatedPickupAt)}` : 'Pickup time not set'}</span>
