@@ -36,10 +36,11 @@ const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 /**
  * Turns "21:00" (24-hour, local) and an optional "YYYY-MM-DD" into an ISO instant. Without a date, the next time the
- * clock shows that time: "by 9" at 8 pm means tonight, "by 1:00" at 11 pm means after midnight.
+ * clock shows that time: "by 9" at 8 pm means tonight, "by 1:00" at 11 pm means after midnight. With direction
+ * 'previous' it is the most recent such time instead ("cooked at 5" said at 11 pm means 5 pm today).
  * Returns null when the input is not a valid time.
  */
-export function resolveLocalTime(time: string, date: string | undefined, now: Date, timeZone: string): string | null {
+export function resolveLocalTime(time: string, date: string | undefined, now: Date, timeZone: string, direction: 'next' | 'previous' = 'next'): string | null {
   const t = TIME_RE.exec(time.trim());
   if (!t) return null;
   const hour = Number(t[1]), minute = Number(t[2]);
@@ -51,9 +52,12 @@ export function resolveLocalTime(time: string, date: string | undefined, now: Da
   }
   const today = localDateParts(now, timeZone);
   let instant = zonedToInstant({ ...today, hour, minute }, timeZone);
-  if (instant.getTime() <= now.getTime()) {
+  if (direction === 'next' && instant.getTime() <= now.getTime()) {
     const tomorrow = localDateParts(new Date(now.getTime() + 24 * 3_600_000), timeZone);
     instant = zonedToInstant({ ...tomorrow, hour, minute }, timeZone);
+  } else if (direction === 'previous' && instant.getTime() > now.getTime()) {
+    const yesterday = localDateParts(new Date(now.getTime() - 24 * 3_600_000), timeZone);
+    instant = zonedToInstant({ ...yesterday, hour, minute }, timeZone);
   }
   return instant.toISOString();
 }

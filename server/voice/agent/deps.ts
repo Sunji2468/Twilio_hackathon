@@ -6,7 +6,7 @@ import type { RelayClaims } from '../twilio/signature';
 /** What a call session depends on. Tests replace these with fakes. */
 export interface SessionDeps {
   llm: LlmClient;
-  loadFlow: (claims: RelayClaims) => Promise<FlowRuntime>;
+  loadFlow: (claims: RelayClaims, opts?: { demo?: boolean }) => Promise<FlowRuntime>;
   setupDeadlineMs?: number;
 }
 

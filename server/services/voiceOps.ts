@@ -68,7 +68,8 @@ export function createDonationFromCall(i: { eventId: string; callId?: number; do
   return idempotent(i.eventId, 'create_donation', async () => {
     if (i.callId) await getCall(i.callId);
     const id = await createDonation(i.donation, { source: i.simulated ? 'voice_simulated' : 'voice', eventId: i.eventId, callId: i.callId ?? null, simulated: i.simulated, actorLabel: 'Voice agent' });
-    if (i.callId) await updateCall(i.callId, { status: 'completed', summary: `Donation ${await donationRef(id)} registered.`, donationId: id }, { eventId: null, type: 'conversation.completed' });
+    // A simulated call is finished once the donation exists. A live call stays open until the caller hangs up.
+    if (i.callId) await updateCall(i.callId, { ...(i.simulated ? { status: 'completed' } : {}), summary: `Donation ${await donationRef(id)} registered.`, donationId: id }, { eventId: null, type: 'conversation.completed' });
     return getDonationStatus(id);
   });
 }

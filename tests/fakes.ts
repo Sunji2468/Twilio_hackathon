@@ -1,7 +1,7 @@
 import { getDb } from '../server/db/connection';
 import { CallSession, type SessionSocket } from '../server/voice/agent/CallSession';
 import type { SessionDeps } from '../server/voice/agent/deps';
-import { endCallTool, type FlowRuntime, type ToolSpec } from '../server/voice/agent/flows';
+import { endCallTool, loadFlow, type FlowRuntime, type ToolSpec } from '../server/voice/agent/flows';
 import type { LlmClient, LlmEvent, LlmRequest } from '../server/voice/agent/llm';
 import type { RelayClaims } from '../server/voice/twilio/signature';
 
@@ -31,10 +31,12 @@ export async function waitFor(cond: () => boolean | Promise<boolean>, ms = 6000,
 export type Step = (req: LlmRequest) => AsyncIterable<LlmEvent>;
 export class ScriptedLlm implements LlmClient {
   requests: LlmRequest[] = [];
+  /** Used once the scripted steps run out (for example to answer donation updates). */
+  fallback: Step | null = null;
   constructor(public steps: Step[]) {}
   stream(req: LlmRequest): AsyncIterable<LlmEvent> {
     this.requests.push({ ...req, messages: structuredClone(req.messages) }); // the session keeps mutating its list
-    const step = this.steps.shift();
+    const step = this.steps.shift() ?? this.fallback;
     if (!step) throw new Error('ScriptedLlm: no step left for this request');
     return step(req);
   }
@@ -53,6 +55,10 @@ export const callsTool = (name: string, args: unknown, before = ''): Step => asy
   if (before) yield { type: 'text', delta: before };
   yield { type: 'tool_calls', calls: [{ id: `call_${name}_${Math.random().toString(16).slice(2, 8)}`, name, arguments: typeof args === 'string' ? args : JSON.stringify(args) }] };
 };
+/** Asks for several tools in one answer. */
+export const callsTools = (calls: { name: string; args: unknown }[]): Step => async function* () {
+  yield { type: 'tool_calls', calls: calls.map((c, i) => ({ id: `call_${i}_${Math.random().toString(16).slice(2, 8)}`, name: c.name, arguments: JSON.stringify(c.args) })) };
+};
 // eslint-disable-next-line require-yield
 export const fails = (message = 'model unavailable'): Step => async function* () { throw new Error(message); };
 /** Never answers until aborted. */
@@ -63,18 +69,19 @@ export const testFlow = (over: Partial<FlowRuntime> = {}, extraTools: ToolSpec<n
   tools: [endCallTool as ToolSpec<never>, ...extraTools], ...over,
 });
 
-export async function newCallRow(sid = 'CAfake'): Promise<RelayClaims> {
+export async function newCallRow(sid = 'CAfake', over: Partial<RelayClaims> = {}): Promise<RelayClaims> {
   const callId = await getDb().prepare(`INSERT INTO rescuerelay_voice_calls (direction, party_type, party_name, status, started_at, is_simulated, provider, external_call_id) VALUES ('inbound','restaurant','Test','initiated',?,0,'twilio',?)`).insert(new Date().toISOString(), sid);
-  return { cs: sid, flow: 'restaurant_intake', callId, accountType: 'restaurant', accountId: 1, exp: Date.now() + 60_000 };
+  return { cs: sid, flow: 'restaurant_intake', callId, accountType: 'restaurant', accountId: 1, exp: Date.now() + 60_000, ...over };
 }
 
 export interface Harness { ws: FakeSocket; llm: ScriptedLlm; claims: RelayClaims; session: CallSession; prompt(text: string, last?: boolean): Promise<void>; interrupt(heard?: string): void; status(): Promise<string> }
 /** A started session whose setup has completed. */
-export async function startSession(steps: Step[], opts: { flow?: FlowRuntime; sid?: string } = {}): Promise<Harness> {
+export async function startSession(steps: Step[], opts: { flow?: FlowRuntime; sid?: string; realFlow?: boolean; fallback?: Step; claims?: Partial<RelayClaims> } = {}): Promise<Harness> {
   const ws = new FakeSocket();
   const llm = new ScriptedLlm(steps);
-  const claims = await newCallRow(opts.sid ?? 'CAfake');
-  const deps: SessionDeps = { llm, loadFlow: async () => opts.flow ?? testFlow() };
+  if (opts.fallback) llm.fallback = opts.fallback;
+  const claims = await newCallRow(opts.sid ?? 'CAfake', opts.claims);
+  const deps: SessionDeps = { llm, loadFlow: opts.realFlow ? loadFlow : async () => opts.flow ?? testFlow() };
   const session = new CallSession(ws as unknown as SessionSocket, claims, deps);
   session.start();
   ws.receive({ type: 'setup', callSid: claims.cs, from: '+17045550111' });

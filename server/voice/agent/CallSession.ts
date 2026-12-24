@@ -1,6 +1,9 @@
 import type { WebSocket } from 'ws';
 import { config } from '../../config';
 import { AppError } from '../../domain/errors';
+import { normalizePhone } from '../../domain/phone';
+import { eventBus } from '../../services/activity';
+import type { RescueEvent } from '../../../shared/events';
 import { getDb } from '../../db/connection';
 import { updateCall } from '../../services/callService';
 import { vlog } from '../log';
@@ -9,7 +12,9 @@ import type { RelayClaims } from '../twilio/signature';
 import type { SessionDeps } from './deps';
 import type { FlowRuntime, ToolContext, ToolSpec } from './flows';
 import { toolParameters, type ChatMessage, type ToolCall } from './llm';
+import { sandboxAccount } from '../../services/accountService';
 import { LeakFilter, endsWithFarewell } from './textFilter';
+import { noteForEvent } from './updates';
 
 /** The subset of a WebSocket the session needs, so tests can drive it without a network. */
 export type SessionSocket = Pick<WebSocket, 'send' | 'close' | 'on' | 'readyState'>;
@@ -50,8 +55,18 @@ export class CallSession {
   private maxTimer: NodeJS.Timeout | null = null;
   private silenceTimer: NodeJS.Timeout | null = null;
   private closeWaiters: (() => void)[] = [];
+  private callerPhone: string | null = null;
+  /** Things the model should tell the caller (donation updates), delivered as soon as the agent is free. */
+  private notes: string[] = [];
+  private notesTimer: NodeJS.Timeout | null = null;
+  private watching: number | null = null;
+  private onEvent = (ev: RescueEvent) => {
+    if (this.watching === null || ev.donationId !== this.watching) return;
+    const note = noteForEvent(ev);
+    if (note) this.addNote(note);
+  };
 
-  constructor(private ws: SessionSocket, readonly claims: RelayClaims, private deps: SessionDeps) {
+  constructor(private ws: SessionSocket, public claims: RelayClaims, private deps: SessionDeps) {
     this.ready = new Promise((r) => { this.resolveReady = r; });
   }
 
@@ -115,6 +130,7 @@ export class CallSession {
   private async onSetup(m: SetupMessage): Promise<void> {
     if (this.setupTimer) { clearTimeout(this.setupTimer); this.setupTimer = null; }
     if (m.callSid !== this.claims.cs) { vlog('setup.mismatch', { callSid: m.callSid }); this.ws.close(1008, 'call mismatch'); return; }
+    this.callerPhone = normalizePhone(m.from);
     await updateCall(this.claims.callId, { status: 'in_progress' }, { type: 'relay.setup' });
     this.flow = await this.deps.loadFlow(this.claims);
     this.messages = [{ role: 'system', content: this.flow.systemPrompt }, { role: 'assistant', content: this.flow.greeting }];
@@ -156,8 +172,8 @@ export class CallSession {
   private async drain(): Promise<void> {
     this.draining = true;
     try {
-      while (this.pendingUser.length && !this.ending && !this.closed) {
-        const text = this.pendingUser.splice(0).join(' ');
+      while ((this.pendingUser.length || this.notes.length) && !this.ending && !this.closed) {
+        const text = this.pendingUser.length ? this.pendingUser.splice(0).join(' ') : null;
         await this.runTurn(text);
       }
     } finally {
@@ -167,7 +183,38 @@ export class CallSession {
 
   private toolDefs() { return (this.flow?.tools ?? []).map((t) => ({ name: t.name, description: t.description, parameters: toolParameters(t.schema) })); }
 
-  private async runTurn(userText: string): Promise<void> {
+  /** Queues something for the model to tell the caller. Spoken after a short pause so several updates arrive together. */
+  private addNote(note: string): void {
+    if (this.ending || this.closed) return;
+    this.notes.push(note);
+    if (this.notesTimer) return;
+    this.notesTimer = setTimeout(() => {
+      this.notesTimer = null;
+      if (!this.draining && !this.ending && !this.closed) void this.drain();
+    }, config.voiceAgent.noteDelayMs);
+  }
+
+  /** Demo line: continue as a sandbox restaurant or organization. Replaces the instructions and tools, keeps the conversation. */
+  private async switchRole(role: 'restaurant' | 'organization'): Promise<void> {
+    if (this.claims.flow !== 'demo_router') throw new AppError(409, 'ROLE_ALREADY_SET', 'The role has already been chosen on this call.');
+    const acct = await sandboxAccount(role);
+    if (!acct) throw new AppError(503, 'NO_SANDBOX', 'The demo is not available right now.');
+    const next: RelayClaims = { ...this.claims, flow: role === 'restaurant' ? 'restaurant_intake' : 'org_claim', accountType: role, accountId: acct.id };
+    const flow = await this.deps.loadFlow(next, { demo: true });
+    await getDb().prepare('UPDATE rescuerelay_voice_calls SET party_type = ?, restaurant_id = ?, organization_id = ?, party_name = ?, account_type = ?, account_id = ? WHERE id = ?')
+      .run(role, role === 'restaurant' ? acct.id : null, role === 'organization' ? acct.id : null, acct.name, role, acct.id, this.claims.callId);
+    this.claims = next;
+    this.flow = flow;
+    this.messages[0] = { role: 'system', content: flow.systemPrompt };
+    vlog('role.chosen', { callSid: this.claims.cs, role });
+  }
+
+  private watchDonation(donationId: number): void {
+    if (this.watching === null) eventBus.on('event', this.onEvent);
+    this.watching = donationId;
+  }
+
+  private async runTurn(userText: string | null): Promise<void> {
     if (this.turns >= config.voiceAgent.maxTurns) {
       await this.hangUp('We have been talking for a while, so I need to end the call. Thank you for calling RescueRelay. Goodbye.', { summary: 'Call reached the maximum number of turns.' });
       return;
@@ -176,7 +223,8 @@ export class CallSession {
     this.turnSpoke = false;
     this.turnTranscript = '';
     const startedAt = Date.now();
-    this.messages.push({ role: 'user', content: userText });
+    for (const n of this.notes.splice(0)) this.messages.push({ role: 'system', content: `UPDATE to pass on to the caller briefly, in your own words: ${n}` });
+    if (userText !== null) this.messages.push({ role: 'user', content: userText });
     const abort = new AbortController();
     this.active = abort;
     let failures = 0;
@@ -278,7 +326,13 @@ export class CallSession {
     try { args = JSON.parse(call.arguments || '{}'); } catch { return JSON.stringify({ error: 'The arguments were not valid JSON.' }); }
     const parsed = tool.schema.safeParse(args);
     if (!parsed.success) return JSON.stringify({ error: 'Invalid arguments.', problems: parsed.error.issues.map((i) => `${i.path.join('.') || 'arguments'}: ${i.message}`) });
-    const ctx: ToolContext = { claims: this.claims, requestEnd: (summary) => { this.endRequested = summary; } };
+    const ctx: ToolContext = {
+      claims: this.claims, callerPhone: this.callerPhone,
+      requestEnd: (summary) => { this.endRequested = summary; },
+      watchDonation: (id) => this.watchDonation(id),
+      notify: (note) => this.addNote(note),
+      switchRole: (role) => this.switchRole(role),
+    };
     const filler = setTimeout(() => { if (!this.turnSpoke) this.say('One moment.'); }, config.voiceAgent.fillerMs);
     const started = Date.now();
     try {
@@ -327,6 +381,8 @@ export class CallSession {
 
   private async onClose(): Promise<void> {
     this.closed = true;
+    eventBus.off('event', this.onEvent);
+    if (this.notesTimer) clearTimeout(this.notesTimer);
     this.active?.abort();
     for (const w of this.closeWaiters.splice(0)) w();
     await this.finalize('completed', {});
@@ -336,7 +392,8 @@ export class CallSession {
   private async finalize(status: 'completed' | 'failed', o: { summary?: string; failure?: string }): Promise<void> {
     if (this.finalized) return;
     this.finalized = true;
-    for (const t of [this.setupTimer, this.maxTimer, this.silenceTimer]) if (t) clearTimeout(t);
+    for (const t of [this.setupTimer, this.maxTimer, this.silenceTimer, this.notesTimer]) if (t) clearTimeout(t);
+    eventBus.off('event', this.onEvent);
     try {
       const row = await getDb().prepare('SELECT status FROM rescuerelay_voice_calls WHERE id = ?').get(this.claims.callId);
       if (row && !TERMINAL.includes(row.status)) {

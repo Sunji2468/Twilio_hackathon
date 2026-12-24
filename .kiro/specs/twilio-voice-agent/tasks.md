@@ -107,14 +107,14 @@ Goal: same behavior, new database. No new features in this phase.
 
 ## 5. Restaurant flow
 
-- [ ] 5.1 Restaurant prompt: role, field list, confirm-before-submit, unknown-as-unknown, safety stance, injection rule, local time. (Req 5, 10.7)
-- [ ] 5.2 `update_donation_draft` with zod schema and missing-field report. Tests. (Req 5.2 to 5.5)
-- [ ] 5.3 `submit_donation` with confirmation gate, `eventId = rr:{callSid}:donation`, validation errors returned to the model. Duplicate-call test. (Req 5.6 to 5.8)
-- [ ] 5.4 Held-for-review explanation. (Req 5.10)
-- [ ] 5.5 `end_call` with summary, filler line for slow tools. (Req 9.5)
-- [ ] 5.6 Restaurant live updates: subscribe to `call.*` activity for the donation, debounce, speak updates, stop after goodbye. `get_matching_status` tool. Honest wording for simulated organizations. (Req 8)
-- [ ] 5.7 `demo_router` flow for unknown callers in demo mode, sandbox accounts, and sandbox cleanup in the sweep job. (Req 4.3, 10.10)
-- [ ] 5.8 Scripted full call test: report food, interrupt once, change a quantity, confirm, donation created. (Req 13.2)
+- [x] 5.1 Restaurant prompt: role, field list, confirm-before-submit, unknown-as-unknown, safety stance, injection rule, local time. (Req 5, 10.7)
+- [x] 5.2 `update_donation_draft` with zod schema and missing-field report. Tests. (Req 5.2 to 5.5)
+- [x] 5.3 `submit_donation` with confirmation gate, `eventId = rr:{callSid}:donation`, validation errors returned to the model. Duplicate-call test. (Req 5.6 to 5.8)
+- [x] 5.4 Held-for-review explanation. (Req 5.10)
+- [x] 5.5 `end_call` with summary, filler line for slow tools. (Req 9.5)
+- [x] 5.6 Restaurant live updates: subscribe to `call.*` activity for the donation, debounce, speak updates, stop after goodbye. `get_matching_status` tool. Honest wording for simulated organizations. (Req 8)
+- [x] 5.7 `demo_router` flow for unknown callers in demo mode, sandbox accounts, and sandbox cleanup in the sweep job. (Req 4.3, 10.10)
+- [x] 5.8 Scripted full call test: report food, interrupt once, change a quantity, confirm, donation created. (Req 13.2)
 - [ ] 5.9 (you) Real call: report the late-night scenario and watch the donation appear on the dashboard.
 
 **Milestone 4: a real call creates a real donation.**

@@ -88,10 +88,16 @@ export const config = {
     speakingCharsPerSecond: 14,
     /** A tool slower than this makes the agent say "One moment." */
     fillerMs: 1500,
+    /** Pause between simulated organization calls, so a restaurant on the phone hears updates one at a time. */
+    /** Wait before speaking a donation update, so updates that arrive together are told together. */
+    noteDelayMs: 1200,
+    simulationStepMs: Number(process.env.VOICE_SIMULATION_STEP_MS ?? 3500),
     /** Extra wait after the last words before the call is ended. */
     hangupGraceMs: 1200,
     /** After a goodbye with no hang-up call, how long to wait for the caller before ending the call. */
     farewellMs: 3000,
+    /** Demo (sandbox) donations and calls are deleted after this many hours. */
+    sandboxRetentionHours: Number(process.env.SANDBOX_RETENTION_HOURS ?? 24),
     inboundPerCallerPerHour: Number(process.env.VOICE_CALLS_PER_CALLER_HOUR ?? 5),
     inboundPerDay: Number(process.env.VOICE_CALLS_PER_DAY ?? 100),
     /** Conversation Relay speech settings. Empty means Twilio's default. */

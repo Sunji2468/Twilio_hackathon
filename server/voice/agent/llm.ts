@@ -44,7 +44,8 @@ export class OpenAiLlmClient implements LlmClient {
       model: this.model,
       stream: true,
       messages: req.messages.map(toOpenAiMessage),
-      ...(req.tools.length ? { tools: req.tools.map((t) => ({ type: 'function' as const, function: { name: t.name, description: t.description, parameters: t.parameters } })), parallel_tool_calls: false } : {}),
+      // The session runs several tool calls from one answer in order, so batching them only saves a model round trip.
+      ...(req.tools.length ? { tools: req.tools.map((t) => ({ type: 'function' as const, function: { name: t.name, description: t.description, parameters: t.parameters } })) } : {}),
       max_completion_tokens: req.maxTokens,
       ...(isLegacyFamily ? { temperature: 0.3 } : {}),
     }, { signal: req.signal });

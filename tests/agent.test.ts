@@ -7,13 +7,13 @@ import type { ToolSpec } from '../server/voice/agent/flows';
 import { UnavailableLlm } from '../server/voice/agent/llm';
 import { LeakFilter, endsWithFarewell } from '../server/voice/agent/textFilter';
 import { CallSession, type SessionSocket } from '../server/voice/agent/CallSession';
-import { FakeSocket, callsTool, fails, hangs, newCallRow, says, sleep, startSession, testFlow, waitFor } from './fakes';
+import { FakeSocket, callsTool, callsTools, fails, hangs, newCallRow, says, sleep, startSession, testFlow, waitFor } from './fakes';
 import { freshDb } from './helpers';
 
 const saved = { ...config.voiceAgent };
 beforeEach(async () => {
   await freshDb();
-  Object.assign(config.voiceAgent, saved, { speakingCharsPerSecond: 1_000_000, hangupGraceMs: 0, fillerMs: 40, silenceSeconds: 0.15, silenceGraceSeconds: 0.15, farewellMs: 80 });
+  Object.assign(config.voiceAgent, saved, { speakingCharsPerSecond: 1_000_000, hangupGraceMs: 0, fillerMs: 40, silenceSeconds: 30, silenceGraceSeconds: 30, farewellMs: 80 }); // silence is off unless a test turns it on
 });
 afterEach(() => { Object.assign(config.voiceAgent, saved); });
 
@@ -138,6 +138,20 @@ describe('tools', () => {
     expect(JSON.parse(tools[1].content as string)).toMatchObject({ error: 'Unknown tool "nope".' });
   });
 
+  it('runs several tools asked for in one answer, in order, and answers each of them', async () => {
+    const order: string[] = [];
+    const a: ToolSpec<{ n: number }> = { name: 'first', description: 'x', schema: z.object({ n: z.number() }), run: async ({ n }) => { await sleep(30); order.push(`first${n}`); return { n }; } };
+    const b: ToolSpec<{ n: number }> = { name: 'second', description: 'x', schema: z.object({ n: z.number() }), run: async ({ n }) => { order.push(`second${n}`); return { n }; } };
+    const h = await startSession([callsTools([{ name: 'first', args: { n: 1 } }, { name: 'second', args: { n: 2 } }, { name: 'first', args: { n: 'bad' } }]), says('Done.')], { flow: testFlow({}, [a as ToolSpec<never>, b as ToolSpec<never>]) });
+    await h.prompt('go');
+    await waitFor(() => h.ws.spoken().includes('Done'));
+    expect(order).toEqual(['first1', 'second2']);
+    const msgs = h.llm.requests[1].messages;
+    const tools = msgs.filter((m) => m.role === 'tool');
+    expect(tools).toHaveLength(3); // every tool request is answered, which the model API requires
+    expect(JSON.parse(tools[2].content as string)).toMatchObject({ error: 'Invalid arguments.' });
+  });
+
   it('reports a business rule error to the model with its code and details', async () => {
     const strict: ToolSpec<{ n: number }> = { name: 'claim', description: 'x', schema: z.object({ n: z.number() }), run: async () => { throw new AppError(409, 'INSUFFICIENT_AVAILABLE', 'Only 10 remain.', { available: 10 }); } };
     const h = await startSession([callsTool('claim', { n: 50 }), says('Only ten remain.')], { flow: testFlow({}, [strict as ToolSpec<never>]) });
@@ -194,7 +208,6 @@ describe('ending the call', () => {
 
   it('ends a call that reaches the maximum length', async () => {
     config.voiceAgent.maxCallSeconds = 0.4;
-    config.voiceAgent.silenceSeconds = 5; // keep the silence prompt out of this test
     const h = await startSession([]);
     await waitFor(() => h.ws.frames().some((f) => f.type === 'end'));
     expect(h.ws.spoken()).toContain('time limit');
@@ -211,6 +224,7 @@ describe('ending the call', () => {
 
 describe('silence', () => {
   it('asks if the caller is still there, then hangs up', async () => {
+    config.voiceAgent.silenceSeconds = 0.15; config.voiceAgent.silenceGraceSeconds = 0.15;
     const h = await startSession([]);
     await waitFor(() => h.ws.spoken().includes('still there'));
     await waitFor(() => h.ws.frames().some((f) => f.type === 'end'));
@@ -220,7 +234,7 @@ describe('silence', () => {
   });
 
   it('starts counting again after the agent has answered, and resets when the caller speaks', async () => {
-    config.voiceAgent.silenceSeconds = 0.3;
+    config.voiceAgent.silenceSeconds = 0.3; config.voiceAgent.silenceGraceSeconds = 0.3;
     const h = await startSession([says('Okay.')]);
     await sleep(150); await h.prompt('hello');
     await waitFor(() => h.ws.spoken().includes('Okay.'));

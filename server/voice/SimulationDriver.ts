@@ -14,7 +14,7 @@ const tick = async (minutes: number) => { if (getClock().mode === 'demo') await 
  * `sim_behavior` (demo configuration only), so the run is deterministic.
  * It uses the same operations a real voice agent would call.
  */
-export async function runAutoSimulation(donationId: number, opts: { stepMinutes?: number; maxCalls?: number } = {}) {
+export async function runAutoSimulation(donationId: number, opts: { stepMinutes?: number; maxCalls?: number; stepDelayMs?: number } = {}) {
   const db = getDb();
   const step = opts.stepMinutes ?? 1;
   const steps: string[] = [];
@@ -24,6 +24,7 @@ export async function runAutoSimulation(donationId: number, opts: { stepMinutes?
     const next = await db.prepare(`SELECT m.*, o.sim_behavior, o.sim_accept_quantity, o.name FROM rescuerelay_donation_matches m JOIN rescuerelay_organizations o ON o.id = m.organization_id
       WHERE m.donation_id = ? AND m.eligible = 1 AND m.call_status = 'not_called' ORDER BY m.rank LIMIT 1`).get(donationId) as Row | undefined;
     if (!next) break;
+    if (n > 0 && opts.stepDelayMs) await new Promise((r) => setTimeout(r, opts.stepDelayMs));
     const oid = next.organization_id as number;
     const call = await requestOutboundCall({ eventId: eid(), donationId, organizationId: oid });
     const callId = call.result.callId;
