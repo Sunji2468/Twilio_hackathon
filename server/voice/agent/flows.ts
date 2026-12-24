@@ -1,0 +1,70 @@
+import { z } from 'zod';
+import { getDb } from '../../db/connection';
+import { now } from '../../services/clock';
+import type { FlowName, RelayClaims } from '../twilio/signature';
+import { demoRouterPrompt, orgClaimPrompt, restaurantPrompt } from './prompts';
+
+/** What a tool can do to the live call. */
+export interface ToolContext {
+  claims: RelayClaims;
+  /** Ends the call after the agent has finished speaking. The summary is stored on the call record. */
+  requestEnd(summary: string): void;
+}
+
+export interface ToolSpec<A = unknown> {
+  name: string;
+  description: string;
+  schema: z.ZodType<A>;
+  run(args: A, ctx: ToolContext): Promise<unknown>;
+}
+
+/** Everything the session needs for one flow, loaded once when the call connects. */
+export interface FlowRuntime {
+  flow: FlowName;
+  accountName: string;
+  /** Spoken by Twilio from the TwiML, and given to the model as its first message. */
+  greeting: string;
+  systemPrompt: string;
+  tools: ToolSpec<never>[];
+}
+
+/** The greeting for a flow. Used for the TwiML (spoken before the WebSocket opens) and as the model's first message. */
+export function greetingFor(flow: FlowName, a: { name: string; contactName?: string }): string {
+  if (flow === 'restaurant_intake') {
+    const first = (a.contactName ?? '').split(/\s+/)[0] ?? '';
+    const who = /\p{L}/u.test(first) ? `Hi ${first}, this is` : 'Hi, this is';
+    return `${who} the RescueRelay assistant for ${a.name}. What food do you have left over today?`;
+  }
+  if (flow === 'org_claim') return `Hello, this is RescueRelay. You are calling for ${a.name}. Let me see what food is available near you.`;
+  return 'Welcome to the RescueRelay demo line. Are you calling as a restaurant with leftover food, or as an organization that collects food?';
+}
+
+const EndCallArgs = z.object({ summary: z.string().trim().min(1).max(500).describe('One or two sentences: what the caller wanted and what happened.') });
+export const endCallTool: ToolSpec<z.infer<typeof EndCallArgs>> = {
+  name: 'end_call',
+  description: 'Ends the phone call. Say a short goodbye in the same reply, then call this once the conversation is finished or the caller wants to hang up.',
+  schema: EndCallArgs,
+  run: async (args, ctx) => { ctx.requestEnd(args.summary); return { ok: true }; },
+};
+
+export async function loadFlow(claims: RelayClaims): Promise<FlowRuntime> {
+  const at = now();
+  if (claims.flow === 'restaurant_intake' && claims.accountId) {
+    const r = await getDb().prepare('SELECT name, contact_name, address FROM rescuerelay_restaurants WHERE id = ?').get(claims.accountId);
+    if (!r) throw new Error('Restaurant not found');
+    return {
+      flow: claims.flow, accountName: r.name, greeting: greetingFor(claims.flow, { name: r.name, contactName: r.contact_name }),
+      systemPrompt: restaurantPrompt({ restaurantName: r.name, contactName: r.contact_name, address: r.address, canSubmit: false }, at),
+      tools: [endCallTool as ToolSpec<never>],
+    };
+  }
+  if (claims.flow === 'org_claim' && claims.accountId) {
+    const o = await getDb().prepare('SELECT name, contact_name FROM rescuerelay_organizations WHERE id = ?').get(claims.accountId);
+    if (!o) throw new Error('Organization not found');
+    return {
+      flow: claims.flow, accountName: o.name, greeting: greetingFor(claims.flow, { name: o.name }),
+      systemPrompt: orgClaimPrompt({ organizationName: o.name, contactName: o.contact_name }, at), tools: [endCallTool as ToolSpec<never>],
+    };
+  }
+  return { flow: claims.flow, accountName: 'Demo caller', greeting: greetingFor('demo_router', { name: '' }), systemPrompt: demoRouterPrompt(at), tools: [endCallTool as ToolSpec<never>] };
+}

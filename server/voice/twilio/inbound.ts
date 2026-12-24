@@ -5,6 +5,8 @@ import { identifyCaller } from '../../services/accountService';
 import { logActivity } from '../../services/activity';
 import { createCall } from '../../services/callService';
 import { RateLimiter } from '../../services/rateLimit';
+import { getClock, setClock } from '../../services/clock';
+import { greetingFor } from '../agent/flows';
 import { vlog } from '../log';
 import { signRelayToken, type FlowName } from './signature';
 import { relayTwiml, sayAndHangup, toWebSocketUrl } from './twiml';
@@ -70,17 +72,17 @@ export async function answerInboundCall(p: { callSid: string; from: string | und
   let partyType: 'restaurant' | 'organization' = 'restaurant', partyName = 'Unrecognized caller';
   if (caller.kind === 'restaurant') {
     flow = 'restaurant_intake'; accountType = 'restaurant'; accountId = caller.restaurantId; partyName = caller.name;
-    const first = caller.contactName.split(/\s+/)[0] ?? '';
-    const who = /\p{L}/u.test(first) ? `Hi ${first}, this is` : 'Hi, this is';
-    greeting = `${who} the RescueRelay assistant for ${caller.name}. What food do you have left over today?`;
+    greeting = greetingFor(flow, { name: caller.name, contactName: caller.contactName });
   } else if (caller.kind === 'organization') {
     flow = 'org_claim'; accountType = 'organization'; accountId = caller.organizationId; partyType = 'organization'; partyName = caller.name;
-    greeting = `Hello, this is RescueRelay. You are calling for ${caller.name}. Let me see what food is available near you.`;
+    greeting = greetingFor(flow, { name: caller.name });
   } else {
     flow = 'demo_router';
-    greeting = 'Welcome to the RescueRelay demo line. Are you calling as a restaurant with leftover food, or as an organization that collects food?';
+    greeting = greetingFor(flow, { name: '' });
   }
 
+  // Real calls need real time (deadlines, "tonight"). A demo clock left on by the simulator is switched back.
+  if (getClock().mode === 'demo') { vlog('clock.reset_to_real', { callSid: sid }); await setClock({ mode: 'real' }); }
   const callId = await openTwilioCall({ callSid: sid, from: p.from ?? null, partyType, accountId, partyName, status: 'initiated' });
   const token = signRelayToken({ cs: sid, flow, callId, accountType, accountId }, config.twilio.authToken);
   const wsUrl = `${toWebSocketUrl(config.twilio.publicBaseUrl)}/twilio/relay?token=${token}`;

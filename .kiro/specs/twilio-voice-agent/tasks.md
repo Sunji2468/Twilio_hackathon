@@ -92,15 +92,15 @@ Goal: same behavior, new database. No new features in this phase.
 
 ## 4. Conversation engine
 
-- [ ] 4.1 `llm.ts`: `LlmClient` interface, `OpenAiLlmClient` (streaming, tools, timeout, abort), scripted `FakeLlm`. (Req 9.1)
-- [ ] 4.2 Turn loop in `CallSession`: one active turn, cancel on new prompt or interrupt, drop late tokens by turn id, stream `text` tokens. (Req 9.1 to 9.4)
-- [ ] 4.3 Interrupt handling: store only the spoken part. Tests with the fake client. (Req 9.3)
-- [ ] 4.4 Silence handling, maximum duration, maximum turns, `max_tokens`. Tests with fake timers. (Req 9.6, 10.3)
-- [ ] 4.5 Model failure path: apology, one retry, then end and mark failed. Tests. (Req 9.7)
-- [ ] 4.6 Flow framework: flow definition = context loader, prompt builder, tool set. Load context at `setup`, not per turn. (Design 5, 14)
-- [ ] 4.7 Time helper (local time to ISO with offset using `APP_TIMEZONE`, DST tests). (Design 6.4)
-- [ ] 4.8 Latency logging (time to first token per turn) and lifecycle log lines with masked numbers. (Req 12.3)
-- [ ] 4.9 Check `clock.ts`: real calls refuse to start in demo clock mode. (Req 12.4)
+- [x] 4.1 `llm.ts`: `LlmClient` interface, `OpenAiLlmClient` (streaming, tools, timeout, abort), scripted fake (`tests/fakes.ts`). (Req 9.1)
+- [x] 4.2 Turn loop in `CallSession`: one active turn, cancel on new prompt or interrupt, drop late tokens by turn id, stream `text` tokens. (Req 9.1 to 9.4)
+- [x] 4.3 Interrupt handling: store only the spoken part. Tests with the fake client. (Req 9.3)
+- [x] 4.4 Silence handling, maximum duration, maximum turns, `max_tokens`. Tests with fake timers. (Req 9.6, 10.3)
+- [x] 4.5 Model failure path: apology, one retry, then end and mark failed. Tests. (Req 9.7)
+- [x] 4.6 Flow framework: flow definition = context loader, prompt builder, tool set. Load context at `setup`, not per turn. (Design 5, 14)
+- [x] 4.7 Time helper (local time to ISO with offset using `APP_TIMEZONE`, DST tests). (Design 6.4)
+- [x] 4.8 Latency logging (time to first token per turn) and lifecycle log lines with masked numbers. (Req 12.3)
+- [x] 4.9 Check `clock.ts`: a real call switches a demo clock back to real time (and logs it) instead of refusing, so a simulator session cannot break the phone line. (Req 12.4)
 - [ ] 4.10 Choose and test the voice and speech-to-text settings on real calls. Try `turnDetection`. Record the choice in `design.md` and `.env.example`. (D4)
 
 **Milestone 3: a free-form phone conversation with working interruptions.**

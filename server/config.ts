@@ -84,6 +84,12 @@ export const config = {
     maxToolRounds: 4,
     silenceSeconds: Number(process.env.VOICE_SILENCE_SECONDS ?? 8),
     silenceGraceSeconds: 6,
+    /** Rough text-to-speech speed, used to time silence prompts and the end of a call. */
+    speakingCharsPerSecond: 14,
+    /** A tool slower than this makes the agent say "One moment." */
+    fillerMs: 1500,
+    /** Extra wait after the last words before the call is ended. */
+    hangupGraceMs: 1200,
     inboundPerCallerPerHour: Number(process.env.VOICE_CALLS_PER_CALLER_HOUR ?? 5),
     inboundPerDay: Number(process.env.VOICE_CALLS_PER_DAY ?? 100),
     /** Conversation Relay speech settings. Empty means Twilio's default. */

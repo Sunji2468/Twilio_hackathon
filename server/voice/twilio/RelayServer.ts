@@ -3,6 +3,7 @@ import type { Duplex } from 'node:stream';
 import { WebSocketServer } from 'ws';
 import { config, isTwilioConfigured } from '../../config';
 import { CallSession } from '../agent/CallSession';
+import { getSessionDeps } from '../agent/deps';
 import { vlog } from '../log';
 import { verifyRelayToken } from './signature';
 
@@ -25,7 +26,7 @@ export function attachRelayServer(server: Server): WebSocketServer {
     if (!isTwilioConfigured()) return reject(socket, '503 Service Unavailable');
     const claims = verifyRelayToken(url.searchParams.get('token'), config.twilio.authToken);
     if (!claims) { vlog('relay.rejected'); return reject(socket, '401 Unauthorized'); }
-    wss.handleUpgrade(req, socket, head, (ws) => new CallSession(ws, claims).start());
+    wss.handleUpgrade(req, socket, head, (ws) => new CallSession(ws, claims, getSessionDeps()).start());
   });
   return wss;
 }

@@ -8,13 +8,14 @@ import { config } from '../server/config';
 import { getDb } from '../server/db/connection';
 import { registerRestaurant } from '../server/services/accountService';
 import { RestaurantRegistrationSchema } from '../server/schemas';
-import { CallSession, type SessionSocket } from '../server/voice/agent/CallSession';
+import { setSessionDeps } from '../server/voice/agent/deps';
 import { parseIncoming, textMessage, endMessage } from '../server/voice/twilio/relayProtocol';
 import { attachRelayServer } from '../server/voice/twilio/RelayServer';
 import { resetInboundLimits } from '../server/voice/twilio/inbound';
 import { expectedTwilioSignature, isValidTwilioRequest, signRelayToken, verifyRelayToken } from '../server/voice/twilio/signature';
 import { relayTwiml, sayAndHangup, toWebSocketUrl } from '../server/voice/twilio/twiml';
 import { freshDb } from './helpers';
+import { ScriptedLlm, says, testFlow } from './fakes';
 
 const TOKEN = 'test-auth-token-0123456789abcdef';
 const BASE = 'https://rescue.example.test';
@@ -172,67 +173,13 @@ describe('POST /twilio/voice', () => {
   });
 });
 
-/** A fake WebSocket for driving CallSession without a network. */
-class FakeSocket {
-  sent: string[] = []; closed: { code?: number; reason?: string } | null = null; readyState = 1;
-  private handlers = new Map<string, ((...a: unknown[]) => void)[]>();
-  send = (d: string) => { this.sent.push(d); };
-  close = (code?: number, reason?: string) => { this.closed = { code, reason }; this.emit('close'); };
-  on = (ev: string, fn: (...a: unknown[]) => void) => { this.handlers.set(ev, [...(this.handlers.get(ev) ?? []), fn]); return this as never; };
-  emit(ev: string, ...a: unknown[]) { for (const f of this.handlers.get(ev) ?? []) f(...a); }
-  receive(msg: unknown) { this.emit('message', Buffer.from(typeof msg === 'string' ? msg : JSON.stringify(msg))); }
-}
-const settle = () => new Promise((r) => setTimeout(r, 40));
-const claimsFor = async (sid = 'CAfake') => {
-  const callId = (await getDb().prepare(`INSERT INTO rescuerelay_voice_calls (direction, party_type, party_name, status, started_at, is_simulated, provider, external_call_id) VALUES ('inbound','restaurant','Test','initiated',?,0,'twilio',?)`).insert(new Date().toISOString(), sid));
-  return { cs: sid, flow: 'restaurant_intake' as const, callId, accountType: 'restaurant' as const, accountId: 1, exp: Date.now() + 60_000 };
-};
-
-describe('CallSession', () => {
-  it('marks the call in progress on setup, replies to a finished prompt and closes the record once', async () => {
-    const ws = new FakeSocket(); const claims = await claimsFor();
-    new CallSession(ws as unknown as SessionSocket, claims).start();
-    ws.receive({ type: 'setup', callSid: 'CAfake', from: '+17045550111' }); await settle();
-    expect((await getDb().prepare('SELECT status FROM rescuerelay_voice_calls WHERE id = ?').get(claims.callId))!.status).toBe('in_progress');
-    ws.receive({ type: 'prompt', voicePrompt: 'we have leftover chicken', last: false }); await settle();
-    expect(ws.sent).toHaveLength(0); // partial transcripts are ignored
-    ws.receive({ type: 'prompt', voicePrompt: 'we have leftover chicken', last: true }); await settle();
-    expect(JSON.parse(ws.sent[0])).toMatchObject({ type: 'text', last: true });
-    expect(JSON.parse(ws.sent[0]).token).toContain('leftover chicken');
-    ws.emit('close'); ws.emit('close'); await settle();
-    expect(await getDb().prepare('SELECT status FROM rescuerelay_voice_calls WHERE id = ?').get(claims.callId)).toMatchObject({ status: 'completed' });
-    expect((await getDb().prepare(`SELECT COUNT(*) c FROM rescuerelay_call_events WHERE call_id = ? AND type = 'relay.closed'`).get(claims.callId))!.c).toBe(1);
-  });
-  it('ignores malformed and unknown frames without breaking the call', async () => {
-    const ws = new FakeSocket(); new CallSession(ws as unknown as SessionSocket, await claimsFor()).start();
-    ws.receive('{{{'); ws.receive({ type: 'mystery' }); ws.receive({ type: 'prompt' }); await settle();
-    expect(ws.closed).toBeNull();
-  });
-  it('closes a connection whose setup names a different call', async () => {
-    const ws = new FakeSocket(); new CallSession(ws as unknown as SessionSocket, await claimsFor('CAfake')).start();
-    ws.receive({ type: 'setup', callSid: 'CAsomeoneelse' }); await settle();
-    expect(ws.closed?.code).toBe(1008);
-  });
-  it('closes a connection that never sends setup', async () => {
-    const ws = new FakeSocket(); new CallSession(ws as unknown as SessionSocket, await claimsFor(), 30).start();
-    await new Promise((r) => setTimeout(r, 80));
-    expect(ws.closed?.code).toBe(1008);
-  });
-  it('ends a call that reaches the maximum length', async () => {
-    config.voiceAgent.maxCallSeconds = 0.05;
-    const ws = new FakeSocket(); new CallSession(ws as unknown as SessionSocket, await claimsFor()).start();
-    await new Promise((r) => setTimeout(r, 120));
-    expect(ws.sent.map((s) => JSON.parse(s).type)).toEqual(['text', 'end']);
-  });
-});
-
 describe('relay WebSocket endpoint', () => {
   let server: http.Server; let port: number;
   beforeEach(async () => {
     server = http.createServer(app); attachRelayServer(server);
     await new Promise<void>((r) => server.listen(0, '127.0.0.1', r)); port = (server.address() as AddressInfo).port;
   });
-  afterEach(async () => { await new Promise<void>((r) => { server.closeAllConnections?.(); server.close(() => r()); }); });
+  afterEach(async () => { setSessionDeps(null); await new Promise<void>((r) => { server.closeAllConnections?.(); server.close(() => r()); }); });
 
   const connect = (token: string) => new WebSocket(`ws://127.0.0.1:${port}/twilio/relay?token=${encodeURIComponent(token)}`);
   const status = (token: string, path = '/twilio/relay') => new Promise<number>((resolve) => {
@@ -248,6 +195,7 @@ describe('relay WebSocket endpoint', () => {
     expect(await status('x', '/other')).toBe(404);
   });
   it('carries a whole call from webhook to hang up', async () => {
+    setSessionDeps({ llm: new ScriptedLlm([says('Got it, forty meals of rice.')]), loadFlow: async () => testFlow() });
     const hook = await callWebhook({ CallSid: 'CAe2e0000000000000000000000000001', From: '+17045550111' }).expect(200);
     const ws = connect(tokenFrom(hook.text));
     const frames: { type: string; token?: string }[] = [];
@@ -256,8 +204,7 @@ describe('relay WebSocket endpoint', () => {
     ws.send(JSON.stringify({ type: 'setup', callSid: 'CAe2e0000000000000000000000000001', from: '+17045550111' }));
     ws.send(JSON.stringify({ type: 'prompt', voicePrompt: 'forty meals of rice', last: true }));
     await new Promise((r) => setTimeout(r, 200));
-    expect(frames[0]).toMatchObject({ type: 'text' });
-    expect(frames[0].token).toContain('forty meals of rice');
+    expect(frames.filter((f) => f.type === 'text').map((f) => f.token).join('')).toBe('Got it, forty meals of rice.');
     ws.close(); await new Promise((r) => setTimeout(r, 200));
     expect(await getDb().prepare(`SELECT status FROM rescuerelay_voice_calls WHERE external_call_id = 'CAe2e0000000000000000000000000001'`).get()).toMatchObject({ status: 'completed' });
   });

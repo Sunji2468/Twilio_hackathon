@@ -229,7 +229,7 @@ Judging criteria (equal weight): Technological Implementation, Design, Potential
 1. Real calls SHALL appear in the activity feed and call lists with `simulated: false` and no "Simulated" badge. Simulated organization responses SHALL keep the badge.
 2. Each call SHALL store a summary and structured response, not a transcript.
 3. The server SHALL log one line per call lifecycle event with CallSid and timings, including time to first spoken token per turn.
-4. Real calls SHALL use the live clock. IF the app clock is in demo mode THEN real calls SHALL refuse to start and log why.
+4. Real calls SHALL use the live clock. IF the app clock is in demo mode WHEN a real call arrives THEN the system SHALL switch it back to real time and log that it did.
 
 ### Requirement 13: Testing
 
