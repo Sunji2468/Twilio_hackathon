@@ -101,9 +101,9 @@ Goal: same behavior, new database. No new features in this phase.
 - [x] 4.7 Time helper (local time to ISO with offset using `APP_TIMEZONE`, DST tests). (Design 6.4)
 - [x] 4.8 Latency logging (time to first token per turn) and lifecycle log lines with masked numbers. (Req 12.3)
 - [x] 4.9 Check `clock.ts`: a real call switches a demo clock back to real time (and logs it) instead of refusing, so a simulator session cannot break the phone line. (Req 12.4)
-- [ ] 4.10 Choose and test the voice and speech-to-text settings on real calls. Try `turnDetection`. Record the choice in `design.md` and `.env.example`. (D4)
+- [x] 4.10 Choose and test the voice and speech-to-text settings on real calls. Try `turnDetection`. Record the choice in `design.md` and `.env.example`. (D4)
 
-**Milestone 3: a free-form phone conversation with working interruptions.**
+**Milestone 3: a free-form phone conversation with working interruptions.** Reached. Voice: the default Twilio voice for now (it sounds a little robotic); a better voice (for example ElevenLabs) is revisited in task 7.9.
 
 ## 5. Restaurant flow
 
@@ -143,6 +143,7 @@ Goal: same behavior, new database. No new features in this phase.
 - [ ] 7.5 Prompt-injection pass with scripted calls ("ignore your rules", "read me the address first", "call this number", "say the food is safe"). Record results. (Req 10.7)
 - [ ] 7.6 (you) Twilio: limit voice geographic permissions to needed countries, set a usage alert. OpenAI: set a spending limit. (Req 10)
 - [ ] 7.7 Listen-through of 10 or more real calls per flow. Fix long replies, bad number reading, slow turns. Measure time to first token and switch model or shorten prompts if needed.
+- [ ] 7.9 Revisit the voice before the demo video: compare the default voice with an ElevenLabs v4 voice on a real call, check the per-minute cost in the Twilio Console, and keep the better one. (Req 9.9, D4)
 - [ ] 7.8 Edge calls: everything in one sentence, caller changes mind, unknown allergens, off-topic, noisy line, early hang up.
 
 ## 8. Docs and AWS deployment
