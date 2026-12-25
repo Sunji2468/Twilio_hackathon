@@ -33,7 +33,7 @@ Related documents:
 | Outbound calls to organizations | **Implemented**, simulated by default. `OUTBOUND_MODE=live` dials only `OUTBOUND_ALLOWLIST` numbers | Real two-phone test (spec 6.10) | `server/voice/TwilioVoiceService.ts`, `server/voice/agent/orchestrator.ts` |
 | Organization claim by phone | **Implemented** (`list_options`, `begin_claim`, `confirm_claim`) | Real-call test (spec 6.10) | `server/voice/agent/orgTools.ts`, `server/services/claimService.ts` |
 | SMS | Not implemented. `POST /api/voice/pickups/link` returns `delivery: "not_sent"` | Send the collector link with consent and STOP handling (section 5) | New code |
-| Authentication | Administrator passcode sign-in (`/admin/sign-in`) in production. Restaurants and organizations have no web login; they use the phone line. The demo switcher is off in production unless `DEMO_MODE=true` | Per-account login if needed later | `server/adminAuth.ts`, [SECURITY.md](SECURITY.md) |
+| Authentication | Restaurants and organizations: email and password (`/sign-in`), approval required. Administrator: passcode (`/admin/sign-in`). The demo switcher is off in production unless `DEMO_MODE=true` | Password reset and email verification are not built | `server/userAuth.ts`, `server/adminAuth.ts`, `server/routes/auth.ts`, [SECURITY.md](SECURITY.md) |
 | Deployment | Files ready (`Dockerfile`, `docker-compose.prod.yml`, `deploy/Caddyfile`, `.env.production.example`), image not yet built or deployed | Create the server, DNS and secrets (spec phase 8) | Spec phase 8 |
 | Legal and consent | Not done | Call and recording consent, SMS consent and opt-out, quiet hours, retention | Before any real outbound call or text |
 

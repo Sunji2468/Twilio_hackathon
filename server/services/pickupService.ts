@@ -60,6 +60,20 @@ export function cancelPickup(pickupId: number, reason: string, actor: Actor): Pr
   });
 }
 
+/** The assigned organization tells the restaurant when it now expects to arrive. */
+export function updatePickupEta(pickupId: number, eta: string, actor: Actor): Promise<Row> {
+  return tx(async () => {
+    const p = await loadPickup(pickupId);
+    if (!ownsAsOrg(actor, p)) throw forbidden('Only the assigned organization can change the arrival time.');
+    if (!['awaiting_confirmation', 'confirmed', 'preparing', 'en_route'].includes(p.status)) throw conflict('INVALID_TRANSITION', `The arrival time can no longer be changed (${PICKUP_STATUS_LABELS[p.status as PickupStatus]}).`);
+    const d = await getDb().prepare('SELECT pickup_window_start, pickup_deadline FROM rescuerelay_donations WHERE id = ?').get(p.donation_id) as Row;
+    if (new Date(eta) > new Date(d.pickup_deadline)) throw badRequest('ARRIVAL_AFTER_DEADLINE', 'That is after the pickup deadline. Choose an earlier time, or cancel the pickup.');
+    if (d.pickup_window_start && new Date(eta) < new Date(d.pickup_window_start)) throw badRequest('ARRIVAL_BEFORE_WINDOW', 'Collection does not open until later. Choose a later time.');
+    await getDb().prepare('UPDATE rescuerelay_pickups SET estimated_pickup_at=?, updated_at=? WHERE id=?').run(eta, nowIso(), pickupId);
+    await logActivity({ donationId: p.donation_id, type: 'pickup.eta_changed', actor: actor.label, simulated: !!p.sim, message: `${p.org_name} now expects to arrive at the new time.`, data: { organizationId: p.organization_id, pickupId, estimatedPickupAt: eta } });
+    return loadPickup(pickupId);
+  });
+}
 /** Restaurant confirms the handover. Only this step records food as rescued. */
 export function confirmHandover(pickupId: number, input: { code?: string; collectedQuantity?: number }, actor: Actor): Promise<Row> {
   return tx(async () => {

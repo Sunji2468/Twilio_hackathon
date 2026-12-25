@@ -29,6 +29,7 @@ export const RESCUE_EVENT_TYPES = [
   'reservation.expired',
   'reservation.released',
   'pickup.status_changed',
+  'pickup.eta_changed',
   'pickup.handover_completed',
   'pickup.cancelled',
   'donation.reopened',
@@ -36,6 +37,7 @@ export const RESCUE_EVENT_TYPES = [
   'donation.partially_completed',
   'donation.expired',
   'donation.cancelled',
+  'donation.edited',
   'contact.simulated',
   // Live tracking lifecycle only. Coordinates are never part of the public event stream.
   'tracking.link_issued',

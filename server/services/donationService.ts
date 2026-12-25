@@ -114,4 +114,39 @@ export async function rematchDonation(donationId: number, actorLabel: string, ex
   return runMatching(donationId, { expandFromCurrent: expand, actor: actorLabel });
 }
 
+export interface DonationEdit {
+  contactName?: string; contactPhone?: string; pickupInstructions?: string | null; specialHandling?: string | null;
+  pickupWindowStart?: string | null; pickupDeadline?: string;
+}
+const EDITABLE = ['needs_review', 'awaiting_match', 'partially_matched', 'matched', 'unmatched'];
+/** The restaurant (or an administrator) changes pickup details of a donation that is still open. Everything is audited. */
+export async function updateDonation(donationId: number, edit: DonationEdit, actorLabel: string): Promise<void> {
+  let rematch = false;
+  await tx(async () => {
+    const db = getDb();
+    const d = await db.prepare('SELECT * FROM rescuerelay_donations WHERE id = ?').get(donationId) as Row | undefined;
+    if (!d) throw notFound('Donation');
+    if (!EDITABLE.includes(d.status)) throw conflict('NOT_EDITABLE', `A donation that is ${d.status} can no longer be changed.`);
+    const deadline = edit.pickupDeadline ?? d.pickup_deadline;
+    const windowStart = edit.pickupWindowStart === undefined ? d.pickup_window_start : edit.pickupWindowStart;
+    if (new Date(deadline) <= now()) throw badRequest('DEADLINE_PAST', 'The pickup deadline must be in the future.');
+    if (windowStart && new Date(windowStart) >= new Date(deadline)) throw badRequest('WINDOW_AFTER_DEADLINE', 'The earliest pickup must be before the deadline.');
+    if (edit.pickupDeadline && edit.pickupDeadline !== d.pickup_deadline) {
+      const late = await db.prepare(`SELECT 1 FROM rescuerelay_pickups p JOIN rescuerelay_reservations r ON r.id = p.reservation_id
+        WHERE p.donation_id = ? AND r.status IN ('reserved','confirmed') AND p.status NOT IN ('cancelled','completed') AND p.estimated_pickup_at IS NOT NULL AND p.estimated_pickup_at > ?`).get(donationId, deadline);
+      if (late) throw conflict('DEADLINE_BEFORE_PICKUP', 'An organization has promised to arrive after that time. Cancel its pickup first or choose a later deadline.');
+      rematch = ['awaiting_match', 'partially_matched', 'unmatched'].includes(d.status);
+    }
+    const next = {
+      contact_name: edit.contactName ?? d.contact_name, contact_phone: edit.contactPhone ?? d.contact_phone,
+      pickup_instructions: edit.pickupInstructions === undefined ? d.pickup_instructions : edit.pickupInstructions,
+      special_handling: edit.specialHandling === undefined ? d.special_handling : edit.specialHandling,
+    };
+    await db.prepare('UPDATE rescuerelay_donations SET contact_name=?, contact_phone=?, pickup_instructions=?, special_handling=?, pickup_window_start=?, pickup_deadline=?, updated_at=? WHERE id=?')
+      .run(next.contact_name, next.contact_phone, next.pickup_instructions ?? null, next.special_handling ?? null, windowStart ?? null, deadline, nowIso(), donationId);
+    const changed = Object.keys(edit).filter((k) => (edit as Record<string, unknown>)[k] !== undefined);
+    await logActivity({ donationId, type: 'donation.edited', actor: actorLabel, simulated: !!d.is_simulated, message: `Donation details changed: ${changed.join(', ')}.`, data: { fields: changed } });
+  });
+  if (rematch) await rematchDonation(donationId, actorLabel, false).catch(() => undefined); // organizations are re-evaluated against the new deadline
+}
 export { quantities };

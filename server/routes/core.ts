@@ -11,10 +11,10 @@ import { computeAnalytics } from '../services/analytics';
 import { RANGE_KEYS, resolveRange, type RangeKey } from '../services/impactRange';
 import { getClock, now } from '../services/clock';
 import { kickOffMatching } from '../voice/agent/orchestrator';
-import { approveReview, cancelDonation, createDonation, rematchDonation } from '../services/donationService';
+import { approveReview, cancelDonation, createDonation, rematchDonation, updateDonation } from '../services/donationService';
 import { sweep } from '../services/maintenance';
 import { getOrganization, listOrganizations, setVerification, updateOrganization } from '../services/orgService';
-import { cancelPickup, confirmHandover, confirmPickup, listPickups, simulateContactRecipient, updatePickupStatus } from '../services/pickupService';
+import { cancelPickup, confirmHandover, confirmPickup, listPickups, simulateContactRecipient, updatePickupStatus, updatePickupEta } from '../services/pickupService';
 import * as q from '../services/queries';
 import { recordOrganizationResponse, requestOutboundCall } from '../services/voiceOps';
 import { isAdminSession } from '../adminAuth';
@@ -104,10 +104,26 @@ coreRouter.post('/donations', wrap(async (req, res) => {
   requireRole(req, 'restaurant', 'admin');
   const input = parse(DonationSchema, req.body);
   if (req.viewer.role === 'restaurant' && input.restaurantId !== req.viewer.restaurantId) throw forbidden('You can only create donations for your own restaurant.');
-  const id = await createDonation(input, { source: 'manual', actorLabel: req.actor.label, simulated: true });
+  const live = config.voiceAgent.outboundMode === 'live';
+  const id = await createDonation(input, { source: 'manual', actorLabel: req.actor.label, simulated: !live });
+  // On the deployed site a signed-in restaurant's donation starts contacting organizations right away (simulated or live, as configured).
+  if (req.viewer.role === 'restaurant' && !demoUsersEnabled()) void kickOffMatching(id);
   res.status(201).json(await q.donationDetail(id, req.viewer));
 }));
 
+const EditSchema = z.object({
+  contactName: z.string().trim().min(1).max(100).refine((v) => /\p{L}/u.test(v), 'Enter a person\'s name').optional(),
+  contactPhone: z.string().trim().min(7).max(30).optional(),
+  pickupInstructions: z.string().trim().max(500).nullable().optional(), specialHandling: z.string().trim().max(500).nullable().optional(),
+  pickupWindowStart: z.string().datetime().nullable().optional(), pickupDeadline: z.string().datetime().optional(),
+}).strict().refine((v) => Object.keys(v).length > 0, 'Nothing to change');
+coreRouter.patch('/donations/:id', wrap(async (req, res) => {
+  requireRole(req, 'restaurant', 'admin');
+  const id = idParam(req);
+  await assertCanViewDonation(req, id);
+  await updateDonation(id, parse(EditSchema, req.body), req.actor.label);
+  res.json(await q.donationDetail(id, req.viewer));
+}));
 coreRouter.post('/donations/:id/approve-review', wrap(async (req, res) => {
   requireRole(req, 'admin');
   await approveReview(idParam(req), req.actor.label, parse(z.object({ note: z.string().max(300).optional() }), req.body ?? {}).note);
@@ -166,6 +182,10 @@ coreRouter.get('/pickups', wrap(async (req, res) => {
 }));
 const pickupOut = (p: Row) => ({ id: p.id, status: p.status, donationId: p.donation_id });
 coreRouter.post('/pickups/:id/confirm', wrap(async (req, res) => res.json(pickupOut(await confirmPickup(idParam(req), req.actor)))));
+coreRouter.patch('/pickups/:id', wrap(async (req, res) => {
+  const { estimatedPickupAt } = parse(z.object({ estimatedPickupAt: z.string().datetime() }).strict(), req.body);
+  res.json(pickupOut(await updatePickupEta(idParam(req), estimatedPickupAt, req.actor)));
+}));
 coreRouter.post('/pickups/:id/status', wrap(async (req, res) => {
   const { status } = parse(z.object({ status: z.enum(['preparing', 'en_route', 'arrived', 'food_collected']) }), req.body);
   res.json(pickupOut(await updatePickupStatus(idParam(req), status, req.actor)));

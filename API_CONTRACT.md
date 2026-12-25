@@ -19,12 +19,21 @@ Local application endpoints only. Base path `/api`. JSON in and out.
 ## Registration, sign-in and phone endpoints
 | Method and path | Purpose |
 |---|---|
-| POST `/api/register/restaurant`, `/api/register/organization` | Public registration with address and authorized phone numbers. The account starts as pending and cannot use the phone line until an administrator approves it. Rate limited. |
+| POST `/api/register/restaurant`, `/api/register/organization` | Public registration with address, authorized phone numbers and an optional `password` (8 or more characters; it creates the sign-in, 409 `EMAIL_IN_USE` if the email is taken). The account starts as pending and cannot use the phone line until an administrator approves it. Rate limited. |
 | GET `/api/admin/accounts/pending`, POST `/api/admin/accounts/:type/:id/verification`, GET and POST `/api/admin/accounts/:type/:id/phones`, POST `.../coordinates` | Administrator only: review, approve, edit phone numbers and coordinates. |
-| POST `/api/auth/login` `{ passcode }`, POST `/api/auth/logout`, GET `/api/auth/me` | Administrator sign-in on the deployed site. Sets a signed HttpOnly cookie. 8 wrong passcodes per address per 15 minutes, then 429. |
+| POST `/api/auth/login` `{ email, password }` | Restaurant or organization sign-in. Needs an approved account. Sets a signed HttpOnly cookie (`rr_user`, 7 days). 401 `WRONG_CREDENTIALS` is the same for a wrong password, an unknown email and the administrator account. 403 `ACCOUNT_PENDING` or `ACCOUNT_NOT_APPROVED`. 6 wrong tries per email and 20 per address in 15 minutes, then 429. |
+| POST `/api/auth/login` `{ passcode }` | Administrator sign-in (`rr_admin` cookie, 8 hours). 8 wrong tries per address in 15 minutes, then 429. |
+| POST `/api/auth/logout`, GET `/api/auth/me` | Clear the cookies. Who is signed in. |
 | GET `/healthz` | `{ ok: true }` when the database answers, otherwise 503. |
 | POST `/twilio/voice`, `/twilio/voice/outbound?callId=N`, `/twilio/status?callId=N` | Twilio webhooks (form encoded). Each needs a valid `X-Twilio-Signature`, otherwise 403. Not for browsers. |
 | WebSocket `/twilio/relay?token=...` | Conversation Relay. The token is signed by the server when it answers the call. |
+
+## Editing from the dashboards
+| Method and path | Who | Purpose |
+|---|---|---|
+| PATCH `/api/donations/:id` | the donating restaurant, admin | Change contact, pickup window and deadline, instructions, special handling. Only while the donation is open (409 `NOT_EDITABLE` otherwise). A deadline before a promised arrival is refused (409 `DEADLINE_BEFORE_PICKUP`); a changed deadline re-runs matching. Audited as `donation.edited`. |
+| PATCH `/api/pickups/:id` `{ estimatedPickupAt }` | the assigned organization, admin | Change the expected arrival, inside the pickup window. Audited as `pickup.eta_changed`. |
+| POST `/api/pickups/:id/cancel`, POST `/api/donations/:id/cancel` | either side of the pickup, the donating restaurant | Cancel with a reason; the quantity reopens. |
 
 ## Voice agent operations: `/api/voice`
 

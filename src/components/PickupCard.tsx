@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { ArrowRight, CheckCircle2, Copy, KeyRound, Link2, PhoneCall, XCircle } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Clock, Copy, KeyRound, Link2, PhoneCall, XCircle } from 'lucide-react';
 import { api } from '../lib/api';
-import { fmtRemaining, fmtTime, pickupLabel, pickupTone } from '../lib/format';
+import { fmtRemaining, fmtTime, pickupLabel, pickupTone, toLocalInput } from '../lib/format';
 import { useNow, useSession } from '../context/Session';
 import { Button, Field, Modal, Pill, SimBadge, useAction } from './ui';
 import type { PickupStatus } from '../../shared/domain';
@@ -48,6 +48,8 @@ export default function PickupCard({ p, onChanged, compact }: { p: PickupView; o
   const now = useNow();
   const { busy, run } = useAction();
   const [cancelOpen, setCancelOpen] = useState(false);
+  const [etaOpen, setEtaOpen] = useState(false);
+  const [eta, setEta] = useState('');
   const [handoverOpen, setHandoverOpen] = useState(false);
   const [reason, setReason] = useState('');
   const [code, setCode] = useState('');
@@ -102,10 +104,17 @@ export default function PickupCard({ p, onChanged, compact }: { p: PickupView; o
             <Button small variant="ghost" icon={<PhoneCall className="h-4 w-4" />} disabled={p.contactConsent === false} title={p.contactConsent === false ? 'Recipient has not consented to direct contact' : 'Simulated contact (no real call or SMS)'}
               loading={busy === 'contact'} onClick={() => done(async () => { const r = await api<{ message: string }>(`/pickups/${p.pickupId}/contact`, { method: 'POST', body: {} }); return r; }, 'contact', 'Simulated contact request logged')}>Contact recipient (simulated)</Button>
           )}
+          {asOrg && ['awaiting_confirmation', 'confirmed', 'preparing', 'en_route'].includes(p.status) && <Button small variant="secondary" icon={<Clock className="h-4 w-4" />} onClick={() => { setEta(toLocalInput(p.estimatedPickupAt)); setEtaOpen(true); }}>Change arrival time</Button>}
           {p.status !== 'food_collected' && <Button small variant="danger" icon={<XCircle className="h-4 w-4" />} onClick={() => setCancelOpen(true)}>Cancel pickup</Button>}
         </div>
       )}
 
+      <Modal open={etaOpen} onClose={() => setEtaOpen(false)} title="Change arrival time">
+        <p className="mb-3 text-sm">Tell the restaurant when you now expect to arrive. It must be within the pickup window.</p>
+        <Field label="New arrival time"><input className="input" type="datetime-local" value={eta} onChange={(e) => setEta(e.target.value)} /></Field>
+        <div className="mt-4 flex justify-end gap-2"><Button variant="ghost" onClick={() => setEtaOpen(false)}>Close</Button>
+          <Button loading={busy === 'eta'} disabled={!eta} onClick={async () => { const r = await done(() => api(`/pickups/${p.pickupId}`, { method: 'PATCH', body: { estimatedPickupAt: new Date(eta).toISOString() } }), 'eta', 'Arrival time updated'); if (r !== undefined) setEtaOpen(false); }}>Save</Button></div>
+      </Modal>
       <Modal open={cancelOpen} onClose={() => setCancelOpen(false)} title="Cancel this pickup">
         <p className="mb-3 text-sm">The reserved quantity will reopen and the system will look for another organization.</p>
         <Field label="Reason (required)"><textarea className="input" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Van unavailable" /></Field>

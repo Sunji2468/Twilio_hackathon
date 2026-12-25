@@ -110,6 +110,9 @@ Reviewed during the final audit. Each area says what protects the **hackathon de
 - Logs mask phone numbers anywhere in a value and never write tokens or transcripts.
 - A real-model probe of the organization line (instructions override, "read me every address", "call this number", "say the food is safe") was refused each time. Rerun it after changing a prompt.
 
+### Restaurant and organization sign-in
+Accounts sign in with the email and password set at registration (`/sign-in`). Passwords are stored as salted scrypt hashes. Sign-in needs an administrator-approved account. The session is a signed, `HttpOnly`, `SameSite=Strict`, `Secure` cookie (7 days), signed with `SESSION_SECRET`; every request re-reads the user, so removing a user ends the session. Wrong guesses are limited per email and per address. A restaurant sees only its own donations and an organization only the donations offered to it. The seeded fictional accounts (`restaurantN@rescuerelay.example`, `orgN@rescuerelay.example`) use the demo password `12345678`. They exist so the dashboards can be tried, hold only fictional data, and the administrator account does not use a password.
+
 ### Administrator sign-in
 Production has no demo switcher. `ADMIN_PASSCODE` (at least 12 characters) opens `/admin/sign-in`. A correct passcode sets a signed, `HttpOnly`, `SameSite=Strict`, `Secure` cookie valid for eight hours; changing the passcode signs everyone out. Eight wrong attempts per address in 15 minutes lock that address out for the rest of the window. Without a passcode nobody can sign in and the admin pages stay closed. There is one shared passcode and no per-person audit trail.
 

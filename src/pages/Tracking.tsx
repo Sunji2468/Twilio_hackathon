@@ -1,10 +1,10 @@
 import { Fragment, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { AlertTriangle, ChevronDown, ChevronUp, Flame, ListChecks, PhoneCall, Search, ShieldCheck, XCircle } from 'lucide-react';
+import { AlertTriangle, ChevronDown, ChevronUp, Flame, ListChecks, Pencil, PhoneCall, Search, ShieldCheck, XCircle } from 'lucide-react';
 import { api } from '../lib/api';
 import { useApi } from '../lib/hooks';
 import type { DonationDetail } from '../lib/types';
-import { callLabel, callTone, donationLabel, donationTone, EXCLUSION_LABELS, fmtDateTime, fmtRemaining, fmtTime, titleCase } from '../lib/format';
+import { callLabel, callTone, donationLabel, donationTone, EXCLUSION_LABELS, fmtDateTime, fmtRemaining, fmtTime, titleCase, toLocalInput } from '../lib/format';
 import { CATEGORY_LABELS, STORAGE_LABELS, type FoodCategory, type StorageMethod } from '../../shared/domain';
 import { useNow, useSession } from '../context/Session';
 import { Button, Card, CardHeader, ErrorNote, Field, Modal, Notice, PageHeader, Pill, ProgressBar, SimBadge, Spinner, Stat, useAction } from '../components/ui';
@@ -25,6 +25,26 @@ export default function Tracking() {
   const [expanded, setExpanded] = useState<number | null>(null);
   const [cancelOpen, setCancelOpen] = useState(false);
   const [reason, setReason] = useState('');
+  const [editOpen, setEditOpen] = useState(false);
+  const [edit, setEdit] = useState({ contactName: '', contactPhone: '', deadline: '', windowStart: '', instructions: '', handling: '' });
+  const openEdit = () => {
+    if (!d) return;
+    setEdit({ contactName: d.restaurant.contactName, contactPhone: '', deadline: toLocalInput(d.pickupDeadline), windowStart: toLocalInput(d.pickupWindowStart), instructions: d.pickupInstructions ?? '', handling: d.specialHandling ?? '' });
+    setEditOpen(true);
+  };
+  const saveEdit = async () => {
+    if (!d) return;
+    const body: Record<string, unknown> = {};
+    if (edit.contactName.trim() && edit.contactName.trim() !== d.restaurant.contactName) body.contactName = edit.contactName.trim();
+    if (edit.contactPhone.trim()) body.contactPhone = edit.contactPhone.trim();
+    if (edit.deadline && toLocalInput(d.pickupDeadline) !== edit.deadline) body.pickupDeadline = new Date(edit.deadline).toISOString();
+    if (toLocalInput(d.pickupWindowStart) !== edit.windowStart) body.pickupWindowStart = edit.windowStart ? new Date(edit.windowStart).toISOString() : null;
+    if ((d.pickupInstructions ?? '') !== edit.instructions.trim()) body.pickupInstructions = edit.instructions.trim() || null;
+    if ((d.specialHandling ?? '') !== edit.handling.trim()) body.specialHandling = edit.handling.trim() || null;
+    if (!Object.keys(body).length) { setEditOpen(false); return; }
+    const r = await run('edit', async () => { await api(`/donations/${id}`, { method: 'PATCH', body }); reload(); }, 'Donation updated');
+    if (r !== undefined) setEditOpen(false);
+  };
   const [tab, setTab] = useState<'activity' | 'calls'>('activity');
   const scene = useMemo(() => (d ? buildScene(d) : null), [d]);
   const recent = useMemo(() => lastEvents.filter((e) => e.donationId === id), [lastEvents, id]);
@@ -51,6 +71,7 @@ export default function Tracking() {
         actions={<>
           {isAdmin && active && nextContactable && ['awaiting_match', 'partially_matched', 'unmatched'].includes(d.status) && <Button variant="secondary" icon={<PhoneCall className="h-4 w-4" />} loading={busy === 'next'} onClick={() => act('next', `/donations/${id}/contact-next`, {}, 'Simulated outbound call requested')}>Call next organization</Button>}
           {isAdmin && ['awaiting_match', 'partially_matched', 'unmatched'].includes(d.status) && <Button variant="secondary" icon={<Search className="h-4 w-4" />} loading={busy === 'rematch'} onClick={() => act('rematch', `/donations/${id}/rematch`, { expand: true }, 'Matching re-run with the next search radius')}>Expand search</Button>}
+          {isRestaurant && active && <Button variant="secondary" icon={<Pencil className="h-4 w-4" />} onClick={openEdit}>Edit details</Button>}
           {isRestaurant && active && <Button variant="danger" icon={<XCircle className="h-4 w-4" />} onClick={() => setCancelOpen(true)}>Cancel donation</Button>}
         </>} />
 
@@ -192,6 +213,18 @@ export default function Tracking() {
         </div>
       </div>
 
+      <Modal open={editOpen} onClose={() => setEditOpen(false)} title="Edit donation details">
+        <p className="mb-3 text-sm">Changes are recorded in the activity history. Organizations that already reserved food keep their reservation. A later or earlier deadline makes the system look at organizations again.</p>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="Contact person"><input className="input" value={edit.contactName} onChange={(e) => setEdit({ ...edit, contactName: e.target.value })} /></Field>
+          <Field label="Contact phone" hint="Leave blank to keep the current number."><input className="input" inputMode="tel" value={edit.contactPhone} onChange={(e) => setEdit({ ...edit, contactPhone: e.target.value })} /></Field>
+          <Field label="Earliest pickup" hint="Optional."><input className="input" type="datetime-local" value={edit.windowStart} onChange={(e) => setEdit({ ...edit, windowStart: e.target.value })} /></Field>
+          <Field label="Pickup deadline"><input className="input" type="datetime-local" value={edit.deadline} onChange={(e) => setEdit({ ...edit, deadline: e.target.value })} /></Field>
+        </div>
+        <Field label="Pickup instructions" className="mt-3"><textarea className="input" rows={2} maxLength={500} value={edit.instructions} onChange={(e) => setEdit({ ...edit, instructions: e.target.value })} /></Field>
+        <Field label="Special handling" className="mt-3"><textarea className="input" rows={2} maxLength={500} value={edit.handling} onChange={(e) => setEdit({ ...edit, handling: e.target.value })} /></Field>
+        <div className="mt-4 flex justify-end gap-2"><Button variant="ghost" onClick={() => setEditOpen(false)}>Close</Button><Button loading={busy === 'edit'} onClick={saveEdit}>Save changes</Button></div>
+      </Modal>
       <Modal open={cancelOpen} onClose={() => setCancelOpen(false)} title="Cancel this donation">
         <p className="mb-3 text-sm">Active reservations will be released and organizations notified.</p>
         <Field label="Reason (required)"><textarea className="input" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} /></Field>

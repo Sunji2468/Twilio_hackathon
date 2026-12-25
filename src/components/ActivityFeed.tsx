@@ -17,6 +17,8 @@ const ICONS: Record<string, { icon: typeof Bot; cls: string }> = {
   'call.partial_accepted': { icon: CheckCircle2, cls: 'bg-emerald-700 text-white' },
   'reservation.confirmed': { icon: CheckCircle2, cls: 'bg-emerald-700 text-white' },
   'pickup.status_changed': { icon: Truck, cls: 'bg-sky-700 text-white' },
+  'pickup.eta_changed': { icon: Truck, cls: 'bg-sky-700 text-white' },
+  'donation.edited': { icon: CheckCircle2, cls: 'bg-sky-700 text-white' },
   'pickup.handover_completed': { icon: CheckCircle2, cls: 'bg-emerald-700 text-white' },
   'donation.completed': { icon: CheckCircle2, cls: 'bg-emerald-700 text-white' },
   'donation.expired': { icon: Clock, cls: 'bg-red-700 text-white' },

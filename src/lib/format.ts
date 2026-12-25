@@ -42,3 +42,11 @@ export const EXCLUSION_LABELS: Record<string, string> = {
   NO_CAPACITY: 'No capacity', STORAGE_INCOMPATIBLE: 'Storage incompatible', ALLERGEN_INFO_REQUIRED: 'Needs allergen info', CANNOT_MEET_DEADLINE: 'Cannot meet deadline',
   NO_TRANSPORT: 'No transportation', NO_CALL_CONSENT: 'No call consent',
 };
+
+/** An ISO instant as the value a datetime-local input expects, in the browser's own time zone. */
+export function toLocalInput(iso: string | null | undefined): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+}
