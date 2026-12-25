@@ -142,3 +142,27 @@ describe('demo password backfill', () => {
     expect((await getDb().prepare(`SELECT password_hash FROM rescuerelay_users WHERE role = 'admin'`).get())!.password_hash).toBeNull();
   });
 });
+
+describe('a signed-in account sees only its own role', () => {
+  it('ignores the demo header and the demo user list once someone has really signed in (development mode)', async () => {
+    process.env.NODE_ENV = 'development'; // the demo switcher is on here
+    const admin = (await getDb().prepare("SELECT id FROM rescuerelay_users WHERE role = 'admin'").get())!.id;
+    const cookie = cookieOf(await login('restaurant1@rescuerelay.example', '12345678'));
+    // The header asks to be the administrator; the cookie wins.
+    expect((await request(app).get('/api/admin/accounts/pending').set('Cookie', cookie).set('x-demo-user', String(admin))).status).toBe(403);
+    const list = await request(app).get('/api/session/users').set('Cookie', cookie);
+    expect(list.body.users).toHaveLength(1);
+    expect(list.body.users[0].role).toBe('restaurant');
+    expect(list.body.signedIn).toBe(true);
+    // Without signing in, the switcher still works.
+    expect((await request(app).get('/api/admin/accounts/pending').set('x-demo-user', String(admin))).status).toBe(200);
+    expect((await request(app).get('/api/session/users')).body.users.length).toBeGreaterThan(5);
+  });
+  it('keeps organizations away from impact figures and other roles\' data', async () => {
+    const cookie = cookieOf(await login('org3@rescuerelay.example', '12345678'));
+    expect((await request(app).get('/api/analytics').set('Cookie', cookie)).status).toBe(403);
+    expect((await request(app).get('/api/admin/accounts/pending').set('Cookie', cookie)).status).toBe(403);
+    expect((await request(app).get('/api/organizations/4/dashboard').set('Cookie', cookie)).status).toBe(403); // another organization
+    expect((await request(app).get('/api/organizations/3/dashboard').set('Cookie', cookie)).status).toBe(200);
+  });
+});

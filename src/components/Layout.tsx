@@ -14,28 +14,30 @@ export const Logo = ({ light = false }: { light?: boolean }) => (
 );
 
 export function useNavItems() {
-  const { user } = useSession();
+  const { user, demoMode, signedIn } = useSession();
   return useMemo(() => {
     const dir = { to: '/app/directory', label: 'Organizations', icon: Building2 };
+    // The simulator is a developer tool: only the administrator, or anyone in the local demo before a real sign-in.
     const dev = { to: '/app/simulator', label: 'Voice simulator', icon: FlaskConical };
+    const showDev = user?.role === 'admin' || (demoMode && !signedIn);
     if (user?.role === 'restaurant') return [
       { to: '/app/restaurant', label: 'Dashboard', icon: LayoutDashboard }, { to: '/app/donations', label: 'Donations', icon: ClipboardList },
       { to: '/app/donations/new', label: 'New donation', icon: PlusCircle }, { to: '/app/pickups', label: 'Pickups', icon: PackageCheck },
-      { to: '/app/analytics', label: 'Impact', icon: BarChart3 }, dir, dev];
+      { to: '/app/analytics', label: 'Impact', icon: BarChart3 }, ...(signedIn ? [] : [dir]), ...(showDev ? [dev] : [])];
     if (user?.role === 'organization') return [
       { to: '/app/organization', label: 'Dashboard', icon: LayoutDashboard }, { to: '/app/pickups', label: 'Pickups', icon: Truck },
-      { to: '/app/organization/settings', label: 'Availability & settings', icon: Settings }, dir, dev];
+      { to: '/app/organization/settings', label: 'Availability & settings', icon: Settings }, ...(signedIn ? [] : [dir]), ...(showDev ? [dev] : [])];
     return [
       { to: '/app/admin', label: 'Operations', icon: ShieldCheck }, { to: '/app/donations', label: 'Donations', icon: ClipboardList }, { to: '/app/pickups', label: 'Pickups', icon: PackageCheck },
-      { to: '/app/analytics', label: 'Analytics', icon: BarChart3 }, dir, dev];
-  }, [user?.role]);
+      { to: '/app/analytics', label: 'Analytics', icon: BarChart3 }, dir, ...(showDev ? [dev] : [])];
+  }, [user?.role, demoMode, signedIn]);
 }
 
 function DemoSwitcher() {
-  const { users, user, switchUser, demoMode, signOut } = useSession();
+  const { users, user, switchUser, demoMode, signedIn, signOut } = useSession();
   const nav = useNavigate();
   const home = (role?: string) => role === 'restaurant' ? '/app/restaurant' : role === 'organization' ? '/app/organization' : '/app/admin';
-  if (!demoMode) return (
+  if (!demoMode || signedIn) return (
     <div className="flex items-center gap-2 text-xs"><Pill tone="neutral" className="max-w-[16rem] truncate">{user?.role === 'admin' ? 'Administrator' : user?.name ?? 'Signed in'}</Pill><button className="btn-secondary py-1.5" onClick={() => void signOut()}>Sign out</button></div>
   );
   return (
@@ -75,7 +77,7 @@ function Bell_() {
 }
 
 export function AppShell() {
-  const { user, clock, connected, ready, demoMode } = useSession();
+  const { user, clock, connected, ready, demoMode, signedIn } = useSession();
   const items = useNavItems();
   const [open, setOpen] = useState(false);
   const loc = useLocation();
@@ -92,10 +94,10 @@ export function AppShell() {
             </NavLink>
           ))}
         </nav>
-        <div className="mt-8 rounded-xl bg-forest-800 p-3 text-xs text-cream-100/80">
+        {!signedIn && <div className="mt-8 rounded-xl bg-forest-800 p-3 text-xs text-cream-100/80">
           <div className="font-semibold text-lime-300">Simulation mode</div>
           All calls, organizations and donations are fictional. No real calls or messages are sent.
-        </div>
+        </div>}
         <Link to="/" className="mt-4 flex items-center gap-2 px-3 text-xs text-cream-100/70 hover:text-cream-50"><Home className="h-3.5 w-3.5" />Public site</Link>
       </aside>
       {open && <div className="fixed inset-0 z-30 bg-forest-950/40 lg:hidden" onClick={() => setOpen(false)} />}

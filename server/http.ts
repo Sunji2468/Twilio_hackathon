@@ -38,13 +38,13 @@ export const demoUsersEnabled = () => process.env.NODE_ENV !== 'production' || p
 export async function demoUser(req: Request, _res: Response, next: NextFunction) {
   try {
     const load = async (id: number) => (id ? (await getDb().prepare('SELECT * FROM rescuerelay_users WHERE id = ?').get(id) as Row | undefined) : undefined);
-    let u: Row | undefined;
-    if (demoUsersEnabled()) {
+    // A signed-in user (cookie) wins in every mode and cannot be overridden by the demo header.
+    const sid = userIdFromRequest(req);
+    let u: Row | undefined = sid ? await load(sid) : undefined;
+    if (!u && demoUsersEnabled()) {
       const fromQuery = req.method === 'GET' && req.path === '/events' && typeof req.query.demoUser === 'string' ? req.query.demoUser : undefined;
       u = await load(Number(req.header('x-demo-user') ?? fromQuery));
     }
-    // A signed-in user (cookie) works in every mode. The header above only works where the switcher is on.
-    if (!u) { const sid = userIdFromRequest(req); if (sid) u = await load(sid); }
     req.demoUser = u ?? null;
     if (u) {
       req.viewer = { role: u.role, restaurantId: u.restaurant_id, organizationId: u.organization_id };

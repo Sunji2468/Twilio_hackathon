@@ -30,10 +30,11 @@ const eid = () => crypto.randomUUID();
 
 // ---- Session / clock ----
 coreRouter.get('/session/users', wrap(async (_req, res) => {
+  // Someone who really signed in sees only themselves, in every mode.
+  const sid = userIdFromRequest(_req);
+  const me = sid ? (await getDb().prepare('SELECT id, name, role, restaurant_id, organization_id FROM rescuerelay_users WHERE id = ?').get(sid) as Row | undefined) : undefined;
+  if (me) return res.json({ users: [{ id: me.id, name: me.name, role: me.role, restaurantId: me.restaurant_id, organizationId: me.organization_id }], demoMode: false, signedIn: true });
   if (!demoUsersEnabled()) {
-    const sid = userIdFromRequest(_req);
-    const me = sid ? (await getDb().prepare('SELECT id, name, role, restaurant_id, organization_id FROM rescuerelay_users WHERE id = ?').get(sid) as Row | undefined) : undefined;
-    if (me) return res.json({ users: [{ id: me.id, name: me.name, role: me.role, restaurantId: me.restaurant_id, organizationId: me.organization_id }], demoMode: false, signedIn: true });
     const admin = isAdminSession(_req);
     return res.json({ users: admin ? [{ id: -1, name: 'Administrator', role: 'admin', restaurantId: null, organizationId: null }] : [], demoMode: false, signedIn: admin, adminSignedIn: admin });
   }
@@ -248,6 +249,7 @@ coreRouter.get('/activity', wrap(async (req, res) => requireDemoUser(req) ?? res
   donationId: req.query.donationId ? Number(req.query.donationId) : undefined, limit: req.query.limit ? Math.min(200, Number(req.query.limit)) : 50 }) })));
 coreRouter.get('/analytics', wrap(async (req, res) => {
   requireDemoUser(req);
+  if (req.viewer.role === 'organization') throw forbidden('Impact figures are for restaurants and administrators.');
   await sweep();
   const v = req.viewer;
   const rid = v.role === 'restaurant' ? v.restaurantId ?? undefined : req.query.restaurantId ? Number(req.query.restaurantId) : undefined;

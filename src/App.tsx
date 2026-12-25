@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, type ReactElement } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { AppShell } from './components/Layout';
 import { useSession } from './context/Session';
@@ -19,6 +19,13 @@ import Admin from './pages/Admin';
 import Simulator from './pages/Simulator';
 const Collect = lazy(() => import('./pages/Collect'));
 
+/** Sends a signed-in user away from pages that belong to another role. */
+function Only({ roles, devOk, children }: { roles: Array<'admin' | 'restaurant' | 'organization'>; devOk?: boolean; children: ReactElement }) {
+  const { user, ready, demoMode, signedIn } = useSession();
+  if (!ready || !user) return children; // the app shell handles loading and signing in
+  if (roles.includes(user.role as never) || (devOk && demoMode && !signedIn)) return children;
+  return <Navigate to={user.role === 'restaurant' ? '/app/restaurant' : user.role === 'organization' ? '/app/organization' : '/app/admin'} replace />;
+}
 function AppIndex() {
   const { user, ready } = useSession();
   // Wait for the demo user list; redirecting earlier sends every role to the admin page.
@@ -37,17 +44,17 @@ export default function App() {
       <Route path="/collect" element={<Suspense fallback={<p className="p-6 text-sm">Loading pickup…</p>}><Collect /></Suspense>} />
       <Route path="/app" element={<AppShell />}>
         <Route index element={<AppIndex />} />
-        <Route path="restaurant" element={<RestaurantDashboard />} />
-        <Route path="donations" element={<DonationsList />} />
-        <Route path="donations/new" element={<NewDonation />} />
+        <Route path="restaurant" element={<Only roles={['restaurant', 'admin']}><RestaurantDashboard /></Only>} />
+        <Route path="donations" element={<Only roles={['restaurant', 'admin']}><DonationsList /></Only>} />
+        <Route path="donations/new" element={<Only roles={['restaurant', 'admin']}><NewDonation /></Only>} />
         <Route path="donations/:id" element={<Tracking />} />
-        <Route path="organization" element={<OrganizationDashboard />} />
-        <Route path="organization/settings" element={<OrganizationSettings />} />
-        <Route path="directory" element={<Directory />} />
+        <Route path="organization" element={<Only roles={['organization', 'admin']}><OrganizationDashboard /></Only>} />
+        <Route path="organization/settings" element={<Only roles={['organization', 'admin']}><OrganizationSettings /></Only>} />
+        <Route path="directory" element={<Only roles={['admin']} devOk><Directory /></Only>} />
         <Route path="pickups" element={<Pickups />} />
-        <Route path="analytics" element={<Suspense fallback={<p className="p-6 text-sm">Loading charts…</p>}><Analytics /></Suspense>} />
-        <Route path="admin" element={<Admin />} />
-        <Route path="simulator" element={<Simulator />} />
+        <Route path="analytics" element={<Only roles={['restaurant', 'admin']}><Suspense fallback={<p className="p-6 text-sm">Loading charts…</p>}><Analytics /></Suspense></Only>} />
+        <Route path="admin" element={<Only roles={['admin']}><Admin /></Only>} />
+        <Route path="simulator" element={<Only roles={['admin']} devOk><Simulator /></Only>} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
