@@ -5,7 +5,7 @@ services:
     name: rescuerelay
     runtime: docker
     dockerfilePath: ./Dockerfile
-    plan: starter            # a paid instance, so the phone line never sleeps
+    plan: free               # sleeps when idle. Change to starter (about $7/month) before judging so the phone line never sleeps
     region: virginia         # pick the region closest to your Supabase project
     healthCheckPath: /healthz
     autoDeploy: true
