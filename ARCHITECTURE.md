@@ -103,7 +103,7 @@ SSE RescueEvent stream  ------------------------------------------>  recentEvent
 - `src/components/tracking/scene.ts`: `RescueScene` model and `buildScene`.
 - `src/components/tracking/SchematicMap2D.tsx`: current SVG renderer. Presentation only.
 - `src/components/tracking/index.ts`: the single export `TrackingVisualization`, with a 2D/3D toggle and lazy-loaded neighborhood.
-- `Neighborhood3D.tsx`: Three.js / React Three Fiber presentation, original GLB assets, selection and simulation-only animation. See [3D tracking](docs/3D_TRACKING.md).
+- `OsmMap.tsx`: the 2D map (Leaflet on OpenStreetMap tiles). It draws the restaurant, the organizations offered the donation and any vehicle positions a collector reported.
 
 A 3D digital twin implements `VisualizationProps`, is exported from `index.ts`, and nothing else changes. The renderer must not fetch data or hold business state. See [docs/VISUALIZATION_EVENTS.md](docs/VISUALIZATION_EVENTS.md).
 

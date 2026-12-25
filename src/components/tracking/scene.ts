@@ -96,6 +96,6 @@ export function buildScene(d: DonationDetail): RescueScene {
     organizations: orgs, links,
     totals: { offered: q.offered, matched: q.reserved + q.confirmed + q.collected, collected: q.collected, unit: d.trackingUnit, available: q.available,
       activePickups: d.reservations.filter(r => ['reserved', 'confirmed'].includes(r.status) && !['cancelled', 'completed'].includes(r.pickupStatus)).length },
-    disclaimer: 'Illustrative map · Simulation mode. Locations and straight-line distances are simulated. No live vehicle tracking.',
+    disclaimer: 'Map data © OpenStreetMap contributors. Distances are straight-line estimates. Vehicle markers are positions reported by a collector\'s device.',
   };
 }

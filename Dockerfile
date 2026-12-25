@@ -1,4 +1,4 @@
-# RescueRelay production image. Build: docker build --build-arg VITE_GOOGLE_MAPS_API_KEY=... -t rescuerelay .
+# RescueRelay production image. Build: docker build -t rescuerelay .
 FROM node:24-slim AS app
 WORKDIR /app
 ENV NODE_ENV=development
@@ -7,8 +7,6 @@ COPY prisma ./prisma
 COPY prisma.config.ts* ./
 RUN npm ci
 COPY . .
-ARG VITE_GOOGLE_MAPS_API_KEY=""
-ENV VITE_GOOGLE_MAPS_API_KEY=$VITE_GOOGLE_MAPS_API_KEY
 RUN npx vite build
 ENV NODE_ENV=production
 EXPOSE 3001

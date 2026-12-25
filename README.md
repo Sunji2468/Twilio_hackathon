@@ -6,7 +6,7 @@ RescueRelay coordinates urgent food donations. A restaurant with unexpected left
 
 **One phone number for everyone.** Restaurants and recipient organizations register on the website with an address and the phone numbers allowed to call for them. They all call the same Twilio number, and the system recognizes the caller by the number they call from. A restaurant says what food it has left and when it can be collected. An organization hears which nearby restaurants have food (name and rough distance first, the exact address only after it reserves) and can reserve it. Organizations that asked to be called get a call from the system when food appears inside their radius. The voice agent is built on Twilio Conversation Relay and OpenAI. See [VOICE_INTEGRATION.md](VOICE_INTEGRATION.md) and [docs/VOICE_TESTING.md](docs/VOICE_TESTING.md).
 
-**Simulation stays available.** Without Twilio and OpenAI keys everything still runs locally with fictional data. Calls the system places to organizations are simulated by default (`OUTBOUND_MODE=simulated`); real outbound calls go only to numbers listed in `OUTBOUND_ALLOWLIST`. Google Maps and Routes are optional ([GOOGLE_MAPS_SETUP.md](GOOGLE_MAPS_SETUP.md)). Feature status: [docs/RELEASE_READINESS.md](docs/RELEASE_READINESS.md).
+**Simulation stays available.** Without Twilio and OpenAI keys everything still runs locally with fictional data. Calls the system places to organizations are simulated by default (`OUTBOUND_MODE=simulated`); real outbound calls go only to numbers listed in `OUTBOUND_ALLOWLIST`. Maps use OpenStreetMap and need no key; the Google Routes API for driving ETAs is optional ([GOOGLE_MAPS_SETUP.md](GOOGLE_MAPS_SETUP.md)). Feature status: [docs/RELEASE_READINESS.md](docs/RELEASE_READINESS.md).
 
 ## Quick start
 
@@ -73,7 +73,7 @@ server/
   routes/               core (app API), accounts and auth, twilioWebhooks, voice (agent operations), simulator (dev tools)
 src/
   pages/                Landing, dashboards, tracking, directory, analytics, simulator
-  components/tracking/  scene model + 2D / 3D neighborhood visualization
+  components/tracking/  scene model and the 2D OpenStreetMap view
   context/, lib/        Session/live events, API client, formatting
 tests/                  Unit, workflow and HTTP tests
 docs/                   Event contract for visualizations
@@ -83,7 +83,7 @@ docs/                   Event contract for visualizations
 
 - [TEAMMATE_HANDOFF.md](TEAMMATE_HANDOFF.md): Twilio, LLM voice agent, SMS and deployment handoff, with exact operations and payloads
 - [SECURITY.md](SECURITY.md): security review, demo versus production
-- [GOOGLE_MAPS_SETUP.md](GOOGLE_MAPS_SETUP.md): Google services, key restrictions, fallbacks, verification
+- [GOOGLE_MAPS_SETUP.md](GOOGLE_MAPS_SETUP.md): the optional Google Routes API for driving ETAs (maps themselves are OpenStreetMap, no key)
 - [docs/RELEASE_READINESS.md](docs/RELEASE_READINESS.md): implemented, simulated, live and unresolved, feature by feature
 - [docs/rescuebench/](docs/rescuebench/README.md): RescueBench method and latest results (synthetic, not real-world impact)
 - [docs/AUDIT_REPORT.md](docs/AUDIT_REPORT.md): audit findings and fixes (written before the Postgres migration)
@@ -93,8 +93,7 @@ docs/                   Event contract for visualizations
 - [docs/VOICE_TESTING.md](docs/VOICE_TESTING.md): manual checklist for real calls
 - [Dockerfile](Dockerfile), [docker-compose.prod.yml](docker-compose.prod.yml), [deploy/Caddyfile](deploy/Caddyfile), [deploy/production.env.example](deploy/production.env.example): deployment on one server with HTTPS
 - [DEMO_GUIDE.md](DEMO_GUIDE.md): demo walkthrough
-- [docs/3D_TRACKING.md](docs/3D_TRACKING.md): 3D assets, controls, simulation rules and verification
-- [docs/LIVE_TRACKING.md](docs/LIVE_TRACKING.md): opt-in collector GPS sharing, routing and ETA, the photorealistic vehicle map, privacy, browser limits and verification
+- [docs/LIVE_TRACKING.md](docs/LIVE_TRACKING.md): opt-in collector GPS sharing, routing and ETA, privacy, browser limits and verification
 - [docs/VISUALIZATION_EVENTS.md](docs/VISUALIZATION_EVENTS.md): events a future 3D digital twin consumes
 
 ## Safety stance

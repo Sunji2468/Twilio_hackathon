@@ -20,7 +20,7 @@ Related documents:
 - [VOICE_INTEGRATION.md](VOICE_INTEGRATION.md): how the phone line works.
 - [docs/VOICE_TESTING.md](docs/VOICE_TESTING.md): manual real-call checklist.
 - [SECURITY.md](SECURITY.md): what is demo-grade and what production needs.
-- [GOOGLE_MAPS_SETUP.md](GOOGLE_MAPS_SETUP.md): keys for maps and routes.
+- [GOOGLE_MAPS_SETUP.md](GOOGLE_MAPS_SETUP.md): the optional Google Routes key.
 - [docs/LIVE_TRACKING.md](docs/LIVE_TRACKING.md): tracking, routing and ETA in detail.
 - [DEMO_GUIDE.md](DEMO_GUIDE.md): the 3-minute demo.
 - `.kiro/specs/twilio-voice-agent/`: requirements, design and the task list for the voice work.
@@ -83,7 +83,7 @@ The full detail is in [docs/LIVE_TRACKING.md](docs/LIVE_TRACKING.md). In short:
 - **Viewing.** The restaurant, the assigned organization and admins read `GET /api/pickups/:id/tracking` and an authorized server-sent event stream (stream tickets). No one else can see positions.
 - **States.** `computeTrackState` (`shared/tracking.ts`) derives Not started, Live GPS, Simulated GPS, GPS stale (no update for `TRACKING_STALE_AFTER_MS`, 45 s), GPS unavailable or Tracking ended. Simulated positions are never shown as live. A stale vehicle stays at its last position.
 - **End.** Handover, cancellation, release, donation end or link expiry closes the session. After that, positions return 410 and the last position is hidden. GPS is never proof of collection; only the restaurant's code-confirmed handover is.
-- **Views.** There are three: the 2D coordinate view, the illustrative 3D neighborhood (GLB models in `public/models`), and the optional Google Photorealistic 3D map (needs `VITE_GOOGLE_MAPS_API_KEY`).
+- **Map.** One 2D map on OpenStreetMap tiles (Leaflet). The landing page keeps its 3D animation.
 - **Single process.** Event buses, stream tickets and route caches live in memory, which is one reason to run a single instance.
 
 ## 1c. Routing configuration
@@ -369,7 +369,7 @@ the full sequence against the mock today.
 | `DEMO_MODE` | Leave unset. `true` re-enables the demo user switcher, which lets anyone act as an administrator |
 | `ENABLE_SIMULATOR` | Leave unset |
 | `TRUST_PROXY` | `1` behind one proxy hop, so per-address rate limits see real client IPs |
-| Google | See [GOOGLE_MAPS_SETUP.md](GOOGLE_MAPS_SETUP.md). `VITE_GOOGLE_MAPS_API_KEY` is read at build time; `GOOGLE_ROUTES_API_KEY` at runtime on the server |
+| Google | Optional. `GOOGLE_ROUTES_API_KEY` at runtime on the server, see [GOOGLE_MAPS_SETUP.md](GOOGLE_MAPS_SETUP.md) |
 | HTTPS and WebSocket | Required. Twilio webhooks need https, Conversation Relay needs `wss` on the same host, and phone geolocation needs a secure context. The proxy must pass WebSocket upgrades on `/twilio/relay` |
 | Instances | One. Rate limits, SSE buses, stream tickets, route caches and in-flight outbound calls are in memory |
 | Health | There is no `/healthz` yet (spec 8.3). `GET /api/public/stats` works as a liveness probe meanwhile |
@@ -397,6 +397,6 @@ WebSocket and the built client on `PORT`.
 | Inbound voice line | Real calls reach the agent in development. Not done yet: a full intake by phone (spec 5.9), a listen-through of 10+ calls (7.7), the prompt-injection pass (7.5) and the edge-call set (7.8) |
 | Real authentication | Not implemented. Demo switcher only |
 | Production hosting | Not deployed. No Dockerfile, health route or restart test yet |
-| Google Photorealistic 3D rendering, Google Routes API | Tested against stubs and documented response shapes. No live key used |
+| Google Routes API | Tested against stubs and documented response shapes. No live key used |
 | GPS on physical phones, locked-phone behaviour | Emulated browser GPS only |
 | Load beyond one process | Single instance assumed. RescueBench measures single-process behavior only |

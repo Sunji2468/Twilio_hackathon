@@ -1,12 +1,7 @@
 import type { TrackState, VehicleTrack } from '../../shared/tracking';
 
 /**
- * Map integration adapter: one vehicle model for every visualization mode.
- * - 2D schematic: plots east/north offsets from the restaurant.
- * - Photorealistic 3D (Google): will place markers at lat/lon (Stage 2, needs an API key).
- * - 3D neighborhood: layout is not geographic, so it never plots these coordinates; a real GPS track only
- *   switches off its illustrative van animation for that pickup.
- * Only reported positions are exposed; nothing is extrapolated or animated forward.
+ * Map adapter: one vehicle model for the map and the hero. Only reported positions are exposed; nothing is extrapolated or animated forward.
  */
 export interface SceneVehicle {
   pickupId: number; organizationId: number; label: string;

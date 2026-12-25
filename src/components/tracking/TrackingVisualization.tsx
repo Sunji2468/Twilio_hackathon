@@ -1,26 +1,28 @@
-import { Component, lazy, Suspense, useState, type ReactNode } from 'react';
-import SchematicMap2D from './SchematicMap2D';
-import type { VisualizationProps } from './scene';
-import './tracking3d.css';
-const Neighborhood3D = lazy(() => import('./Neighborhood3D'));
-const GeoCity3D = lazy(() => import('./geo/GeoCity3D'));
-const Photoreal3D = lazy(() => import('./photoreal/Photoreal3D'));
-class SceneBoundary extends Component<{ children: ReactNode; fallback: ReactNode }, { failed: boolean }> {
-  state = { failed: false };
-  static getDerivedStateFromError() { return { failed: true }; }
-  render() { return this.state.failed ? <><p role="status" className="twin-fallback">3D is unavailable on this device. The 2D map is ready below.</p>{this.props.fallback}</> : this.props.children; }
-}
-export default function TrackingVisualization(props: VisualizationProps) {
-  const [mode, setMode] = useState<'photo' | 'geo' | '3d' | '2d'>('3d');
-  const labels = { photo: 'Photorealistic 3D', geo: 'Geographic 3D', '3d': '3D neighborhood', '2d': '2D map' } as const;
-  return <section className="rescue-twin" aria-label="Donation tracking visualization">
-    <div className="twin-heading"><div><span className="twin-eyebrow">RESCUERELAY / NEIGHBORHOOD</span><h3>Every meal has a destination.</h3></div>
-      <div className="twin-toggle" aria-label="Map view">{(['photo', 'geo', '3d', '2d'] as const).map(m => <button key={m} aria-pressed={mode === m} onClick={() => setMode(m)}>{labels[m]}{m === 'geo' && <sup className="twin-beta"> prototype</sup>}</button>)}</div>
+import { useMemo, useState } from 'react';
+import { STATE_COLOR } from './neighborhood';
+import OsmMap, { type TrackFocus } from './OsmMap';
+import type { NodeState, VisualizationProps } from './scene';
+
+const LEGEND: [NodeState, string][] = [['eligible', 'Eligible'], ['contacting', 'Calling'], ['accepted', 'Accepted'], ['confirmed', 'Confirmed'], ['declined', 'Declined'], ['excluded', 'Ineligible']];
+
+/** The donation map: the restaurant, the organizations offered the food, and any reported vehicle positions, on OpenStreetMap. */
+export default function TrackingVisualization({ scene, tracks, selectedOrganizationId, onSelectOrganization }: VisualizationProps) {
+  const [focus, setFocus] = useState<TrackFocus>({ kind: 'all' });
+  const located = useMemo(() => (tracks ?? []).filter((t) => t.position && t.state !== 'ended'), [tracks]);
+  const origin = useMemo(() => ({ lat: scene.restaurant.lat ?? scene.origin?.lat ?? 0, lon: scene.restaurant.lon ?? scene.origin?.lon ?? 0, name: scene.restaurant.name }), [scene]);
+  return <section aria-label="Donation map">
+    <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+      <h3 className="text-base font-semibold">Where the food is going</h3>
+      {located.length > 0 && <div className="flex gap-2" role="toolbar" aria-label="Map focus">
+        {(['all', 'restaurant'] as const).map((k) => <button key={k} type="button" aria-pressed={focus.kind === k} onClick={() => setFocus({ kind: k })}
+          className={`rounded-lg border px-2.5 py-1 text-xs font-semibold ${focus.kind === k ? 'border-forest-700 bg-forest-700 text-white' : 'border-sage-300 bg-white text-forest-800 hover:bg-sage-50'}`}>{k === 'all' ? 'Everything' : 'Restaurant'}</button>)}
+      </div>}
     </div>
-    {mode === '2d' ? <SchematicMap2D {...props} /> : mode === 'photo'
-      ? <SceneBoundary key={`photo-${props.scene.donationId}`} fallback={<SchematicMap2D {...props} />}><Suspense fallback={<div className="twin-loading" role="status">Preparing the photorealistic map…</div>}><Photoreal3D {...props} onSwitchMode={setMode} /></Suspense></SceneBoundary>
-      : mode === 'geo'
-      ? <SceneBoundary key={`geo-${props.scene.donationId}`} fallback={<SchematicMap2D {...props} />}><Suspense fallback={<div className="twin-loading" role="status">Preparing the geographic city…</div>}><GeoCity3D {...props} /></Suspense></SceneBoundary>
-      : <SceneBoundary key={props.scene.donationId} fallback={<SchematicMap2D {...props} />}><Suspense fallback={<div className="twin-loading" role="status">Preparing the neighborhood…</div>}><Neighborhood3D key={props.scene.donationId} {...props} /></Suspense></SceneBoundary>}
+    <OsmMap origin={origin} organizations={scene.organizations} tracks={located} focus={focus} height={380}
+      selectedOrganizationId={selectedOrganizationId} onSelectOrganization={onSelectOrganization} onSelectTrack={(pickupId) => setFocus({ kind: 'vehicle', pickupId })} />
+    <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-forest-800/75">
+      <span>{scene.disclaimer}</span>
+      <span className="flex flex-wrap gap-x-3">{LEGEND.map(([s, l]) => <span key={s} className="inline-flex items-center gap-1"><i className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: STATE_COLOR[s] }} />{l}</span>)}</span>
+    </p>
   </section>;
 }

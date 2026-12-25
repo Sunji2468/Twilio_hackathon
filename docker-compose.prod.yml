@@ -4,10 +4,7 @@
 # Only ports 80 and 443 are published. The app itself is reachable only through Caddy.
 services:
   app:
-    build:
-      context: .
-      args:
-        VITE_GOOGLE_MAPS_API_KEY: ${VITE_GOOGLE_MAPS_API_KEY:-}
+    build: .
     restart: unless-stopped
     env_file: .env
     environment:

@@ -63,4 +63,3 @@ Notes:
 - **Reservation expiry:** accept an offer but don't confirm it. In the simulator, advance the clock 31 minutes. The reservation expires and the quantity reopens.
 - **Cancellation:** cancel a pickup with a reason. The quantity reopens for the next organization, and any live tracking ends.
 - **Duplicate callbacks:** send the same `eventId` twice to any `/api/voice` route. The second response has `"duplicate": true` and changes nothing.
-- **Photorealistic 3D:** needs `VITE_GOOGLE_MAPS_API_KEY`; see [GOOGLE_MAPS_SETUP.md](GOOGLE_MAPS_SETUP.md). Without a key the tab explains the setup and offers the other views.

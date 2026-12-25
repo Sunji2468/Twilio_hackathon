@@ -49,7 +49,6 @@ All demonstration data is fictional, and no figure in the app or in RescueBench 
 | Organization claim by phone and system calls to organizations | Implemented. `list_options`, `begin_claim`, `confirm_claim`, `record_response`; outbound webhook and status callbacks; live orchestrator; allowlist and daily cap | `tests/orgvoice.test.ts` with a scripted model and a fake Twilio client. Prompt-injection probe with the real model on the claim line (spec 7.5). No real outbound call yet (spec 6.10) |
 | OpenAI voice agent (restaurant intake) | Implemented. Streaming, tools, confirm-before-submit, interruption, silence, call limits | Scripted call tests with a fake model. Real-call quality not yet reviewed at volume |
 | Public demo line for unregistered callers | Implemented behind `DEMO_PUBLIC_MODE=true` | `tests/demo.test.ts` |
-| Google Photorealistic 3D map | Implemented behind `VITE_GOOGLE_MAPS_API_KEY` | Tested against a stub. Real rendering not seen (no key) |
 | Google Routes API | Implemented behind `GOOGLE_ROUTES_API_KEY` | Tested against documented response shapes. No live call made |
 | Address geocoding at registration (Census, Nominatim) | Implemented with fallbacks | Tested with fakes |
 

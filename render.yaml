@@ -41,5 +41,3 @@ services:
         sync: false
       - key: VOICE_API_TOKEN
         generateValue: true
-      - key: VITE_GOOGLE_MAPS_API_KEY
-        sync: false

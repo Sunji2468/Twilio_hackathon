@@ -6,7 +6,7 @@ import { fmtTime, pickupLabel } from '../lib/format';
 import type { PickupStatus } from '../../shared/domain';
 import { Card, CardHeader, Pill } from './ui';
 import type { Tone } from '../lib/format';
-import CoordinateTrackView, { type TrackFocus } from './tracking/CoordinateTrackView';
+import OsmMap, { type TrackFocus } from './tracking/OsmMap';
 import { ago, distanceText, durationText, progressIndex, PROGRESS_STEPS, routeFreshness, routeSource } from '../tracking/trackFormat';
 const TONE: Record<string, Tone> = { live: 'green', simulated: 'blue', stale: 'amber', unavailable: 'neutral', not_started: 'neutral', ended: 'neutral' };
 
@@ -87,7 +87,7 @@ export function LiveTrackingView({ tracks, connection, destination }: { tracks: 
           <button type="button" className={btn(effective.kind === 'all')} aria-pressed={effective.kind === 'all'} onClick={() => setFocus({ kind: 'all' })}><LayoutGrid className="h-3.5 w-3.5" />All pickups ({located.length})</button>
           {effective.kind === 'vehicle' && <span className="text-xs text-forest-800/75">Following {located.find((t) => t.pickupId === effective.pickupId)?.organizationName}</span>}
         </div>
-        <CoordinateTrackView destination={destination} tracks={located} focus={effective} onSelect={(pickupId) => setFocus({ kind: 'vehicle', pickupId })} />
+        <OsmMap origin={destination} tracks={located} focus={effective} height={300} onSelectTrack={(pickupId) => setFocus({ kind: 'vehicle', pickupId })} />
       </>}
       {active.map((t) => <TrackRow key={t.pickupId} t={t} selected={effective.kind === 'vehicle' && effective.pickupId === t.pickupId}
         onFollow={() => setFocus(effective.kind === 'vehicle' && effective.pickupId === t.pickupId ? { kind: 'restaurant' } : { kind: 'vehicle', pickupId: t.pickupId })} />)}

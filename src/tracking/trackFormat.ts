@@ -1,6 +1,6 @@
 import type { RouteInfo, RouteStatus, TrackState } from '../../shared/tracking';
 /**
- * Display rules shared by every tracking view (dashboard cards, coordinate view, photorealistic map panel).
+ * Display rules shared by every tracking view (dashboard cards and the map).
  * - Straight-line distance is always labeled straight-line and never called driving distance.
  * - A route-based ETA is shown only when a routing provider produced a route, and names that provider.
  *   Simulated (mock) routes are labeled simulated.

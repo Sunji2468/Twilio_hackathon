@@ -24,7 +24,7 @@ GPS location is never proof of collection. Food is recorded as rescued only when
 | Simulated GPS | Positions come from the labeled GPS simulator. Never shown as real |
 | Tracking ended | The pickup was completed, cancelled or the link expired |
 
-The dashboard never moves a real vehicle forward on its own. A stale vehicle stays at its last reported position. The 3D neighborhood's illustrative van animation is turned off for any pickup that has real GPS.
+The dashboard never moves a real vehicle forward on its own. A stale vehicle stays at its last reported position.
 
 ## Routing, distance and ETA
 
@@ -56,20 +56,9 @@ A reading counts as off route when it is farther from the route than `ROUTING_DE
 
 Every pickup has its own route, so simultaneous pickups are routed independently.
 
-## Photorealistic 3D map
+## Map
 
-The **Photorealistic 3D** mode (`src/components/tracking/photoreal/`) uses the same `VehicleTrack` data as the other views:
-
-- **Places:** a marker for the restaurant and for each recipient organization holding an allocation.
-- **Vehicles:** one 3D van (`/models/rescue/van.glb`, a `Model3DInteractiveElement`) per pickup with a position, plus a label marker with the organization and state. Vans are enlarged with camera distance so they stay visible. Heading comes from the device when it reports one, otherwise from the direction of the last real move of at least 8 m.
-- **Routes:** the remaining route for each pickup as a `Polyline3DElement`. Blue is a Google route, violet a simulated route, amber off route, grey stale.
-- **Motion:** `VehicleMotion` (`src/tracking/motion.ts`) glides a van from where it is drawn to the newly reported point over at most 1 s (and less than the reporting interval). It never moves past the reported point and never moves between reports. Gaps over 300 m are drawn as a jump. Stale and unavailable vehicles freeze at their last reported position, labeled "last known". Animation frames are requested only during a glide.
-- **Camera:** **Restaurant view**, **Show all pickups** (frames the restaurant and every van), and **Follow** for one vehicle, from the panel or by clicking the van or its label. While following, the camera re-centers on each new reported position, not on a predicted one.
-- **Panels:** the existing RescueRelay donation and recipient panels stay on the map. A **Pickup vehicles** panel reuses the dashboard `TrackRow`, with state, latest update, pickup progress and the labeled figures. Panels keep clear of the bottom strip where Google shows its logo and attribution.
-
-Without a Maps key the mode shows the existing setup message, and the **Live pickup tracking** card still shows positions, routes, follow, all-pickups and restaurant views in its coordinate view.
-
-Two model settings could not be checked without a key: `MODEL_TILT` (270°, from Google's glTF samples) and `MODEL_HEADING_OFFSET` (180°, from the van's nose pointing along glTF −Z). They live in `photorealModel.ts`. Check them the first time the map renders with a real key.
+The tracking map (`src/components/tracking/OsmMap.tsx`) uses the same `VehicleTrack` data. It draws OpenStreetMap tiles with Leaflet, the restaurant, the organizations offered the donation, each vehicle's reported position with its accuracy circle, its trail and the remaining route. Following a vehicle recentres the map on it. Nothing is extrapolated.
 
 ## Privacy and security
 
@@ -114,11 +103,10 @@ Tracking uses real wall-clock time, not the demo clock, because GPS readings are
 | `ROUTING_MIN_RECALC_INTERVAL_MS` | 30000 | Minimum time between route requests per pickup |
 | `ROUTING_MAX_RECALCS_PER_PICKUP` | 10 | Recalculation cap per pickup |
 | `ROUTING_MAX_REQUESTS_PER_MINUTE` | 60 | Provider request budget across all pickups |
-| `VITE_GOOGLE_MAPS_API_KEY` | empty | Browser key for the photorealistic map (Maps JavaScript API). Public by design; restrict it by HTTP referrer |
 
 ### Google keys
 
-Use two keys. The browser key (`VITE_GOOGLE_MAPS_API_KEY`, in `.env.local`) is visible to anyone who loads the page, so restrict it to the Maps JavaScript API and your site's referrers. The server key (`GOOGLE_ROUTES_API_KEY`) should be restricted to the Routes API, and to your server's IP addresses where possible. Put it in `.env` (git-ignored), which the server loads at startup (`server/env.ts`; variables already set in the shell take precedence), or export it in the environment. It is read only by the server and never appears in `/api/config` or any response. `/api/config` reports only `tracking.routingProvider` and `tracking.routingSimulated`.
+The Routes key (`GOOGLE_ROUTES_API_KEY`) is read only on the server and must never be sent to browsers. Restrict it to the Routes API.
 
 ## Verification
 
@@ -138,7 +126,6 @@ It checks live updates without a page reload, permission denial, staleness while
 This test uses one restaurant session and two collector sessions with emulated GPS, the mock routing provider, and `scripts/e2e/google-maps-stub.js` in place of the Google Maps script. The stub is a test double. It renders no imagery and only records what the app asks the map to draw. The page and screenshots show a "TEST STUB" banner.
 
 ```sh
-VITE_GOOGLE_MAPS_API_KEY=e2e-stub-not-a-real-key npm run build
 PORT=3078 DATABASE_PATH=/tmp/rr-map-e2e.db ROUTING_PROVIDER=mock ROUTING_MIN_RECALC_INTERVAL_MS=4000 \
   TRACKING_STALE_AFTER_MS=12000 TRACKING_SEND_INTERVAL_MS=2000 TRACKING_MIN_INTERVAL_MS=1000 npx tsx server/index.ts &
 BASE=http://localhost:3078 node scripts/verify-map-routing.mjs
@@ -153,5 +140,4 @@ Unit tests cover polyline decoding and path projection, the mock and Google prov
 
 **Not verified:**
 - GPS on a physical phone, or behavior with a locked phone or background tab on real iOS or Android.
-- Google's photorealistic rendering: tiles, van placement, scale, orientation (`MODEL_TILT`, `MODEL_HEADING_OFFSET`) and occlusion. No Maps key is available in this repository.
 - Real Google Routes API responses. No Routes key is available. The provider is tested only against Google's documented request and response shapes.

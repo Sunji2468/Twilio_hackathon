@@ -1,6 +1,6 @@
 # Visualization event contract
 
-For the existing 2D schematic and the interactive Three.js / React Three Fiber neighborhood. See [3D_TRACKING.md](3D_TRACKING.md) for assets, interactions and verification.
+For the 2D map and the landing page animation.
 
 ## Rule
 
