@@ -1,0 +1,45 @@
+# Render blueprint. In Render: New > Blueprint > pick this repository. Values marked sync: false are asked for in the
+# dashboard and never stored in git. Also add a Secret File named supabase-ca.crt (the Supabase CA certificate).
+services:
+  - type: web
+    name: rescuerelay
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: starter            # a paid instance, so the phone line never sleeps
+    region: virginia         # pick the region closest to your Supabase project
+    healthCheckPath: /healthz
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: TRUST_PROXY
+        value: "1"
+      - key: APP_TIMEZONE
+        value: America/New_York
+      - key: DEMO_PUBLIC_MODE
+        value: "true"
+      - key: OUTBOUND_MODE
+        value: simulated
+      - key: DATABASE_CA_CERT_PATH
+        value: /etc/secrets/supabase-ca.crt
+      # Set to https://<service-name>.onrender.com after the first deploy, then redeploy.
+      - key: PUBLIC_BASE_URL
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: DIRECT_URL
+        sync: false
+      - key: TWILIO_ACCOUNT_SID
+        sync: false
+      - key: TWILIO_AUTH_TOKEN
+        sync: false
+      - key: TWILIO_PHONE_NUMBER
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: ADMIN_PASSCODE
+        sync: false
+      - key: VOICE_API_TOKEN
+        generateValue: true
+      - key: VITE_GOOGLE_MAPS_API_KEY
+        sync: false
