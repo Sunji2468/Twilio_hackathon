@@ -25,7 +25,7 @@ export default function AdminSignIn() {
       <form onSubmit={submit} className="mt-6 space-y-4">
         <Field label="Passcode"><input className="input" type="password" autoComplete="current-password" value={passcode} onChange={(e) => setPasscode(e.target.value)} required /></Field>
         <ErrorNote message={error} />
-        <Button type="submit" disabled={busy || !passcode}>{busy ? 'Checking…' : 'Sign in'}</Button>
+        <Button type="submit" disabled={busy || !passcode}>{busy ? 'Checkingâ€¦' : 'Sign in'}</Button>
       </form>
       <Link to="/" className="btn-secondary mt-6 self-start">Back to home</Link>
     </div>
