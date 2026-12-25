@@ -1,6 +1,7 @@
 import { getDb, tx } from '../db/connection';
 import { badRequest, conflict, notFound } from '../domain/errors';
 import { maskPhone, normalizePhone } from '../domain/phone';
+import { hashPassword, demoPasswordHash } from '../passwords';
 import { getGeocoder } from './geocoding';
 import { logActivity } from './activity';
 import { nowIso } from './clock';
@@ -39,10 +40,26 @@ async function geocode(address: string): Promise<{ lat: number; lon: number; sta
   return { lat: 0, lon: 0, status: 'failed' };
 }
 
+/** Creates the sign-in for a new account. The email must be new; the message does not reveal anything else. */
+async function createLogin(a: { name: string; email: string; role: AccountType; restaurantId?: number; organizationId?: number; passwordHash: string }): Promise<void> {
+  const db = getDb();
+  const email = a.email.trim().toLowerCase();
+  if (await db.prepare('SELECT 1 FROM rescuerelay_users WHERE lower(email) = ?').get(email)) throw conflict('EMAIL_IN_USE', 'An account with this email already exists. Sign in instead.');
+  await db.prepare('INSERT INTO rescuerelay_users (name, email, role, restaurant_id, organization_id, created_at, password_hash) VALUES (?,?,?,?,?,?,?)')
+    .run(a.name, email, a.role, a.restaurantId ?? null, a.organizationId ?? null, nowIso(), a.passwordHash);
+}
+
+/** Gives seeded demonstration users the demo password if they have none (databases seeded before sign-in existed). */
+export async function backfillDemoPasswords(): Promise<number> {
+  const r = await getDb().prepare("UPDATE rescuerelay_users SET password_hash = ? WHERE password_hash IS NULL AND role <> 'admin' AND email LIKE '%@rescuerelay.example'").run(await demoPasswordHash());
+  return Number((r as { changes?: number } | undefined)?.changes ?? 0);
+}
+
 export interface Registered { id: number; type: AccountType; verificationStatus: 'pending'; geocoded: boolean }
 
 export async function registerRestaurant(input: RestaurantRegistration): Promise<Registered> {
   const phones = cleanPhones(input.phones);
+  const passwordHash = input.password ? await hashPassword(input.password) : null;
   const geo = await geocode(input.address); // network call, kept outside the transaction
   return tx(async () => {
     const db = getDb();
@@ -50,6 +67,7 @@ export async function registerRestaurant(input: RestaurantRegistration): Promise
     const id = await db.prepare(`INSERT INTO rescuerelay_restaurants (name, contact_name, phone, email, address, lat, lon, created_at, verification_status, geocode_status)
       VALUES (?,?,?,?,?,?,?,?, 'pending', ?)`).insert(input.name, input.contactName, phones[0], input.email, input.address, geo.lat, geo.lon, nowIso(), geo.status);
     for (const p of phones) await db.prepare('INSERT INTO rescuerelay_account_phones (restaurant_id, e164) VALUES (?,?)').run(id, p);
+    if (passwordHash) await createLogin({ name: `${input.contactName} \u00b7 ${input.name}`, email: input.email, role: 'restaurant', restaurantId: id, passwordHash });
     await logActivity({ donationId: null, type: 'account.registered', actor: 'Registration', simulated: false,
       message: `Restaurant "${input.name}" registered and is waiting for approval.`, data: { accountType: 'restaurant', restaurantId: id, geocoded: geo.status === 'ok' } });
     return { id, type: 'restaurant' as const, verificationStatus: 'pending' as const, geocoded: geo.status === 'ok' };
@@ -61,6 +79,7 @@ const DEFAULT_HOURS = [0, 1, 2, 3, 4, 5, 6].map((d) => ({ dayOfWeek: d, openMinu
 export async function registerOrganization(input: OrganizationRegistration): Promise<Registered> {
   const phones = cleanPhones(input.phones);
   const hours = input.hours ?? DEFAULT_HOURS;
+  const passwordHash = input.password ? await hashPassword(input.password) : null;
   const geo = await geocode(input.address);
   return tx(async () => {
     const db = getDb();
@@ -74,6 +93,7 @@ export async function registerOrganization(input: OrganizationRegistration): Pro
       input.storage.refrigerated ? 1 : 0, input.storage.freezer ? 1 : 0, input.storage.hotHolding ? 1 : 0, input.storage.dry ? 1 : 0, input.requiresAllergenInfo ? 1 : 0,
       nowIso(), geo.status);
     for (const p of phones) await db.prepare('INSERT INTO rescuerelay_account_phones (organization_id, e164) VALUES (?,?)').run(id, p);
+    if (passwordHash) await createLogin({ name: `${input.contactName} \u00b7 ${input.name}`, email: input.email, role: 'organization', organizationId: id, passwordHash });
     for (const c of new Set(input.categories)) await db.prepare('INSERT INTO rescuerelay_organization_food_preferences (organization_id, category) VALUES (?,?)').run(id, c);
     for (const h of hours) {
       if (h.closeMinute <= h.openMinute) throw badRequest('INVALID_HOURS', 'Closing time must be after opening time.');

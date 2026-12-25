@@ -40,7 +40,7 @@ export default function Landing() {
     <div className="bg-cream-100">
       <section className="relative isolate overflow-hidden bg-forest-900 pb-12 pt-24 text-cream-50 sm:pb-16 lg:pt-24">
         <HeroBackdrop />
-        <PublicNav><button onClick={() => nav('/app')} className="btn bg-lime-300 text-forest-900 hover:bg-lime-200">Open dashboard</button></PublicNav>
+        <PublicNav><span className="flex items-center gap-2"><Link to="/sign-in" className="rounded-full px-3 py-1.5 text-sm font-medium text-cream-50/90 hover:bg-white/10">Sign in</Link><button onClick={() => nav('/app')} className="btn bg-lime-300 text-forest-900 hover:bg-lime-200">Open dashboard</button></span></PublicNav>
         <div className="mx-auto grid max-w-7xl gap-8 px-5 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)] lg:items-start lg:gap-6">
           <Reveal>
             <div className="lg:pt-8 xl:pt-12">

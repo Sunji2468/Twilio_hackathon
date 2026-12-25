@@ -73,6 +73,8 @@ const accountBase = {
   email: z.string().trim().email().max(120),
   address: z.string().trim().min(8).max(200),
   phones: phoneList,
+  /** Lets the account sign in to its dashboard. Optional so an account can exist for the phone line alone. */
+  password: z.string().min(8, 'Use at least 8 characters').max(100).optional(),
 };
 export const RestaurantRegistrationSchema = z.object({ ...accountBase }).strict();
 export const OrganizationRegistrationSchema = z.object({

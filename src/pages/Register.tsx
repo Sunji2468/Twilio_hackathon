@@ -18,6 +18,7 @@ export default function Register() {
   const [name, setName] = useState('');
   const [contactName, setContactName] = useState('');
   const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [address, setAddress] = useState('');
   const [phones, setPhones] = useState(['']);
   const [orgType, setOrgType] = useState<string>('food_bank');
@@ -35,7 +36,7 @@ export default function Register() {
     setError(null);
     setBusy(true);
     try {
-      const common = { name, contactName, email, address, phones: phones.map((p) => p.trim()).filter(Boolean) };
+      const common = { name, contactName, email, password, address, phones: phones.map((p) => p.trim()).filter(Boolean) };
       const body = kind === 'restaurant' ? common : { ...common, orgType, maxCapacity: capacity, transport, storage, categories, requiresAllergenInfo: allergen, afterHours, callMe, callRadiusMiles: radius };
       const r = await api<{ geocoded: boolean }>(`/register/${kind}`, { body });
       setDone({ type: kind, geocoded: r.geocoded });
@@ -84,6 +85,7 @@ export default function Register() {
             )}
             <Field label="Contact person"><input className="input" value={contactName} onChange={(e) => setContactName(e.target.value)} /></Field>
             <Field label="Email"><input className="input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
+        <Field label="Password" hint="At least 8 characters. You use it to sign in to your dashboard once your account is approved."><input className="input" type="password" autoComplete="new-password" minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} /></Field>
             <Field label="Street address" hint="Used to find nearby partners. Organizations only see a rough distance until food is claimed." className="sm:col-span-2">
               <input className="input" value={address} onChange={(e) => setAddress(e.target.value)} placeholder="412 Maple St, Charlotte, NC 28202" />
             </Field>

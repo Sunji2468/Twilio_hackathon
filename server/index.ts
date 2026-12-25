@@ -5,7 +5,7 @@ import { seedDatabase } from './db/seed';
 import { createApp } from './app';
 import { loadClock } from './services/clock';
 import { sweep } from './services/maintenance';
-import { backfillAccountPhones, ensureSandboxAccounts } from './services/accountService';
+import { backfillAccountPhones, backfillDemoPasswords, ensureSandboxAccounts } from './services/accountService';
 import { cleanupSandbox } from './services/maintenance';
 import { pruneLimits } from './services/voiceRate';
 import { ANCHOR } from './db/seed';
@@ -22,6 +22,7 @@ if (!config.database.url) {
 await connectDb({ url: config.database.url, schema: config.database.schema, caCertPath: config.database.caCertPath || undefined, maxConnections: config.database.maxConnections });
 await seedDatabase();
 await backfillAccountPhones();
+await backfillDemoPasswords();
 await ensureSandboxAccounts(ANCHOR);
 await loadClock();
 setInterval(() => { sweep().catch((e) => console.error('sweep failed', e)); }, 15_000);

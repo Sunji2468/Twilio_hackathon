@@ -1,4 +1,5 @@
 import { getDb, tx } from './connection';
+import { demoPasswordHash } from '../passwords';
 import { offsetPoint } from '../domain/geo';
 import { localParts } from '../domain/availability';
 import { config } from '../config';
@@ -115,10 +116,11 @@ export async function seedDatabase(): Promise<void> {
     for (const [i, o] of orgs.entries()) await db.prepare('INSERT INTO rescuerelay_account_phones (organization_id, e164, label) VALUES (?,?,?)').run(orgIds[i], normalizePhone(o.phone), 'Main line');
 
     // ---------- Users (demo switcher; no real authentication) ----------
-    const addUser = db.prepare('INSERT INTO rescuerelay_users (name, email, role, restaurant_id, organization_id, created_at) VALUES (?,?,?,?,?,?)');
-    await addUser.run('Platform Admin (demo)', 'admin@rescuerelay.example', 'admin', null, null, nowIso);
-    for (const [i, r] of restaurants.entries()) await addUser.run(`${r.contact} · ${r.name}`, `restaurant${i + 1}@rescuerelay.example`, 'restaurant', restIds[i], null, nowIso);
-    for (const [i, o] of orgs.entries()) await addUser.run(`${o.contact} · ${o.name}`, `org${i + 1}@rescuerelay.example`, 'organization', null, orgIds[i], nowIso);
+    const addUser = db.prepare('INSERT INTO rescuerelay_users (name, email, role, restaurant_id, organization_id, created_at, password_hash) VALUES (?,?,?,?,?,?,?)');
+    const demoHash = await demoPasswordHash();
+    await addUser.run('Platform Admin (demo)', 'admin@rescuerelay.example', 'admin', null, null, nowIso, null);
+    for (const [i, r] of restaurants.entries()) await addUser.run(`${r.contact} · ${r.name}`, `restaurant${i + 1}@rescuerelay.example`, 'restaurant', restIds[i], null, nowIso, demoHash);
+    for (const [i, o] of orgs.entries()) await addUser.run(`${o.contact} · ${o.name}`, `org${i + 1}@rescuerelay.example`, 'organization', null, orgIds[i], nowIso, demoHash);
 
     // ---------- Historical donations ----------
     const insDon = db.prepare(`INSERT INTO rescuerelay_donations (ref, restaurant_id, contact_name, contact_phone, pickup_address, lat, lon, source, status, tracking_unit, total_quantity, pickup_deadline,

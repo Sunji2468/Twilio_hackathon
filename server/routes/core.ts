@@ -18,6 +18,7 @@ import { cancelPickup, confirmHandover, confirmPickup, listPickups, simulateCont
 import * as q from '../services/queries';
 import { recordOrganizationResponse, requestOutboundCall } from '../services/voiceOps';
 import { isAdminSession } from '../adminAuth';
+import { userIdFromRequest } from '../userAuth';
 import { idParam, parse, requireRole, wrap, demoUsersEnabled } from '../http';
 import { DonationSchema, OrgResponseSchema } from '../schemas';
 import { ORG_TYPES, TRANSPORT_MODES, VERIFICATION_STATUSES, FOOD_CATEGORIES } from '../../shared/domain';
@@ -29,7 +30,13 @@ const eid = () => crypto.randomUUID();
 
 // ---- Session / clock ----
 coreRouter.get('/session/users', wrap(async (_req, res) => {
-  if (!demoUsersEnabled()) return res.json({ users: isAdminSession(_req) ? [{ id: -1, name: 'Administrator', role: 'admin', restaurantId: null, organizationId: null }] : [], demoMode: false, adminSignedIn: isAdminSession(_req) });
+  if (!demoUsersEnabled()) {
+    const sid = userIdFromRequest(_req);
+    const me = sid ? (await getDb().prepare('SELECT id, name, role, restaurant_id, organization_id FROM rescuerelay_users WHERE id = ?').get(sid) as Row | undefined) : undefined;
+    if (me) return res.json({ users: [{ id: me.id, name: me.name, role: me.role, restaurantId: me.restaurant_id, organizationId: me.organization_id }], demoMode: false, signedIn: true });
+    const admin = isAdminSession(_req);
+    return res.json({ users: admin ? [{ id: -1, name: 'Administrator', role: 'admin', restaurantId: null, organizationId: null }] : [], demoMode: false, signedIn: admin, adminSignedIn: admin });
+  }
   const users = await getDb().prepare('SELECT id, name, role, restaurant_id, organization_id FROM rescuerelay_users ORDER BY role, id').all() as Row[];
   res.json({ users: users.map((u) => ({ id: u.id, name: u.name, role: u.role, restaurantId: u.restaurant_id, organizationId: u.organization_id })) });
 }));

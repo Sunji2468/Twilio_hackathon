@@ -5,6 +5,7 @@ import { AppError, forbidden } from './domain/errors';
 import type { Actor, Row } from './services/types';
 import type { Viewer } from './services/queries';
 import { isAdminSession } from './adminAuth';
+import { userIdFromRequest } from './userAuth';
 
 export const wrap = (fn: (req: Request, res: Response) => unknown | Promise<unknown>): RequestHandler =>
   (req, res, next) => { Promise.resolve().then(() => fn(req, res)).catch(next); };
@@ -35,21 +36,27 @@ declare module 'express-serve-static-core' {
  */
 export const demoUsersEnabled = () => process.env.NODE_ENV !== 'production' || process.env.DEMO_MODE === 'true';
 export async function demoUser(req: Request, _res: Response, next: NextFunction) {
-  if (!demoUsersEnabled()) {
-    req.demoUser = null;
-    // Production: only a valid administrator cookie (see adminAuth.ts) lifts a visitor above anonymous.
-    if (isAdminSession(req)) { req.viewer = { role: 'admin' }; req.actor = { role: 'admin', label: 'Administrator' }; }
-    else { req.viewer = { role: 'public' }; req.actor = { role: 'system', label: 'Anonymous' }; }
-    return next();
-  }
-  const fromQuery = req.method === 'GET' && req.path === '/events' && typeof req.query.demoUser === 'string' ? req.query.demoUser : undefined;
-  const id = Number(req.header('x-demo-user') ?? fromQuery);
-  let u: Row | undefined;
-  try { u = id ? (await getDb().prepare('SELECT * FROM rescuerelay_users WHERE id = ?').get(id) as Row | undefined) : undefined; } catch (e) { return next(e); }
-  req.demoUser = u ?? null;
-  req.viewer = u ? { role: u.role, restaurantId: u.restaurant_id, organizationId: u.organization_id } : { role: 'public' };
-  req.actor = u ? { role: u.role, label: u.name.split(' · ')[1] ?? u.name, restaurantId: u.restaurant_id, organizationId: u.organization_id } : { role: 'system', label: 'Anonymous' };
-  next();
+  try {
+    const load = async (id: number) => (id ? (await getDb().prepare('SELECT * FROM rescuerelay_users WHERE id = ?').get(id) as Row | undefined) : undefined);
+    let u: Row | undefined;
+    if (demoUsersEnabled()) {
+      const fromQuery = req.method === 'GET' && req.path === '/events' && typeof req.query.demoUser === 'string' ? req.query.demoUser : undefined;
+      u = await load(Number(req.header('x-demo-user') ?? fromQuery));
+    }
+    // A signed-in user (cookie) works in every mode. The header above only works where the switcher is on.
+    if (!u) { const sid = userIdFromRequest(req); if (sid) u = await load(sid); }
+    req.demoUser = u ?? null;
+    if (u) {
+      req.viewer = { role: u.role, restaurantId: u.restaurant_id, organizationId: u.organization_id };
+      req.actor = { role: u.role, label: u.name.split(' \u00b7 ')[1] ?? u.name, restaurantId: u.restaurant_id, organizationId: u.organization_id };
+    } else if (!demoUsersEnabled() && isAdminSession(req)) {
+      // Production: a valid administrator cookie (see adminAuth.ts).
+      req.viewer = { role: 'admin' }; req.actor = { role: 'admin', label: 'Administrator' };
+    } else {
+      req.viewer = { role: 'public' }; req.actor = { role: 'system', label: 'Anonymous' };
+    }
+    next();
+  } catch (e) { next(e); }
 }
 
 /** Baseline response headers. A Content-Security-Policy is left to deployment (Google Maps needs its own allowances). */

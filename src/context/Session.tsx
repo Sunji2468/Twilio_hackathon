@@ -36,9 +36,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     api<{ timezone: string }>('/config').then((c) => setTimeZone(c.timezone)).catch(() => undefined);
-    api<{ users: DemoUser[]; demoMode?: boolean; adminSignedIn?: boolean }>('/session/users').then((r) => {
-      setUsers(r.users); setDemoMode(r.demoMode !== false); setAdminSignedIn(!!r.adminSignedIn);
-      if (r.adminSignedIn) { setDemoUserId(-1); setUserId(-1); }
+    api<{ users: DemoUser[]; demoMode?: boolean; adminSignedIn?: boolean; signedIn?: boolean }>('/session/users').then((r) => {
+      setUsers(r.users); setDemoMode(r.demoMode !== false); setAdminSignedIn(!!(r.signedIn ?? r.adminSignedIn));
+      if ((r.signedIn ?? r.adminSignedIn) && r.users[0]) { setDemoUserId(r.users[0].id); setUserId(r.users[0].id); }
       setReady(true);
     }).catch(() => setReady(true));
     refreshClock();

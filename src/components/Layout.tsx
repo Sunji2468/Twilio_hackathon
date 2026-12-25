@@ -36,7 +36,7 @@ function DemoSwitcher() {
   const nav = useNavigate();
   const home = (role?: string) => role === 'restaurant' ? '/app/restaurant' : role === 'organization' ? '/app/organization' : '/app/admin';
   if (!demoMode) return (
-    <div className="flex items-center gap-2 text-xs"><Pill tone="neutral" className="uppercase">Administrator</Pill><button className="btn-secondary py-1.5" onClick={() => void signOut()}>Sign out</button></div>
+    <div className="flex items-center gap-2 text-xs"><Pill tone="neutral" className="max-w-[16rem] truncate">{user?.role === 'admin' ? 'Administrator' : user?.name ?? 'Signed in'}</Pill><button className="btn-secondary py-1.5" onClick={() => void signOut()}>Sign out</button></div>
   );
   return (
     <label className="flex min-w-0 items-center gap-2 text-xs">
@@ -80,7 +80,7 @@ export function AppShell() {
   const [open, setOpen] = useState(false);
   const loc = useLocation();
   useEffect(() => setOpen(false), [loc.pathname]);
-  if (ready && !user) return demoMode ? <RolePicker /> : <Navigate to="/admin/sign-in" replace />;
+  if (ready && !user) return demoMode ? <RolePicker /> : <Navigate to="/sign-in" replace />;
   return (
     <div className="min-h-screen lg:grid lg:grid-cols-[15rem_1fr]">
       <aside className={`fixed inset-y-0 left-0 z-40 w-64 transform bg-forest-900 p-5 text-cream-100 transition-[transform,visibility] lg:visible lg:static lg:w-auto lg:translate-x-0 ${open ? 'visible translate-x-0' : 'invisible -translate-x-full'}`}>

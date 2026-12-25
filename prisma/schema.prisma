@@ -33,6 +33,7 @@ model User {
   name           String
   email          String        @unique
   role           String
+  passwordHash   String?       @map("password_hash")
   restaurantId   Int?          @map("restaurant_id")
   organizationId Int?          @map("organization_id")
   createdAt      String        @map("created_at")
